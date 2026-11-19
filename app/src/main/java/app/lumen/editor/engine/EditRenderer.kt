@@ -42,6 +42,9 @@ class EditRenderer {
     private var maskTex = 0
     private var uploadedMosaic: List<app.lumen.editor.model.Stroke>? = null
     private var uploadedMaskAspect = 0f
+    private var warpTex = 0
+    private var uploadedWarp: app.lumen.editor.model.WarpState? = null
+    private var uploadedWarpAspect = 0f
 
     fun setBitmap(b: Bitmap) {
         bitmap = b
@@ -56,6 +59,9 @@ class EditRenderer {
         curveTex = GlUtil.newTexture(linear = false)
         lutTex = GlUtil.newTexture()
         maskTex = GlUtil.newTexture()
+        warpTex = GlUtil.newTexture()
+        uploadedWarp = null
+        uploadedWarpAspect = 0f
         uploadedMosaic = null
         uploadedMaskAspect = 0f
         uploadedVersion = -1
@@ -157,6 +163,14 @@ class EditRenderer {
             uploadedMaskAspect = maskAspect
         }
 
+        val useWarp = s.warp.strokes.isNotEmpty() || s.warp.reshapes.isNotEmpty()
+        // The field depends on the aspect (circles stay round), so re-upload when either changes.
+        if (useWarp && (s.warp !== uploadedWarp || maskAspect != uploadedWarpAspect)) {
+            uploadWarp(WarpField.build(s.warp, maskAspect))
+            uploadedWarp = s.warp
+            uploadedWarpAspect = maskAspect
+        }
+
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, srcTex)
         GLES30.glUniform1i(loc("uSrc"), 0)
@@ -169,6 +183,10 @@ class EditRenderer {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, maskTex)
         GLES30.glUniform1i(loc("uMask"), 3)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE4)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, warpTex)
+        GLES30.glUniform1i(loc("uWarp"), 4)
+        GLES30.glUniform1i(loc("uUseWarp"), if (useWarp) 1 else 0)
         GLES30.glUniform1i(loc("uUseMosaic"), if (useMosaic) 1 else 0)
         GLES30.glUniform1i(loc("uMosaicStyle"), if (mosaic.style == "blur") 1 else 0)
         GLES30.glUniform1f(loc("uMosaicSize"), mosaic.size)
@@ -262,6 +280,19 @@ class EditRenderer {
         GLES30.glTexImage2D(
             GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, MosaicMask.SIZE, MosaicMask.SIZE, 0,
             GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, buf,
+        )
+    }
+
+    private fun uploadWarp(field: FloatArray) {
+        val buf = ByteBuffer.allocateDirect(field.size * 4).order(ByteOrder.nativeOrder())
+        buf.asFloatBuffer().put(field)
+        buf.position(0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, warpTex)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+        // RG16F stays linearly filterable in ES 3.0 (RG32F does not); GL_FLOAT data is converted on upload.
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RG16F, WarpField.SIZE, WarpField.SIZE, 0,
+            GLES30.GL_RG, GLES30.GL_FLOAT, buf,
         )
     }
 
