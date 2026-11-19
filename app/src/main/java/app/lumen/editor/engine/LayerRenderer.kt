@@ -1,6 +1,7 @@
 package app.lumen.editor.engine
 
 import android.graphics.Bitmap
+import android.graphics.BlendMode
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
@@ -167,14 +168,104 @@ object LayerRenderer {
         canvas.restoreToCount(saved)
     }
 
+    private fun toBlendMode(name: String): BlendMode = when (name) {
+        "multiply" -> BlendMode.MULTIPLY
+        "screen" -> BlendMode.SCREEN
+        "overlay" -> BlendMode.OVERLAY
+        "softlight" -> BlendMode.SOFT_LIGHT
+        "darken" -> BlendMode.DARKEN
+        "lighten" -> BlendMode.LIGHTEN
+        else -> BlendMode.SRC_OVER
+    }
+
+    private fun drawShape(canvas: Canvas, l: ShapeLayer, width: Float, height: Float) {
+        val w = l.scale * width
+        val h = w / l.aspect
+        val short = min(width, height)
+        val isLine = l.shape == "line"
+        // A line has no area, so give it a visible default thickness.
+        val strokePx = if (isLine && l.strokeWidth == 0f) 0.006f * short else l.strokeWidth * short
+        val colour = if (isLine) (if (l.strokeColor != 0L) l.strokeColor else l.fill).toInt() else l.strokeColor.toInt()
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = l.fill.toInt() }
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = strokePx
+            color = colour
+        }
+        val saved = canvas.saveLayerAlpha(-w / 2f - strokePx, -h / 2f - strokePx, w / 2f + strokePx, h / 2f + strokePx, (l.opacity * 255f).toInt())
+        val box = RectF(-w / 2f, -h / 2f, w / 2f, h / 2f)
+        when (l.shape) {
+            "line" -> canvas.drawLine(-w / 2f, 0f, w / 2f, 0f, linePaint)
+            "ellipse" -> {
+                if (l.fill != 0L) canvas.drawOval(box, fillPaint)
+                if (strokePx > 0f) canvas.drawOval(box, linePaint)
+            }
+            "rect" -> {
+                if (l.fill != 0L) canvas.drawRect(box, fillPaint)
+                if (strokePx > 0f) canvas.drawRect(box, linePaint)
+            }
+            else -> {
+                val o = ShapeMath.outline(l.shape)
+                val path = Path()
+                for (i in 0 until o.size / 2) {
+                    val x = o[i * 2] * w
+                    val y = o[i * 2 + 1] * h
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                if (l.fill != 0L) canvas.drawPath(path, fillPaint)
+                if (strokePx > 0f) canvas.drawPath(path, linePaint)
+            }
+        }
+        canvas.restoreToCount(saved)
+    }
+
+    /** Watermark mode: one group layer so overlapping repeats fade together instead of stacking. */
+    private fun drawTiledText(canvas: Canvas, l: TextLayer, width: Float, height: Float) {
+        val b = block(l, width, height) ?: return
+        val h = b.layout.height.toFloat()
+        val short = min(width, height)
+        // Pitch = block size + gap, so repeats do not collide at the default spacing.
+        val gap = l.tileGap + max(b.width, h) / short
+        val saved = canvas.saveLayerAlpha(0f, 0f, width, height, (l.opacity * 255f).toInt())
+        for ((px, py) in ShapeMath.tileCentres(gap, width / height)) {
+            val s = canvas.save()
+            canvas.translate(px * width, py * height)
+            canvas.rotate(l.rotation)
+            canvas.translate(-b.width / 2f, -h / 2f)
+            drawText(canvas, l, b)
+            canvas.restoreToCount(s)
+        }
+        canvas.restoreToCount(saved)
+    }
+
     fun draw(canvas: Canvas, width: Float, height: Float, layers: List<Layer>, image: (String) -> Bitmap?) {
         for (raw in layers) {
             val layer = LayerMath.clamp(raw)
             if (layer.opacity <= 0f) continue
+            // Blend modes need the layer drawn in isolation, then composited with the mode.
+            val blendSaved = if (layer.blend != "normal") {
+                canvas.saveLayer(0f, 0f, width, height, Paint().apply { blendMode = toBlendMode(layer.blend) })
+            } else {
+                -1
+            }
+            drawOne(canvas, width, height, layer, image)
+            if (blendSaved >= 0) canvas.restoreToCount(blendSaved)
+        }
+    }
+
+    private fun drawOne(canvas: Canvas, width: Float, height: Float, layer: Layer, image: (String) -> Bitmap?) {
+        run {
             // Paint always covers the whole output, so skip the pose transform.
             if (layer is PaintLayer) {
                 drawPaintLayer(canvas, layer, width, height)
-                continue
+                return
+            }
+            if (layer is TextLayer && layer.tile) {
+                drawTiledText(canvas, layer, width, height)
+                return
             }
             val saved = canvas.save()
             canvas.translate(layer.cx * width, layer.cy * height)
@@ -197,8 +288,7 @@ object LayerRenderer {
                     canvas.drawBitmap(bmp, null, RectF(-w / 2f, -h / 2f, w / 2f, h / 2f), paint)
                 }
                 is PaintLayer -> Unit // handled above
-                // Drawn by the shapes track.
-                is ShapeLayer -> Unit
+                is ShapeLayer -> drawShape(canvas, layer, width, height)
             }
             canvas.restoreToCount(saved)
         }
@@ -216,7 +306,11 @@ object LayerRenderer {
                 LayerMath.Extent(w / 2f / width, w * bmp.height / bmp.width / 2f / height)
             } ?: fallback
             is PaintLayer -> LayerMath.Extent(0.5f, 0.5f)
-            is ShapeLayer -> LayerMath.Extent(l.scale * 0.5f, l.scale * 0.5f / l.aspect * width / height)
+            // A line is nearly flat, so keep a minimum touch height.
+            is ShapeLayer -> LayerMath.Extent(
+                l.scale * 0.5f,
+                max(l.scale * 0.5f / l.aspect * width / height, if (l.shape == "line") 0.02f else 0f),
+            )
         }
     }
 }
