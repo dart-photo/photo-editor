@@ -6,11 +6,13 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
@@ -187,6 +189,10 @@ object LayerRenderer {
         val strokePx = if (isLine && l.strokeWidth == 0f) 0.006f * short else l.strokeWidth * short
         val colour = if (isLine) (if (l.strokeColor != 0L) l.strokeColor else l.fill).toInt() else l.strokeColor.toInt()
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = l.fill.toInt() }
+        // Gradient spans the shape's own box so it looks the same at any size; a hidden fill stays hidden.
+        if (l.fill != 0L && l.fill2 != 0L && !isLine) {
+            fillPaint.shader = LinearGradient(0f, -h / 2f, 0f, h / 2f, l.fill.toInt(), l.fill2.toInt(), Shader.TileMode.CLAMP)
+        }
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeJoin = Paint.Join.ROUND
