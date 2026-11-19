@@ -3,6 +3,8 @@ package app.lumen.editor.data
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
@@ -57,6 +59,17 @@ object ImageIO {
             ExportFormat.Png -> Bitmap.CompressFormat.PNG
             ExportFormat.WebP -> if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
         }
+        // JPEG has no alpha: a transparent background would come out black without a white backing.
+        val toWrite = if (format == ExportFormat.Jpeg && bitmap.hasAlpha()) {
+            Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).also {
+                Canvas(it).apply {
+                    drawColor(Color.WHITE)
+                    drawBitmap(bitmap, 0f, 0f, null)
+                }
+            }
+        } else {
+            bitmap
+        }
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, "$name.${format.extension}")
@@ -67,7 +80,7 @@ object ImageIO {
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = resolver.insert(collection, values) ?: error("MediaStore insert failed")
         try {
-            resolver.openOutputStream(uri)?.use { bitmap.compress(compress, quality, it) }
+            resolver.openOutputStream(uri)?.use { toWrite.compress(compress, quality, it) }
                 ?: error("Cannot open output for $uri")
             values.clear()
             values.put(MediaStore.Images.Media.IS_PENDING, 0)
@@ -76,6 +89,7 @@ object ImageIO {
             resolver.delete(uri, null, null)
             throw e
         }
+        if (toWrite !== bitmap) toWrite.recycle()
         uri
     }
 }
