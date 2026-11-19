@@ -14,8 +14,8 @@ void main() {
     /**
      * One "develop" pass: geometry (crop / quarter turns / flip / straighten) then
      * dehaze -> texture/clarity/structure -> sharpen -> exposure & white balance (linear) ->
-     * levels -> brightness -> light -> contrast -> shadows/highlights -> HSL ->
-     * vibrance/saturation -> split toning -> curves -> look LUT -> fade -> grain -> vignette.
+     * levels -> brightness -> light -> contrast -> shadows/highlights -> local points -> HSL ->
+     * selective colour -> vibrance/saturation -> split toning -> curves -> look LUT -> fade -> grain -> vignette.
      */
     const val DEVELOP = """#version 300 es
 precision highp float;
@@ -67,6 +67,16 @@ uniform bool uUseHsl;
 uniform float uHslHue[8];
 uniform float uHslSat[8];
 uniform float uHslLum[8];
+
+uniform bool uSelActive;
+uniform float uSelHue;
+uniform float uSelRange;
+uniform vec3 uSelShift;
+
+uniform int uLocalCount;
+uniform vec2 uLocalPos[8];
+uniform float uLocalRadius[8];
+uniform vec4 uLocalA[8];
 
 uniform bool uUseCurve;
 uniform bool uUseLut;
@@ -126,6 +136,38 @@ vec3 applyHsl(vec3 c) {
     h.y = clamp(h.y * (1.0 + ds * norm), 0.0, 1.0);
     h.z = clamp(h.z * (1.0 + dl * norm * 0.5), 0.0, 1.0);
     return hsv2rgb(h);
+}
+
+// Shifts hue / saturation / brightness only for colours close to the picked hue.
+vec3 applySelective(vec3 c) {
+    vec3 h = rgb2hsv(c);
+    float dist = abs(h.x - uSelHue);
+    dist = min(dist, 1.0 - dist);
+    float range = max(uSelRange, 0.05);
+    float w = (1.0 - smoothstep(0.5 * range, range, dist)) * smoothstep(0.05, 0.25, h.y);
+    h.x = fract(h.x + uSelShift.x * w * 60.0 / 360.0);
+    h.y = clamp(h.y * (1.0 + uSelShift.y * w), 0.0, 1.0);
+    h.z = clamp(h.z * (1.0 + uSelShift.z * w * 0.5), 0.0, 1.0);
+    return hsv2rgb(h);
+}
+
+// Local points: weights fall off with distance measured in source pixels against the short side.
+vec3 applyLocal(vec3 c, vec2 uv) {
+    vec4 acc = vec4(0.0);
+    for (int i = 0; i < 8; i++) {
+        if (i >= uLocalCount) break;
+        float r = max(uLocalRadius[i], 0.01);
+        float d = length((uv - uLocalPos[i]) * uSrcSize) / uShort;
+        float w = 1.0 - smoothstep(0.35 * r, r, d);
+        acc += uLocalA[i] * w;
+    }
+    acc = clamp(acc, vec4(-1.0), vec4(1.0));
+    c = clamp(c * exp2(acc.x), 0.0, 1.0);
+    c = clamp((c - 0.5) * (1.0 + acc.y) + 0.5, 0.0, 1.0);
+    float l = dot(c, LUMA);
+    c = clamp(mix(vec3(l), c, 1.0 + acc.z), 0.0, 1.0);
+    c = clamp(c * vec3(1.0 + 0.15 * acc.w, 1.0, 1.0 - 0.15 * acc.w), 0.0, 1.0);
+    return c;
 }
 
 vec3 sampleLut(vec3 c) {
@@ -208,7 +250,10 @@ void main() {
     c += uHighlights * 0.35 * smoothstep(0.5, 1.0, L);
     c = clamp(c, 0.0, 1.0);
 
+    if (uLocalCount > 0) c = applyLocal(c, uv);
+
     if (uUseHsl) c = applyHsl(c);
+    if (uSelActive) c = applySelective(c);
 
     L = dot(c, LUMA);
     float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));

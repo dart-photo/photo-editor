@@ -5,6 +5,7 @@ import android.opengl.GLES30
 import app.lumen.editor.model.CropState
 import app.lumen.editor.model.CurvesState
 import app.lumen.editor.model.EditState
+import app.lumen.editor.model.LocalPoint
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -184,6 +185,31 @@ class EditRenderer {
         GLES30.glUniform1fv(loc("uHslHue"), 8, s.hsl.hue.toFloatArray(), 0)
         GLES30.glUniform1fv(loc("uHslSat"), 8, s.hsl.saturation.toFloatArray(), 0)
         GLES30.glUniform1fv(loc("uHslLum"), 8, s.hsl.luminance.toFloatArray(), 0)
+
+        val sel = s.selective
+        GLES30.glUniform1i(loc("uSelActive"), if (sel.active) 1 else 0)
+        GLES30.glUniform1f(loc("uSelHue"), sel.hue)
+        GLES30.glUniform1f(loc("uSelRange"), sel.range)
+        GLES30.glUniform3f(loc("uSelShift"), sel.hueShift, sel.saturation, sel.luminance)
+
+        // Arrays are always sent at full size (zero padded); uLocalCount bounds the loop.
+        val pts = s.localPoints.take(LocalPoint.MAX).map { LocalMath.clamp(it) }
+        val pos = FloatArray(LocalPoint.MAX * 2)
+        val rad = FloatArray(LocalPoint.MAX)
+        val par = FloatArray(LocalPoint.MAX * 4)
+        pts.forEachIndexed { i, p ->
+            pos[i * 2] = p.x
+            pos[i * 2 + 1] = p.y
+            rad[i] = p.radius
+            par[i * 4] = p.exposure
+            par[i * 4 + 1] = p.contrast
+            par[i * 4 + 2] = p.saturation
+            par[i * 4 + 3] = p.temperature
+        }
+        GLES30.glUniform1i(loc("uLocalCount"), pts.size)
+        GLES30.glUniform2fv(loc("uLocalPos"), LocalPoint.MAX, pos, 0)
+        GLES30.glUniform1fv(loc("uLocalRadius"), LocalPoint.MAX, rad, 0)
+        GLES30.glUniform4fv(loc("uLocalA"), LocalPoint.MAX, par, 0)
 
         GLES30.glUniform1i(loc("uUseCurve"), if (s.curves.isIdentity) 0 else 1)
         GLES30.glUniform1i(loc("uUseLut"), if (s.filter.id == "none") 0 else 1)

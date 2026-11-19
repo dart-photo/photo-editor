@@ -31,6 +31,61 @@ object Geometry {
         return w.roundToInt().coerceAtLeast(1) to h.roundToInt().coerceAtLeast(1)
     }
 
+    /** Same mapping as the shader's canvasToSrc: output (0..1, top-left) to source uv, which may fall outside 0..1. */
+    fun outputToSource(ox: Float, oy: Float, srcW: Int, srcH: Int, crop: CropState): Pair<Float, Float> {
+        val canvas = canvasSize(srcW, srcH, crop)
+        val px = (crop.left + ox * crop.width) * canvas.width
+        val py = (crop.top + oy * crop.height) * canvas.height
+        val cx = canvas.width * 0.5f
+        val cy = canvas.height * 0.5f
+        val a = -Math.toRadians(crop.straighten.toDouble())
+        val s = sin(a).toFloat()
+        val k = cos(a).toFloat()
+        val dx = px - cx
+        val dy = py - cy
+        var qx = k * dx - s * dy + cx
+        var qy = s * dx + k * dy + cy
+        if (crop.flipH) qx = canvas.width - qx
+        if (crop.flipV) qy = canvas.height - qy
+        val w = srcW.toFloat()
+        val h = srcH.toFloat()
+        return when (((crop.quarterTurns % 4) + 4) % 4) {
+            0 -> qx / w to qy / h
+            1 -> qy / w to (h - qx) / h
+            2 -> (w - qx) / w to (h - qy) / h
+            else -> (w - qy) / w to qx / h
+        }
+    }
+
+    /** Inverse of [outputToSource]. */
+    fun sourceToOutput(sx: Float, sy: Float, srcW: Int, srcH: Int, crop: CropState): Pair<Float, Float> {
+        val canvas = canvasSize(srcW, srcH, crop)
+        val w = srcW.toFloat()
+        val h = srcH.toFloat()
+        val spx = sx * w
+        val spy = sy * h
+        var qx: Float
+        var qy: Float
+        when (((crop.quarterTurns % 4) + 4) % 4) {
+            0 -> { qx = spx; qy = spy }
+            1 -> { qx = h - spy; qy = spx }
+            2 -> { qx = w - spx; qy = h - spy }
+            else -> { qx = spy; qy = w - spx }
+        }
+        if (crop.flipH) qx = canvas.width - qx
+        if (crop.flipV) qy = canvas.height - qy
+        val cx = canvas.width * 0.5f
+        val cy = canvas.height * 0.5f
+        val a = Math.toRadians(crop.straighten.toDouble())
+        val s = sin(a).toFloat()
+        val k = cos(a).toFloat()
+        val dx = qx - cx
+        val dy = qy - cy
+        val px = k * dx - s * dy + cx
+        val py = s * dx + k * dy + cy
+        return ((px / canvas.width) - crop.left) / crop.width to ((py / canvas.height) - crop.top) / crop.height
+    }
+
     /** Largest box with [contentAspect] centred inside a [containerW] x [containerH] area. */
     fun fit(containerW: Float, containerH: Float, contentAspect: Float): Box {
         return if (containerW / containerH > contentAspect) {
