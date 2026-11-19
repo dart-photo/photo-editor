@@ -1,0 +1,183 @@
+package app.lumen.editor.engine
+
+import app.lumen.editor.model.CloneStroke
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** Pure-Kotlin clone stamp / healing brush on ARGB pixels. */
+object CloneMath {
+    private const val MAX_HEAL_BLUR = 24
+
+    fun clampStroke(s: CloneStroke): CloneStroke {
+        val pts = ArrayList<Float>(s.points.size)
+        var i = 0
+        while (i + 1 < s.points.size) {
+            val x = s.points[i]
+            val y = s.points[i + 1]
+            if (x.isFinite() && y.isFinite()) { pts.add(x); pts.add(y) }
+            i += 2
+        }
+        return s.copy(
+            mode = if (s.mode == "heal") "heal" else "clone",
+            width = if (s.width.isFinite()) s.width.coerceIn(0.005f, 0.3f) else 0.05f,
+            hardness = if (s.hardness.isFinite()) s.hardness.coerceIn(0f, 1f) else 0.5f,
+            dx = if (s.dx.isFinite()) s.dx.coerceIn(-2f, 2f) else 0f,
+            dy = if (s.dy.isFinite()) s.dy.coerceIn(-2f, 2f) else 0f,
+            points = pts,
+        )
+    }
+
+    fun apply(pixels: IntArray, w: Int, h: Int, strokes: List<CloneStroke>) {
+        if (w <= 0 || h <= 0 || pixels.size < w * h) return
+        for (raw in strokes) {
+            val s = clampStroke(raw)
+            if (s.points.size >= 2) applyStroke(pixels, w, h, s)
+        }
+    }
+
+    private fun applyStroke(px: IntArray, w: Int, h: Int, s: CloneStroke) {
+        val radius = max(0.5f, s.width * min(w, h) * 0.5f)
+        // Only the stroke's bounding box is touched, so cost scales with the stroke, not the image.
+        var minX = Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
+        var i = 0
+        while (i + 1 < s.points.size) {
+            val x = s.points[i] * w
+            val y = s.points[i + 1] * h
+            minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+            i += 2
+        }
+        val x0 = max(0, floor(minX - radius).toInt())
+        val y0 = max(0, floor(minY - radius).toInt())
+        val x1 = min(w - 1, ceil(maxX + radius).toInt())
+        val y1 = min(h - 1, ceil(maxY + radius).toInt())
+        if (x1 < x0 || y1 < y0) return
+        val bw = x1 - x0 + 1
+        val bh = y1 - y0 + 1
+
+        val cov = FloatArray(bw * bh)
+        val spacing = max(1f, radius * 0.25f)
+        fun dab(cx: Float, cy: Float) {
+            val ax = max(x0, floor(cx - radius).toInt())
+            val bx = min(x1, ceil(cx + radius).toInt())
+            val ay = max(y0, floor(cy - radius).toInt())
+            val by = min(y1, ceil(cy + radius).toInt())
+            for (y in ay..by) for (x in ax..bx) {
+                val t = hypot(x + 0.5f - cx, y + 0.5f - cy) / radius
+                val wgt = falloff(t, s.hardness)
+                val k = (y - y0) * bw + (x - x0)
+                if (wgt > cov[k]) cov[k] = wgt
+            }
+        }
+        dab(s.points[0] * w, s.points[1] * h)
+        i = 2
+        while (i + 1 < s.points.size) {
+            val ax = s.points[i - 2] * w; val ay = s.points[i - 1] * h
+            val bx = s.points[i] * w; val by = s.points[i + 1] * h
+            val len = hypot(bx - ax, by - ay)
+            val steps = max(1, ceil(len / spacing).toInt())
+            for (k in 1..steps) {
+                val f = k.toFloat() / steps
+                dab(ax + (bx - ax) * f, ay + (by - ay) * f)
+            }
+            i += 2
+        }
+
+        val ox = (s.dx * w).roundToInt()
+        val oy = (s.dy * h).roundToInt()
+        fun clampX(x: Int) = if (x < 0) 0 else if (x >= w) w - 1 else x
+        fun clampY(y: Int) = if (y < 0) 0 else if (y >= h) h - 1 else y
+
+        // Healed colour is texture(src) + blur(dst) - blur(src); clone is just texture(src).
+        var lowDiff: Array<IntArray>? = null
+        var pad = 0
+        var gridW = 0
+        if (s.mode == "heal") {
+            pad = (radius * 0.5f).toInt().coerceIn(2, MAX_HEAL_BLUR)
+            val gw = bw + 2 * pad
+            gridW = gw
+            val gh = bh + 2 * pad
+            val dst = IntArray(gw * gh)
+            val src = IntArray(gw * gh)
+            for (gy in 0 until gh) for (gx in 0 until gw) {
+                val x = x0 + gx - pad
+                val y = y0 + gy - pad
+                dst[gy * gw + gx] = px[clampY(y) * w + clampX(x)]
+                src[gy * gw + gx] = px[clampY(y + oy) * w + clampX(x + ox)]
+            }
+            lowDiff = Array(3) { ch ->
+                val d = boxBlur(channel(dst, ch), gw, gh, pad)
+                val sr = boxBlur(channel(src, ch), gw, gh, pad)
+                IntArray(d.size) { d[it] - sr[it] }
+            }
+        }
+
+        // Compute into a buffer first: the source may overlap the destination box.
+        val out = IntArray(bw * bh)
+        for (y in y0..y1) for (x in x0..x1) {
+            val k = (y - y0) * bw + (x - x0)
+            val c = cov[k]
+            val dstC = px[y * w + x]
+            if (c <= 0f) { out[k] = dstC; continue }
+            val srcC = px[clampY(y + oy) * w + clampX(x + ox)]
+            var r = (srcC shr 16) and 0xFF
+            var g = (srcC shr 8) and 0xFF
+            var b = srcC and 0xFF
+            val ld = lowDiff
+            if (ld != null) {
+                val gi = (y - y0 + pad) * gridW + (x - x0 + pad)
+                r = (r + ld[0][gi]).coerceIn(0, 255)
+                g = (g + ld[1][gi]).coerceIn(0, 255)
+                b = (b + ld[2][gi]).coerceIn(0, 255)
+            }
+            val dr = (dstC shr 16) and 0xFF
+            val dg = (dstC shr 8) and 0xFF
+            val db = dstC and 0xFF
+            val nr = (dr + (r - dr) * c).roundToInt()
+            val ng = (dg + (g - dg) * c).roundToInt()
+            val nb = (db + (b - db) * c).roundToInt()
+            out[k] = (dstC and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
+        }
+        for (y in y0..y1) System.arraycopy(out, (y - y0) * bw, px, y * w + x0, bw)
+    }
+
+    private fun falloff(t: Float, hardness: Float): Float {
+        if (t >= 1f) return 0f
+        if (t <= hardness) return 1f
+        val s = (1f - t) / (1f - hardness)
+        return s * s * (3f - 2f * s)
+    }
+
+    private fun channel(argb: IntArray, ch: Int): IntArray {
+        val shift = when (ch) { 0 -> 16; 1 -> 8; else -> 0 }
+        return IntArray(argb.size) { (argb[it] shr shift) and 0xFF }
+    }
+
+    /** Separable box blur with clamped edges and radius [r]; sliding sums keep it O(n). */
+    private fun boxBlur(src: IntArray, w: Int, h: Int, r: Int): IntArray {
+        val win = 2 * r + 1
+        val tmp = IntArray(src.size)
+        for (y in 0 until h) {
+            val row = y * w
+            var sum = 0
+            for (k in -r..r) sum += src[row + k.coerceIn(0, w - 1)]
+            for (x in 0 until w) {
+                tmp[row + x] = sum / win
+                sum += src[row + (x + r + 1).coerceAtMost(w - 1)] - src[row + (x - r).coerceAtLeast(0)]
+            }
+        }
+        val out = IntArray(src.size)
+        for (x in 0 until w) {
+            var sum = 0
+            for (k in -r..r) sum += tmp[k.coerceIn(0, h - 1) * w + x]
+            for (y in 0 until h) {
+                out[y * w + x] = sum / win
+                sum += tmp[(y + r + 1).coerceAtMost(h - 1) * w + x] - tmp[(y - r).coerceAtLeast(0) * w + x]
+            }
+        }
+        return out
+    }
+}
