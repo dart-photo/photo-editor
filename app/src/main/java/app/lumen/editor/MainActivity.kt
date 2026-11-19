@@ -2,6 +2,7 @@ package app.lumen.editor
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
@@ -24,10 +25,12 @@ import app.lumen.editor.ui.collage.CollageViewModel
 import app.lumen.editor.ui.editor.EditorScreen
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.home.HomeScreen
+import app.lumen.editor.ui.settings.SettingsScreen
 
 private sealed interface Screen {
     data object Home : Screen
-    data class Editor(val draftId: String) : Screen
+    data object Settings : Screen
+    data class Editor(val draftId: String, val tool: String? = null) : Screen
     data class Collage(val draftId: String) : Screen
 }
 
@@ -50,12 +53,17 @@ private fun AppRoot(store: DraftStore) {
     when (val s = screen) {
         Screen.Home -> HomeScreen(
             store = store,
-            onOpenEditor = { screen = Screen.Editor(it) },
+            onOpenEditor = { id, tool -> screen = Screen.Editor(id, tool) },
+            onOpenSettings = { screen = Screen.Settings },
             onOpenCollage = { screen = Screen.Collage(it) },
         )
+        Screen.Settings -> {
+            BackHandler { screen = Screen.Home }
+            SettingsScreen(onClose = { screen = Screen.Home })
+        }
         is Screen.Editor -> ScreenScope(s) {
             val vm = viewModel { EditorViewModel(store, s.draftId) }
-            EditorScreen(vm, onClose = { screen = Screen.Home })
+            EditorScreen(vm, onClose = { screen = Screen.Home }, initialTool = s.tool)
         }
         is Screen.Collage -> ScreenScope(s) {
             val vm = viewModel { CollageViewModel(store, s.draftId) }
