@@ -8,12 +8,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,7 +59,12 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage: (String) -> Unit) {
+fun HomeScreen(
+    store: DraftStore,
+    onOpenEditor: (draftId: String, tool: String?) -> Unit,
+    onOpenCollage: (String) -> Unit,
+    onOpenSettings: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
@@ -66,6 +74,8 @@ fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage:
     var storageBytes by remember { mutableStateOf(0L) }
     var damaged by remember { mutableStateOf<List<String>>(emptyList()) }
     var importing by remember { mutableStateOf(false) }
+    // Tool chosen from the grid; the picker result opens the editor straight on it.
+    var pendingTool by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { store.cleanOrphanSources() }
     LaunchedEffect(refresh) {
@@ -75,18 +85,22 @@ fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage:
     }
 
     val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) {
+            pendingTool = null
+            return@rememberLauncherForActivityResult
+        }
         importing = true
         scope.launch {
             try {
                 val path = store.importSource(uri)
                 val draft = Draft(id = store.newId(), kind = DraftKind.Edit, sources = listOf(path), edit = EditState())
                 store.save(draft)
-                onOpenEditor(draft.id)
+                onOpenEditor(draft.id, pendingTool)
             } catch (e: Exception) {
                 Toast.makeText(context, "Không nhập được ảnh: ${e.message}", Toast.LENGTH_LONG).show()
             } finally {
                 importing = false
+                pendingTool = null
             }
         }
     }
@@ -114,7 +128,10 @@ fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage:
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF121214)).safeDrawingPadding().padding(16.dp)) {
-        Text("Lumen", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Lumen", style = MaterialTheme.typography.headlineMedium, color = Color.White, modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpenSettings) { Text("Cài đặt") }
+        }
         Text("Chỉnh và ghép ảnh — hoạt động hoàn toàn offline", color = Color.White.copy(alpha = 0.6f))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 16.dp)) {
             Button(enabled = !importing, onClick = { pickOne.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
@@ -122,6 +139,28 @@ fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage:
             }
             Button(enabled = !importing, onClick = { pickMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                 Text("Ghép ảnh")
+            }
+        }
+        Text("Công cụ", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        // Tool ids match the editor's Tool enum names.
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(4),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.heightIn(max = 140.dp).padding(vertical = 8.dp),
+        ) {
+            items(HOME_TOOLS, key = { it.first }) { (tool, label) ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .background(Color(0xFF26262A))
+                        .clickable(enabled = !importing) {
+                            pendingTool = tool
+                            pickOne.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium) }
             }
         }
         if (selected.isEmpty()) {
@@ -190,7 +229,7 @@ fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage:
                             onClick = {
                                 when {
                                     selected.isNotEmpty() -> selected = if (d.id in selected) selected - d.id else selected + d.id
-                                    d.kind == DraftKind.Edit -> onOpenEditor(d.id)
+                                    d.kind == DraftKind.Edit -> onOpenEditor(d.id, null)
                                     else -> onOpenCollage(d.id)
                                 }
                             },
@@ -239,3 +278,8 @@ fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage:
 }
 
 private fun formatMb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576.0)
+
+private val HOME_TOOLS = listOf(
+    "Crop" to "Cắt", "Adjust" to "Chỉnh", "Filter" to "Bộ lọc", "Color" to "Màu",
+    "Local" to "Cục bộ", "Layers" to "Chữ & ảnh", "Paint" to "Vẽ", "Curves" to "Đường cong",
+)
