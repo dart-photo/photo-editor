@@ -1,6 +1,8 @@
 package app.lumen.editor.ui.editor
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,7 +13,10 @@ import app.lumen.editor.data.DraftStore
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.History
+import app.lumen.editor.model.ImageLayer
 import kotlinx.coroutines.launch
+import kotlin.math.max
+import java.util.UUID
 
 /**
  * Live state vs. committed state: sliders update [state] continuously (preview only);
@@ -71,8 +76,29 @@ class EditorViewModel(private val store: DraftStore, private val draftId: String
         state = history.current
     }
 
-    /** Decoded bitmap for an image layer; filled in by the layers track. */
-    fun layerBitmap(path: String): Bitmap? = null
+    private val layerBitmaps = HashMap<String, Bitmap?>()
+
+    /** Decoded bitmap for an image layer, cached; long side <= 1024 to keep the preview light. */
+    fun layerBitmap(path: String): Bitmap? {
+        if (layerBitmaps.containsKey(path)) return layerBitmaps[path]
+        val bmp = runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            var sample = 1
+            while (max(bounds.outWidth, bounds.outHeight) / sample > LAYER_MAX_SIDE) sample *= 2
+            BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+        }.getOrNull()
+        layerBitmaps[path] = bmp
+        return bmp
+    }
+
+    /** Imports a picked image into the draft and adds it as a layer; returns the new layer id. */
+    suspend fun addImageLayer(uri: Uri): String {
+        val path = store.importSource(uri)
+        val id = UUID.randomUUID().toString()
+        applyStep { it.copy(layers = it.layers + ImageLayer(id = id, source = path)) }
+        return id
+    }
 
     suspend fun loadFullRes(maxSide: Int): Bitmap = ImageIO.decode(draft!!.sources.first(), maxSide)
 
@@ -82,12 +108,15 @@ class EditorViewModel(private val store: DraftStore, private val draftId: String
         canUndo = history.canUndo
         canRedo = history.canRedo
         val d = draft ?: return
-        val updated = d.copy(edit = history.current)
+        // Keep every image a layer still uses next to the base photo so the draft stays self-contained.
+        val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source }
+        val updated = d.copy(edit = history.current, sources = (listOf(d.sources.first()) + layerSources).distinct())
         draft = updated
         viewModelScope.launch { store.save(updated) }
     }
 
     companion object {
         const val PREVIEW_MAX_SIDE = 2048
+        private const val LAYER_MAX_SIDE = 1024
     }
 }

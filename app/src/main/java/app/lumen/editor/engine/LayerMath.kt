@@ -1,0 +1,80 @@
+package app.lumen.editor.engine
+
+import app.lumen.editor.model.ImageLayer
+import app.lumen.editor.model.Layer
+import app.lumen.editor.model.TextLayer
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Pure geometry for overlay layers, kept free of Android types so it is unit-testable. */
+object LayerMath {
+    /** Half extents (hw, hh) of a layer, normalised to output width and height. */
+    data class Extent(val hw: Float, val hh: Float)
+
+    private const val SNAP_DEG = 3f
+
+    private fun fix(v: Float, lo: Float, hi: Float, default: Float): Float =
+        if (v.isNaN()) default else v.coerceIn(lo, hi)
+
+    fun clamp(layer: Layer): Layer = when (layer) {
+        is TextLayer -> layer.copy(
+            cx = fix(layer.cx, 0f, 1f, 0.5f),
+            cy = fix(layer.cy, 0f, 1f, 0.5f),
+            scale = fix(layer.scale, 0.02f, 0.5f, 0.08f),
+            rotation = if (layer.rotation.isNaN()) 0f else layer.rotation,
+            opacity = fix(layer.opacity, 0f, 1f, 1f),
+        )
+        is ImageLayer -> layer.copy(
+            cx = fix(layer.cx, 0f, 1f, 0.5f),
+            cy = fix(layer.cy, 0f, 1f, 0.5f),
+            scale = fix(layer.scale, 0.05f, 3f, 0.4f),
+            rotation = if (layer.rotation.isNaN()) 0f else layer.rotation,
+            opacity = fix(layer.opacity, 0f, 1f, 1f),
+        )
+    }
+
+    private fun withPose(layer: Layer, cx: Float, cy: Float, scale: Float, rotation: Float): Layer = when (layer) {
+        is TextLayer -> layer.copy(cx = cx, cy = cy, scale = scale, rotation = rotation)
+        is ImageLayer -> layer.copy(cx = cx, cy = cy, scale = scale, rotation = rotation)
+    }
+
+    fun move(layer: Layer, dx: Float, dy: Float): Layer =
+        clamp(withPose(layer, layer.cx + dx, layer.cy + dy, layer.scale, layer.rotation))
+
+    fun transform(layer: Layer, zoom: Float, rotateDeg: Float): Layer {
+        var rot = (layer.rotation + rotateDeg) % 360f
+        if (rot < 0f) rot += 360f
+        // Snap so a user can land exactly on a right angle.
+        for (target in floatArrayOf(0f, 90f, 180f, 270f, 360f)) {
+            if (abs(rot - target) <= SNAP_DEG) rot = target % 360f
+        }
+        return clamp(withPose(layer, layer.cx, layer.cy, layer.scale * zoom, rot))
+    }
+
+    fun hitTest(layers: List<Layer>, x: Float, y: Float, aspect: Float, extent: (Layer) -> Extent): String? {
+        for (i in layers.indices.reversed()) {
+            val l = layers[i]
+            // Work in units of the output height so the layer's box is not skewed by the aspect ratio.
+            val dx = (x - l.cx) * aspect
+            val dy = y - l.cy
+            val a = Math.toRadians(l.rotation.toDouble())
+            val c = cos(a).toFloat()
+            val s = sin(a).toFloat()
+            val lx = dx * c + dy * s
+            val ly = -dx * s + dy * c
+            val e = extent(l)
+            if (abs(lx) <= e.hw * aspect && abs(ly) <= e.hh) return l.id
+        }
+        return null
+    }
+
+    fun reorder(layers: List<Layer>, id: String, toIndex: Int): List<Layer> {
+        val item = layers.firstOrNull { it.id == id } ?: return layers
+        val rest = layers.filter { it.id != id }
+        return rest.toMutableList().apply { add(toIndex.coerceIn(0, rest.size), item) }
+    }
+
+    fun replace(layers: List<Layer>, layer: Layer): List<Layer> =
+        if (layers.any { it.id == layer.id }) layers.map { if (it.id == layer.id) layer else it } else layers + layer
+}
