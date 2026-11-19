@@ -64,6 +64,16 @@ data class CollageState(
     /** Free mode white border, as a fraction of the shorter canvas side, 0..0.05. */
     val freeBorder: Float = 0.012f,
     val freeShadow: Boolean = true,
+    /** color | gradient | blur. */
+    val backgroundKind: String = "color",
+    /** Second gradient colour. */
+    val background2: Long = 0xFFE8D5C4,
+    /** Gradient direction in degrees, 0 = left to right, 90 = top to bottom. */
+    val gradientAngle: Float = 90f,
+    /** Which photo is blurred for the "blur" background. */
+    val blurSlot: Int = 0,
+    /** 0 = off; else the fraction (0.08..0.5) of each later photo kept at the bottom, vertical stitch only. */
+    val subtitleBand: Float = 0f,
 ) {
     val aspect get() = aspectW.toFloat() / aspectH
 }

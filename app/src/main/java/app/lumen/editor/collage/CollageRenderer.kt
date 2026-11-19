@@ -2,9 +2,11 @@ package app.lumen.editor.collage
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import app.lumen.editor.model.CellImage
 import app.lumen.editor.model.CollageMode
 import app.lumen.editor.model.CollageState
@@ -22,6 +24,45 @@ object CollageRenderer {
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val selectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val bgPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+
+    // One-entry cache: the preview redraws every frame and the tiny blur source never changes between them.
+    @Volatile private var blurCache: Pair<Bitmap, Bitmap>? = null    // source to tiny; one object so export and preview threads never see a mismatched pair
+
+    private const val BLUR_LONG_SIDE = 64
+    private const val BLUR_DIM = 0x26000000    // 15% black
+
+    /** Draws the solid / gradient / blurred-photo background across the canvas. */
+    private fun drawBackground(canvas: Canvas, width: Float, height: Float, state: CollageState, bitmaps: List<Bitmap?>) {
+        when (state.backgroundKind) {
+            "gradient" -> {
+                val l = CollageBackground.gradientLine(state.gradientAngle)
+                bgPaint.shader = LinearGradient(l[0] * width, l[1] * height, l[2] * width, l[3] * height, state.background.toInt(), state.background2.toInt(), Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, 0f, width, height, bgPaint)
+                bgPaint.shader = null
+                return
+            }
+            "blur" -> {
+                // Fall back to any decoded photo so the canvas is never left empty while previews load.
+                val src = bitmaps.getOrNull(state.blurSlot) ?: bitmaps.firstOrNull { it != null }
+                if (src != null) {
+                    // Downscale to a tiny bitmap and stretch it back: a software-only blur that works on API 29 and when exporting.
+                    val tiny = blurCache?.takeIf { it.first === src }?.second ?: run {
+                        val k = BLUR_LONG_SIDE.toFloat() / max(src.width, src.height).coerceAtLeast(1)
+                        Bitmap.createScaledBitmap(src, (src.width * k).toInt().coerceAtLeast(1), (src.height * k).toInt().coerceAtLeast(1), true)
+                            .also { blurCache = src to it }
+                    }
+                    val scale = max(width / tiny.width, height / tiny.height)
+                    val w = tiny.width * scale
+                    val h = tiny.height * scale
+                    canvas.drawBitmap(tiny, null, RectF((width - w) / 2f, (height - h) / 2f, (width + w) / 2f, (height + h) / 2f), bgPaint)
+                    canvas.drawColor(BLUR_DIM)
+                    return
+                }
+            }
+        }
+        canvas.drawColor(state.background.toInt())
+    }
 
     fun cellRects(state: CollageState, width: Float, height: Float): List<Pair<Int, RectF>> {
         val gap = state.spacing * min(width, height)
@@ -42,7 +83,7 @@ object CollageRenderer {
 
     /** Stitch geometry for [state] with [crossSide] as the shared width (vertical) or height (horizontal). */
     fun stitchLayout(state: CollageState, sizes: List<Pair<Int, Int>>, crossSide: Int): StitchLayout.Result =
-        StitchLayout.compute(sizes, state.mode == CollageMode.StitchVertical, crossSide, (state.spacing * crossSide).toInt())
+        StitchLayout.compute(sizes, state.mode == CollageMode.StitchVertical, crossSide, (state.spacing * crossSide).toInt(), state.subtitleBand)
 
     /** Per-slot oriented sizes; slots without a bitmap count as squares. */
     fun slotSizes(state: CollageState, bitmaps: List<Bitmap?>): List<Pair<Int, Int>> =
@@ -103,11 +144,12 @@ object CollageRenderer {
         return r.cells.mapIndexed { i, c -> i to RectF(c.left * sx, c.top * sy, c.right * sx, c.bottom * sy) }
     }
 
-    fun draw(canvas: Canvas, width: Float, height: Float, state: CollageState, bitmaps: List<Bitmap?>, selected: Int? = null) {
+    fun draw(canvas: Canvas, width: Float, height: Float, rawState: CollageState, bitmaps: List<Bitmap?>, selected: Int? = null) {
+        val state = CollageBackground.clamp(rawState)
         // Compose's Canvas does not clip to its bounds, so drawColor would flood the whole window.
         val outer = canvas.save()
         canvas.clipRect(0f, 0f, width, height)
-        canvas.drawColor(state.background.toInt())
+        drawBackground(canvas, width, height, state, bitmaps)
         if (state.mode == CollageMode.Free) {
             drawFree(canvas, width, height, state, bitmaps, selected)
             canvas.restoreToCount(outer)
@@ -116,11 +158,13 @@ object CollageRenderer {
         val radius = state.cornerRadius * min(width, height)
         val stitch = state.mode != CollageMode.Grid
         val rects: List<Pair<Int, RectF>>
+        var tops: List<Float> = emptyList()
         if (stitch) {
             val vertical = state.mode == CollageMode.StitchVertical
             val r = stitchLayout(state, slotSizes(state, bitmaps), (if (vertical) width else height).toInt().coerceAtLeast(1))
             // Decoded sizes can differ by a pixel from the planned ones, so fit the strip to the canvas.
             if (r.width > 0 && r.height > 0) canvas.scale(width / r.width, height / r.height)
+            tops = r.sourceTop
             rects = r.cells.mapIndexed { i, c -> i to RectF(c.left.toFloat(), c.top.toFloat(), c.right.toFloat(), c.bottom.toFloat()) }
         } else {
             rects = cellRects(state, width, height)
@@ -134,7 +178,10 @@ object CollageRenderer {
             if (bitmap != null && image != null) {
                 val (ow, oh) = orientedSize(bitmap, image)
                 // Stitch cells already match the image aspect, so the cover fit does not crop.
-                drawOriented(canvas, bitmap, if (stitch) rect else imageRect(rect, ow, oh, image), image)
+                val top = tops.getOrElse(slot) { 0f }
+                // Subtitle strip: draw the whole photo so its bottom lands in the cell; the clip hides the rest.
+                val shown = if (top > 0f) RectF(rect.left, rect.bottom - rect.height() / (1f - top), rect.right, rect.bottom) else rect
+                drawOriented(canvas, bitmap, if (stitch) shown else imageRect(rect, ow, oh, image), image)
             } else {
                 canvas.drawColor(0xFF2A2A2E.toInt())
             }
