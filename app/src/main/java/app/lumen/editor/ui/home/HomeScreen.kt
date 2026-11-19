@@ -47,6 +47,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.collage.CollageTemplates
+import app.lumen.editor.data.BatchPlan
 import app.lumen.editor.data.Draft
 import app.lumen.editor.data.DraftKind
 import app.lumen.editor.data.DraftStore
@@ -64,7 +65,7 @@ fun HomeScreen(
     onOpenEditor: (draftId: String, tool: String?) -> Unit,
     onOpenCollage: (String) -> Unit,
     onOpenSettings: () -> Unit = {},
-    @Suppress("UNUSED_PARAMETER") onOpenBatch: (List<String>) -> Unit = {},
+    onOpenBatch: (List<String>) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -128,6 +129,24 @@ fun HomeScreen(
         }
     }
 
+    val pickBatch = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(BatchPlan.MAX_PHOTOS)) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        importing = true
+        scope.launch {
+            try {
+                // A photo that cannot be copied is skipped; the rest still run.
+                val paths = uris.take(BatchPlan.MAX_PHOTOS).mapNotNull { runCatching { store.importSource(it) }.getOrNull() }
+                if (paths.isEmpty()) {
+                    Toast.makeText(context, "Không nhập được ảnh nào", Toast.LENGTH_LONG).show()
+                } else {
+                    onOpenBatch(paths)
+                }
+            } finally {
+                importing = false
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(Color(0xFF121214)).safeDrawingPadding().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Lumen", style = MaterialTheme.typography.headlineMedium, color = Color.White, modifier = Modifier.weight(1f))
@@ -142,6 +161,11 @@ fun HomeScreen(
                 Text("Ghép ảnh")
             }
         }
+        Button(
+            enabled = !importing,
+            onClick = { pickBatch.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            modifier = Modifier.padding(bottom = 8.dp),
+        ) { Text("Sửa hàng loạt") }
         Text("Công cụ", style = MaterialTheme.typography.titleMedium, color = Color.White)
         // Tool ids match the editor's Tool enum names.
         LazyVerticalGrid(

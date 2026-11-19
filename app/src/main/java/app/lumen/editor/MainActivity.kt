@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -26,6 +27,7 @@ import app.lumen.editor.ui.editor.EditorScreen
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.home.HomeScreen
 import app.lumen.editor.ui.batch.BatchScreen
+import app.lumen.editor.ui.batch.BatchViewModel
 import app.lumen.editor.ui.settings.SettingsScreen
 
 private sealed interface Screen {
@@ -69,7 +71,9 @@ private fun AppRoot(store: DraftStore) {
             EditorScreen(vm, onClose = { screen = Screen.Home }, initialTool = s.tool)
         }
         is Screen.Batch -> ScreenScope(s) {
-            BatchScreen(s.paths, onClose = { screen = Screen.Home })
+            val app = LocalContext.current.applicationContext as LumenApp
+            val vm = viewModel { BatchViewModel(store, app.presets, s.paths) }
+            BatchScreen(vm, onClose = { screen = Screen.Home })
         }
         is Screen.Collage -> ScreenScope(s) {
             val vm = viewModel { CollageViewModel(store, s.draftId) }
