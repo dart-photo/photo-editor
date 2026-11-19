@@ -201,9 +201,18 @@ private fun LookRow(
 private fun readCube(context: Context, uri: android.net.Uri): String {
     val stream = context.contentResolver.openInputStream(uri) ?: error("không mở được file")
     stream.use {
-        val bytes = it.readNBytes(MAX_CUBE_BYTES + 1)
-        require(bytes.size <= MAX_CUBE_BYTES) { "file lớn hơn 20 MB" }
-        return String(bytes, Charsets.UTF_8)
+        // readNBytes needs API 33; minSdk is 29, so read in chunks and stop at the limit.
+        val out = java.io.ByteArrayOutputStream()
+        val chunk = ByteArray(64 * 1024)
+        var total = 0
+        while (true) {
+            val n = it.read(chunk)
+            if (n < 0) break
+            total += n
+            require(total <= MAX_CUBE_BYTES) { "file lớn hơn 20 MB" }
+            out.write(chunk, 0, n)
+        }
+        return String(out.toByteArray(), Charsets.UTF_8)
     }
 }
 
