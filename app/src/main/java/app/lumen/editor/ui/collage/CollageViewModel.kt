@@ -10,9 +10,12 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lumen.editor.collage.CollageLayout
+import android.graphics.RectF
 import app.lumen.editor.collage.CollageRenderer
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.collage.Divider
+import app.lumen.editor.collage.TemplateRanking
+import app.lumen.editor.model.CollageMode
 import app.lumen.editor.data.Draft
 import app.lumen.editor.data.DraftStore
 import app.lumen.editor.data.ExportOptions
@@ -28,6 +31,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
 
 class CollageViewModel(private val store: DraftStore, private val draftId: String) : ViewModel() {
 
@@ -82,11 +87,35 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
     fun transformSlot(slot: Int, panX: Float, panY: Float, zoom: Float, cellW: Float, cellH: Float) {
         val bmp = bitmaps.getOrNull(slot) ?: return
         update { s ->
+            if (s.mode != CollageMode.Grid) return@update s     // stitch cells show the whole photo, nothing to pan
             val img = s.images[slot]
             val moved = img.copy(zoom = img.zoom * zoom, offsetX = img.offsetX + panX / cellW, offsetY = img.offsetY + panY / cellH)
-            val clamped = CollageRenderer.clampPan(moved, cellW, cellH, bmp.width, bmp.height)
+            val (ow, oh) = CollageRenderer.orientedSize(bmp, img)
+            val clamped = CollageRenderer.clampPan(moved, cellW, cellH, ow, oh)
             s.copy(images = s.images.toMutableList().also { it[slot] = clamped })
         }
+    }
+
+    fun setMode(mode: CollageMode) = applyStep { it.copy(mode = mode) }
+
+    fun rotateSlot(slot: Int) = applyStep { s ->
+        val img = s.images.getOrNull(slot) ?: return@applyStep s
+        // Pan limits depend on orientation, so reset them with the turn.
+        s.copy(images = s.images.toMutableList().also { it[slot] = img.copy(quarterTurns = (img.quarterTurns + 1) % 4, zoom = 1f, offsetX = 0f, offsetY = 0f) })
+    }
+
+    fun flipSlot(slot: Int) = applyStep { s ->
+        val img = s.images.getOrNull(slot) ?: return@applyStep s
+        s.copy(images = s.images.toMutableList().also { it[slot] = img.copy(flipH = !img.flipH) })
+    }
+
+    /** Built-in layouts for this photo count, best match for the photos' shapes first. */
+    fun suggestedTemplates(): List<CollageTemplates.Template> {
+        val s = state ?: return emptyList()
+        val aspects = s.images.indices.map { i ->
+            bitmaps.getOrNull(i)?.let { CollageRenderer.orientedSize(it, s.images[i]).let { (w, h) -> w.toFloat() / h } } ?: 1f
+        }
+        return TemplateRanking.rank(CollageTemplates.forCount(s.images.size), aspects, s.aspect)
     }
 
     fun swap(a: Int, b: Int) {
@@ -115,13 +144,30 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         val s = state ?: error("No collage")
         val w: Int
         val h: Int
-        if (s.aspect >= 1f) { w = longSide; h = (longSide / s.aspect).toInt() } else { h = longSide; w = (longSide * s.aspect).toInt() }
-        val rects = CollageRenderer.cellRects(s, w.toFloat(), h.toFloat()).toMap()
+        // Each cell of a stitched strip is decoded at its own size.
+        val rects: Map<Int, RectF>
+        if (s.mode != CollageMode.Grid) {
+            val sizes = CollageRenderer.slotSizes(s, bitmaps)
+            var cross = min(longSide, STITCH_MAX_CROSS_SIDE)
+            var plan = CollageRenderer.stitchLayout(s, sizes, cross)
+            // A 30,000 px strip at full width would not fit in memory, so shrink it to a pixel budget.
+            val pixels = plan.width.toLong() * plan.height
+            if (pixels > STITCH_MAX_PIXELS) {
+                cross = (cross * sqrt(STITCH_MAX_PIXELS.toDouble() / pixels)).toInt().coerceAtLeast(1)
+                plan = CollageRenderer.stitchLayout(s, sizes, cross)
+            }
+            w = plan.width; h = plan.height
+            rects = plan.cells.mapIndexed { i, c -> i to RectF(c.left.toFloat(), c.top.toFloat(), c.right.toFloat(), c.bottom.toFloat()) }.toMap()
+        } else {
+            if (s.aspect >= 1f) { w = longSide; h = (longSide / s.aspect).toInt() } else { h = longSide; w = (longSide * s.aspect).toInt() }
+            rects = CollageRenderer.cellRects(s, w.toFloat(), h.toFloat()).toMap()
+        }
         val full = coroutineScope {
             s.images.mapIndexed { slot, img ->
                 async {
                     val r = rects[slot] ?: return@async null
-                    val need = ceil(max(r.width(), r.height()) * img.zoom * 1.25f).toInt().coerceIn(256, 6000)
+                    val zoom = if (s.mode == CollageMode.Grid) img.zoom * 1.25f else 1f
+                    val need = ceil(max(r.width(), r.height()) * zoom).toInt().coerceIn(256, 6000)
                     runCatching { ImageIO.decode(img.source, need) }.getOrNull()
                 }
             }.awaitAll()
@@ -159,5 +205,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
     companion object {
         const val PREVIEW_MAX_SIDE = 1024
         const val EXPORT_LONG_SIDE = 3000
+        const val STITCH_MAX_CROSS_SIDE = 4000
+        const val STITCH_MAX_PIXELS = 50_000_000L
     }
 }

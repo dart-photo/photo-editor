@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import app.lumen.editor.model.CellImage
+import app.lumen.editor.model.CollageMode
 import app.lumen.editor.model.CollageState
 import kotlin.math.max
 import kotlin.math.min
@@ -34,20 +35,62 @@ object CollageRenderer {
         }
     }
 
+    /** Image size after the slot's quarter turns, i.e. what the cell actually shows. */
+    fun orientedSize(bitmap: Bitmap, image: CellImage?): Pair<Int, Int> =
+        if ((image?.quarterTurns ?: 0) % 2 != 0) bitmap.height to bitmap.width else bitmap.width to bitmap.height
+
+    /** Stitch geometry for [state] with [crossSide] as the shared width (vertical) or height (horizontal). */
+    fun stitchLayout(state: CollageState, sizes: List<Pair<Int, Int>>, crossSide: Int): StitchLayout.Result =
+        StitchLayout.compute(sizes, state.mode == CollageMode.StitchVertical, crossSide, (state.spacing * crossSide).toInt())
+
+    /** Per-slot oriented sizes; slots without a bitmap count as squares. */
+    fun slotSizes(state: CollageState, bitmaps: List<Bitmap?>): List<Pair<Int, Int>> =
+        state.images.indices.map { i -> bitmaps.getOrNull(i)?.let { orientedSize(it, state.images[i]) } ?: (1000 to 1000) }
+
+    /** Width / height of the stitched strip, used to size the preview. */
+    fun stitchAspect(state: CollageState, bitmaps: List<Bitmap?>): Float {
+        val r = stitchLayout(state, slotSizes(state, bitmaps), 1000)
+        return if (r.width > 0 && r.height > 0) r.width.toFloat() / r.height else 1f
+    }
+
+    /** Cell rectangles in canvas pixels for either mode, for hit-testing and highlights. */
+    fun slotRects(state: CollageState, bitmaps: List<Bitmap?>, width: Float, height: Float): List<Pair<Int, RectF>> {
+        if (state.mode == CollageMode.Grid) return cellRects(state, width, height)
+        val vertical = state.mode == CollageMode.StitchVertical
+        val r = stitchLayout(state, slotSizes(state, bitmaps), (if (vertical) width else height).toInt().coerceAtLeast(1))
+        if (r.width <= 0 || r.height <= 0) return emptyList()
+        val sx = width / r.width
+        val sy = height / r.height
+        return r.cells.mapIndexed { i, c -> i to RectF(c.left * sx, c.top * sy, c.right * sx, c.bottom * sy) }
+    }
+
     fun draw(canvas: Canvas, width: Float, height: Float, state: CollageState, bitmaps: List<Bitmap?>, selected: Int? = null) {
         // Compose's Canvas does not clip to its bounds, so drawColor would flood the whole window.
         val outer = canvas.save()
         canvas.clipRect(0f, 0f, width, height)
         canvas.drawColor(state.background.toInt())
         val radius = state.cornerRadius * min(width, height)
-        for ((slot, rect) in cellRects(state, width, height)) {
+        val stitch = state.mode != CollageMode.Grid
+        val rects: List<Pair<Int, RectF>>
+        if (stitch) {
+            val vertical = state.mode == CollageMode.StitchVertical
+            val r = stitchLayout(state, slotSizes(state, bitmaps), (if (vertical) width else height).toInt().coerceAtLeast(1))
+            // Decoded sizes can differ by a pixel from the planned ones, so fit the strip to the canvas.
+            if (r.width > 0 && r.height > 0) canvas.scale(width / r.width, height / r.height)
+            rects = r.cells.mapIndexed { i, c -> i to RectF(c.left.toFloat(), c.top.toFloat(), c.right.toFloat(), c.bottom.toFloat()) }
+        } else {
+            rects = cellRects(state, width, height)
+        }
+        for ((slot, rect) in rects) {
             if (rect.width() <= 0f || rect.height() <= 0f) continue
             val bitmap = bitmaps.getOrNull(slot)
             val image = state.images.getOrNull(slot)
             canvas.save()
             canvas.clipPath(Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) })
             if (bitmap != null && image != null) {
-                canvas.drawBitmap(bitmap, null, imageRect(rect, bitmap.width, bitmap.height, image), imagePaint)
+                val (ow, oh) = orientedSize(bitmap, image)
+                // Stitch cells already match the image aspect, so the cover fit does not crop.
+                drawOriented(canvas, bitmap, if (stitch) rect else imageRect(rect, ow, oh, image), image)
             } else {
                 canvas.drawColor(0xFF2A2A2E.toInt())
             }
@@ -59,6 +102,24 @@ object CollageRenderer {
             }
         }
         canvas.restoreToCount(outer)
+    }
+
+    /** Draws [bitmap] so that, after the slot's turns and flip, it fills [shown]. */
+    private fun drawOriented(canvas: Canvas, bitmap: Bitmap, shown: RectF, image: CellImage) {
+        val turns = ((image.quarterTurns % 4) + 4) % 4
+        if (turns == 0 && !image.flipH) {
+            canvas.drawBitmap(bitmap, null, shown, imagePaint)
+            return
+        }
+        canvas.save()
+        canvas.translate(shown.centerX(), shown.centerY())
+        canvas.rotate(turns * 90f)
+        if (image.flipH) canvas.scale(-1f, 1f)
+        // With odd turns the bitmap's width runs along the shown rect's height.
+        val dw = if (turns % 2 != 0) shown.height() else shown.width()
+        val dh = if (turns % 2 != 0) shown.width() else shown.height()
+        canvas.drawBitmap(bitmap, null, RectF(-dw / 2f, -dh / 2f, dw / 2f, dh / 2f), imagePaint)
+        canvas.restore()
     }
 
     /** Centre-crop the image into [cell], then apply the slot's zoom and pan. */
