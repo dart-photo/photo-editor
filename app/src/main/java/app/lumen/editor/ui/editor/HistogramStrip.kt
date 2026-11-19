@@ -63,11 +63,12 @@ fun HistogramStrip(previewView: PreviewView, state: EditState, modifier: Modifie
     Canvas(modifier.height(56.dp).semantics { contentDescription = "Biểu đồ histogram" }) {
         if (h == null || h.total == 0) return@Canvas
         // Bins 0 and 255 are excluded from the scale so clipped pixels do not flatten the rest.
+        // Square-root scale: one tall spike (a white sky) would otherwise flatten everything else.
         val peak = (1..254).maxOf { maxOf(h.luma[it], h.r[it], h.g[it], h.b[it]) }.coerceAtLeast(1)
 
         val area = Path().apply {
             moveTo(0f, size.height)
-            for (i in 0..255) lineTo(size.width * i / 255f, size.height - size.height * (h.luma[i].coerceAtMost(peak).toFloat() / peak))
+            for (i in 0..255) lineTo(size.width * i / 255f, size.height - size.height * kotlin.math.sqrt(h.luma[i].coerceAtMost(peak).toFloat() / peak))
             lineTo(size.width, size.height)
             close()
         }
@@ -86,7 +87,7 @@ private fun DrawScope.channelLine(bins: IntArray, peak: Int, color: Color) {
     val path = Path()
     for (i in 0..255) {
         val x = size.width * i / 255f
-        val y = size.height - size.height * (bins[i].coerceAtMost(peak).toFloat() / peak)
+        val y = size.height - size.height * kotlin.math.sqrt(bins[i].coerceAtMost(peak).toFloat() / peak)
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
