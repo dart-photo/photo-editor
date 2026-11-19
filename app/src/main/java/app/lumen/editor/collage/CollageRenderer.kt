@@ -20,6 +20,7 @@ object CollageRenderer {
     private const val EDGE = 1e-3f
 
     private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val selectPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     fun cellRects(state: CollageState, width: Float, height: Float): List<Pair<Int, RectF>> {
@@ -53,9 +54,47 @@ object CollageRenderer {
         return if (r.width > 0 && r.height > 0) r.width.toFloat() / r.height else 1f
     }
 
+    /** Width / height of one photo as shown (after its quarter turns); squares when not decoded yet. */
+    fun aspectOf(state: CollageState, bitmaps: List<Bitmap?>, i: Int): Float =
+        bitmaps.getOrNull(i)?.let { orientedSize(it, state.images[i]).let { (w, h) -> w.toFloat() / h } } ?: 1f
+
+    /** Free-mode photo rectangle, in canvas pixels, before its tilt is applied. */
+    fun freeRect(state: CollageState, i: Int, aspect: Float, width: Float, height: Float): RectF {
+        val img = FreeLayout.clamp(state.images[i])
+        val w = img.size * width
+        val h = w / (if (aspect > 0f) aspect else 1f)
+        val cx = img.cx * width
+        val cy = img.cy * height
+        return RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+    }
+
+    private fun drawFree(canvas: Canvas, width: Float, height: Float, state: CollageState, bitmaps: List<Bitmap?>, selected: Int?) {
+        val side = min(width, height)
+        val border = state.freeBorder.coerceIn(0f, 0.05f) * side
+        borderPaint.color = 0xFFFFFFFF.toInt()
+        if (state.freeShadow) borderPaint.setShadowLayer(max(2f, side * 0.015f), 0f, side * 0.006f, 0x66000000) else borderPaint.clearShadowLayer()
+        for (i in state.images.indices) {
+            val bitmap = bitmaps.getOrNull(i) ?: continue
+            val img = FreeLayout.clamp(state.images[i])
+            val rect = freeRect(state, i, aspectOf(state, bitmaps, i), width, height)
+            if (rect.width() <= 0f || rect.height() <= 0f) continue
+            canvas.save()
+            canvas.rotate(img.rotation, rect.centerX(), rect.centerY())
+            canvas.drawRect(RectF(rect.left - border, rect.top - border, rect.right + border, rect.bottom + border), borderPaint)
+            drawOriented(canvas, bitmap, rect, img)
+            if (i == selected) {
+                selectPaint.color = 0xFFF4B860.toInt()
+                selectPaint.strokeWidth = max(3f, side * 0.006f)
+                canvas.drawRect(RectF(rect.left - border, rect.top - border, rect.right + border, rect.bottom + border), selectPaint)
+            }
+            canvas.restore()
+        }
+    }
+
     /** Cell rectangles in canvas pixels for either mode, for hit-testing and highlights. */
     fun slotRects(state: CollageState, bitmaps: List<Bitmap?>, width: Float, height: Float): List<Pair<Int, RectF>> {
         if (state.mode == CollageMode.Grid) return cellRects(state, width, height)
+        if (state.mode == CollageMode.Free) return state.images.indices.map { i -> i to freeRect(state, i, aspectOf(state, bitmaps, i), width, height) }
         val vertical = state.mode == CollageMode.StitchVertical
         val r = stitchLayout(state, slotSizes(state, bitmaps), (if (vertical) width else height).toInt().coerceAtLeast(1))
         if (r.width <= 0 || r.height <= 0) return emptyList()
@@ -69,6 +108,11 @@ object CollageRenderer {
         val outer = canvas.save()
         canvas.clipRect(0f, 0f, width, height)
         canvas.drawColor(state.background.toInt())
+        if (state.mode == CollageMode.Free) {
+            drawFree(canvas, width, height, state, bitmaps, selected)
+            canvas.restoreToCount(outer)
+            return
+        }
         val radius = state.cornerRadius * min(width, height)
         val stitch = state.mode != CollageMode.Grid
         val rects: List<Pair<Int, RectF>>

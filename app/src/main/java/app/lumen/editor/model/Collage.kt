@@ -36,10 +36,17 @@ data class CellImage(
     val flipH: Boolean = false,
     /** Clockwise 90-degree turns, 0..3. */
     val quarterTurns: Int = 0,
+    /** Free mode only: photo centre as a fraction of the canvas. */
+    val cx: Float = 0.5f,
+    val cy: Float = 0.5f,
+    /** Free mode only: photo width / canvas width, 0.1..1.5. */
+    val size: Float = 0.45f,
+    /** Free mode only: clockwise degrees. */
+    val rotation: Float = 0f,
 )
 
 @Serializable
-enum class CollageMode { Grid, StitchVertical, StitchHorizontal }
+enum class CollageMode { Grid, StitchVertical, StitchHorizontal, Free }
 
 @Serializable
 data class CollageState(
@@ -54,6 +61,9 @@ data class CollageState(
     val cornerRadius: Float = 0f,
     val background: Long = 0xFFFFFFFF,
     val mode: CollageMode = CollageMode.Grid,
+    /** Free mode white border, as a fraction of the shorter canvas side, 0..0.05. */
+    val freeBorder: Float = 0.012f,
+    val freeShadow: Boolean = true,
 ) {
     val aspect get() = aspectW.toFloat() / aspectH
 }
