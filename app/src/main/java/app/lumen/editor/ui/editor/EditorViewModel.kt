@@ -12,7 +12,12 @@ import app.lumen.editor.data.Draft
 import app.lumen.editor.data.DraftStore
 import app.lumen.editor.data.MaskStore
 import app.lumen.editor.engine.ai.Mask
+import app.lumen.editor.engine.ai.MaskRefine
 import app.lumen.editor.engine.ai.ModelRunner
+import app.lumen.editor.engine.ai.Segmenter
+import app.lumen.editor.engine.ai.SegmenterMath
+import app.lumen.editor.model.CutoutState
+import kotlinx.coroutines.CancellationException
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.History
@@ -50,8 +55,59 @@ class EditorViewModel(
     var cutoutMask by mutableStateOf<Mask?>(null); private set
     var cutoutBusy by mutableStateOf(false); private set
 
-    /** Runs the model for [mode] ("subject" | "portrait") on the preview, saves the mask and records it in state.cutout as one step. Task 1. */
+    /** Runs the model for [mode] ("subject" | "portrait") on the preview, saves the mask and records it in state.cutout as one step. */
     fun runCutout(mode: String) {
+        val runner = models
+        val store = masks
+        val photo = preview
+        if (runner == null || store == null || photo == null) {
+            error = "Chưa dùng được tính năng tách nền"
+            return
+        }
+        if (cutoutBusy) return
+        cutoutBusy = true
+        viewModelScope.launch {
+            try {
+                val mask = Segmenter.segment(runner, photo, mode)
+                if (SegmenterMath.coverage(mask.alpha) < MIN_SUBJECT_COVERAGE) {
+                    error = "Không tìm thấy chủ thể"
+                    return@launch
+                }
+                val id = withContext(Dispatchers.IO) { store.save(mask) }
+                baseCache = id to mask
+                applyStep { it.copy(cutout = it.cutout.copy(mode = mode, maskId = id, strokes = emptyList())) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = "Tách nền thất bại: ${e.message ?: "lỗi không rõ"}"
+            } catch (e: OutOfMemoryError) {
+                error = "Tách nền thất bại: không đủ bộ nhớ"
+            } finally {
+                cutoutBusy = false
+            }
+        }
+    }
+
+    // Stored AI mask for the current maskId, so slider drags only redo the cheap refine.
+    private var baseCache: Pair<String, Mask>? = null
+    private var cutoutFor: CutoutState? = null
+    private var cutoutJob: Job? = null
+
+    /** Recomputes [cutoutMask] whenever the live cutout state differs from what is shown; cancels a stale job like the clone re-patch. */
+    private fun refreshCutout() {
+        val c = state.cutout
+        if (c == cutoutFor) return
+        cutoutFor = c
+        cutoutJob?.cancel()
+        val id = c.maskId
+        if (id == null) { cutoutMask = null; return }
+        cutoutJob = viewModelScope.launch {
+            val base = baseCache?.takeIf { it.first == id }?.second
+                ?: withContext(Dispatchers.IO) { masks?.load(id) }?.also { baseCache = id to it }
+            if (base == null) { cutoutMask = null; return@launch }
+            val aspect = preview?.let { it.width.toFloat() / max(1, it.height) } ?: 1f
+            cutoutMask = withContext(Dispatchers.Default) { MaskRefine.compose(base, c, aspect) }
+        }
     }
 
     // Unpatched decode; never mutated so undo is just re-patching from it.
@@ -74,11 +130,13 @@ class EditorViewModel(
                 .getOrNull()
             preview = original
             refreshPreview()
+            refreshCutout()
         }
     }
 
     fun update(transform: (EditState) -> EditState) {
         state = transform(state)
+        refreshCutout()
     }
 
     fun commit() {
@@ -102,6 +160,7 @@ class EditorViewModel(
     /** Drops uncommitted slider movement (e.g. cancelled gesture). */
     fun revert() {
         state = history.current
+        refreshCutout()
     }
 
     private val layerBitmaps = HashMap<String, Bitmap?>()
@@ -144,6 +203,7 @@ class EditorViewModel(
         canUndo = history.canUndo
         canRedo = history.canRedo
         refreshPreview()
+        refreshCutout()
         val d = draft ?: return
         // Keep every image a layer still uses next to the base photo so the draft stays self-contained.
         val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source }
@@ -168,6 +228,8 @@ class EditorViewModel(
 
     companion object {
         const val PREVIEW_MAX_SIDE = 2048
+        // Review focus: under 0.5 % of pixels is "no subject", not worth saving.
+        private const val MIN_SUBJECT_COVERAGE = 0.005f
         private const val LAYER_MAX_SIDE = 1024
     }
 }
