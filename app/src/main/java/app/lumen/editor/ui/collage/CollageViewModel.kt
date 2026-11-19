@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.lumen.editor.collage.CollageBackground
 import app.lumen.editor.collage.CollageLayout
 import android.graphics.RectF
 import app.lumen.editor.collage.CollageRenderer
@@ -49,7 +50,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
     init {
         viewModelScope.launch {
             val d = store.load(draftId) ?: return@launch
-            val s = d.collage ?: return@launch
+            val s = d.collage?.let(CollageBackground::clamp) ?: return@launch
             draft = d
             history = History(s)
             state = s

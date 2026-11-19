@@ -7,6 +7,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -58,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.LumenApp
+import app.lumen.editor.collage.CollageBackground
 import app.lumen.editor.collage.CollageLayout
 import app.lumen.editor.data.ExportOptions
 import app.lumen.editor.ui.common.ExportDialog
@@ -82,6 +85,7 @@ private enum class CollageTool(val label: String) { Layout("Bố cục"), Ratio(
 private val MODES = listOf(CollageMode.Grid to "Lưới", CollageMode.StitchVertical to "Nối dọc", CollageMode.StitchHorizontal to "Nối ngang", CollageMode.Free to "Tự do")
 private val RATIOS = listOf(1 to 1, 4 to 5, 3 to 4, 9 to 16, 16 to 9, 3 to 2)
 private val EXPORT_SIZES = listOf(SizeOption("2000", 2000), SizeOption("3000", 3000), SizeOption("4000", 4000), SizeOption("6000", 6000))
+private val BACKGROUND_KINDS = listOf("color" to "Màu", "gradient" to "Chuyển màu", "blur" to "Ảnh mờ")
 private val BACKGROUNDS = listOf(0xFFFFFFFF, 0xFF000000, 0xFFF5EFE6, 0xFF2B2B2B, 0xFFE8D5C4, 0xFFC9D6DF)
 
 @Composable
@@ -192,7 +196,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                             )
                         }
                     }
-                    CollageTool.Border -> Column {
+                    CollageTool.Border -> Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
                         if (free) {
                             LabeledSlider("Viền ảnh", state.freeBorder / 0.05f, 0f..1f,
                                 onChange = { v -> vm.update { it.copy(freeBorder = v * 0.05f) } }, onCommit = vm::commit)
@@ -206,13 +210,58 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                             LabeledSlider("Bo góc", state.cornerRadius / 0.08f, 0f..1f,
                                 onChange = { v -> vm.update { it.copy(cornerRadius = v * 0.08f) } }, onCommit = vm::commit)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp, 8.dp)) {
-                            BACKGROUNDS.forEach { c ->
-                                Box(
-                                    Modifier.size(28.dp).background(Color(c), CircleShape)
-                                        .border(if (state.background == c) 2.dp else 1.dp, if (state.background == c) Color(0xFFF4B860) else Color.Gray, CircleShape)
-                                        .clickable { vm.applyStep { it.copy(background = c) } },
+                        if (state.mode == CollageMode.StitchVertical) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
+                                Text("Kiểu phụ đề phim", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
+                                Switch(checked = state.subtitleBand > 0f, onCheckedChange = { on -> vm.applyStep { it.copy(subtitleBand = if (on) 0.2f else 0f) } })
+                            }
+                            if (state.subtitleBand > 0f) {
+                                LabeledSlider("Chiều cao dải", (state.subtitleBand - 0.08f) / 0.42f, 0f..1f,
+                                    onChange = { v -> vm.update { it.copy(subtitleBand = 0.08f + v * 0.42f) } }, onCommit = vm::commit)
+                            }
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+                            items(BACKGROUND_KINDS) { (kind, label) ->
+                                FilterChip(
+                                    selected = state.backgroundKind == kind,
+                                    onClick = { vm.applyStep { it.copy(backgroundKind = kind, blurSlot = if (kind == "blur") (vm.selected ?: 0) else it.blurSlot) } },
+                                    label = { Text(label) },
                                 )
+                            }
+                        }
+                        when (state.backgroundKind) {
+                            "gradient" -> {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp, 8.dp)) {
+                                    items(CollageBackground.GRADIENTS.size) { i ->
+                                        val (c1, c2) = CollageBackground.GRADIENTS[i]
+                                        val on = state.background == c1 && state.background2 == c2
+                                        Box(
+                                            Modifier.size(28.dp).background(Brush.linearGradient(listOf(Color(c1), Color(c2))), CircleShape)
+                                                .border(if (on) 2.dp else 1.dp, if (on) Color(0xFFF4B860) else Color.Gray, CircleShape)
+                                                .clickable { vm.applyStep { it.copy(background = c1, background2 = c2) } },
+                                        )
+                                    }
+                                }
+                                LabeledSlider("Góc", (state.gradientAngle.coerceIn(0f, 360f)) / 360f, 0f..1f,
+                                    onChange = { v -> vm.update { it.copy(gradientAngle = v * 360f) } }, onCommit = vm::commit)
+                            }
+                            "blur" -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp, 8.dp)) {
+                                Text("Dùng ảnh của ô ${state.blurSlot + 1}", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
+                                OutlinedButton(
+                                    enabled = vm.selected != null && vm.selected != state.blurSlot,
+                                    onClick = { vm.selected?.let { slot -> vm.applyStep { it.copy(blurSlot = slot) } } },
+                                ) { Text("Dùng ô đang chọn") }
+                            }
+                            else -> {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp, 8.dp)) {
+                                BACKGROUNDS.forEach { c ->
+                                    Box(
+                                        Modifier.size(28.dp).background(Color(c), CircleShape)
+                                            .border(if (state.background == c) 2.dp else 1.dp, if (state.background == c) Color(0xFFF4B860) else Color.Gray, CircleShape)
+                                            .clickable { vm.applyStep { it.copy(background = c) } },
+                                    )
+                                }
+                            }
                             }
                         }
                     }
