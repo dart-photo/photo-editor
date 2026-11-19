@@ -419,7 +419,95 @@ vec3 wheelFx(vec3 c) {
 // >>> cutout block (batch 9 task 2): its uniforms (texture unit 6) and cutoutFx only.
 // Final colour -> RGBA: new background behind the subject, outline, shadow; alpha < 1 only for a transparent background
 // (premultiplied when offscreen, checkerboard on screen). c: graded colour; uv: source uv (after warp); o: output coordinate.
-vec4 cutoutFx(vec3 c, vec2 uv, vec2 o) { return vec4(c, 1.0); }
+uniform sampler2D uCutoutMask;   // R8, source uv, mipmapped (soft samples for the shadow)
+uniform bool uCutoutOn;          // false: no mask or nothing to draw -> exactly vec4(c, 1.0)
+uniform bool uCutoutShow;        // on screen with the cutout tool open: tint outside the mask
+uniform int uCutoutBg;           // 0 keep, 1 transparent, 2 color, 3 gradient, 4 blur
+uniform vec3 uCutoutColor;
+uniform vec3 uCutoutColor2;
+uniform float uCutoutAngle;      // radians, 0 = left to right
+uniform float uCutoutBlur;       // 0..1
+uniform float uCutoutShort;      // mask short side in texels
+uniform float uOutlineW;         // 0..1
+uniform vec3 uOutlineColor;
+uniform float uShadow;           // 0..1
+
+// Mask value at an output coordinate (goes through the same warp as the picture).
+float cutoutMaskAt(vec2 p) {
+    return textureLod(uCutoutMask, outToSrc(p), 0.0).r;
+}
+
+vec4 cutoutFx(vec3 c, vec2 uv, vec2 o) {
+    if (!uCutoutOn) return vec4(c, 1.0);
+    vec2 outPx = max(uCropSize * uCanvasSize, vec2(1.0));
+    float outShort = min(outPx.x, outPx.y);
+    float a = textureLod(uCutoutMask, uv, 0.0).r;
+
+    // Background behind the subject (rgb, alpha); a transparent background starts empty.
+    vec3 bg = c;
+    float bgA = 1.0;
+    if (uCutoutBg == 2) {
+        bg = uCutoutColor;
+    } else if (uCutoutBg == 3) {
+        vec2 dir = vec2(cos(uCutoutAngle), sin(uCutoutAngle));
+        float t = clamp(dot(o - vec2(0.5), dir) / max(abs(dir.x) + abs(dir.y), 1e-4) + 0.5, 0.0, 1.0);
+        bg = mix(uCutoutColor, uCutoutColor2, t);
+    } else if (uCutoutBg == 4) {
+        bg = regrade(textureLod(uSrc, uv, lodFor(0.01 + 0.06 * uCutoutBlur)).rgb);
+    } else if (uCutoutBg == 1) {
+        bg = vec3(0.0);
+        bgA = 0.0;
+    }
+
+    // Shadow: the blurred mask shifted down-right, darkening what lies behind the subject.
+    if (uShadow > 0.0) {
+        float lod = max(log2(0.03 * uCutoutShort), 0.0);
+        float sa = textureLod(uCutoutMask, outToSrc(o - vec2(0.01, 0.015)), lod).r;
+        float k = 0.6 * uShadow * sa * (1.0 - a);
+        if (uCutoutBg == 1) {
+            bgA = max(bgA, k);
+        } else {
+            bg *= 1.0 - k;
+        }
+    }
+
+    // Outline: the widest mask value on a ring around the pixel, kept only outside the subject.
+    if (uOutlineW > 0.0) {
+        vec2 r = vec2(uOutlineW * 0.02 * outShort) / outPx;
+        float ring = 0.0;
+        for (int i = 0; i < 8; i++) {
+            float ang = float(i) * 0.7853982;
+            ring = max(ring, cutoutMaskAt(o + vec2(cos(ang), sin(ang)) * r));
+        }
+        float band = ring * (1.0 - a);
+        // Straight-alpha "over": a transparent background keeps its own (empty) weight instead of darkening the colour.
+        float na = mix(bgA, 1.0, band);
+        bg = (bg * bgA * (1.0 - band) + uOutlineColor * band) / max(na, 1e-4);
+        bgA = na;
+    }
+
+    // Premultiplied composite of the subject over the background.
+    vec3 p = c * a + bg * bgA * (1.0 - a);
+    float alpha = a + bgA * (1.0 - a);
+    if (uCutoutBg != 1) alpha = 1.0;
+
+    vec4 outc;
+    if (uCutoutBg == 1 && uOffscreen) {
+        // Bitmap.copyPixelsFromBuffer treats the read-back bytes as premultiplied.
+        outc = vec4(p, alpha);
+    } else {
+        if (uCutoutBg == 1) {
+            vec2 cell = floor(o * outPx / 12.0);
+            float chk = mod(cell.x + cell.y, 2.0) < 1.0 ? 0.80 : 0.62;
+            p += vec3(chk) * (1.0 - alpha);
+        }
+        outc = vec4(p, 1.0);
+    }
+    if (uCutoutShow) {
+        outc.rgb = mix(outc.rgb, vec3(1.0, 0.0, 0.0), 0.35 * (1.0 - step(0.5, a)));
+    }
+    return outc;
+}
 // <<< cutout block
 
 // >>> light block (batch 7 task 1): its uniforms and lightFx only.
