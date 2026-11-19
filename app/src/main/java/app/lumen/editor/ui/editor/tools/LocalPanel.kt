@@ -19,6 +19,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import app.lumen.editor.engine.LocalMath
+import app.lumen.editor.model.LocalPoint
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,5 +50,41 @@ import app.lumen.editor.ui.editor.LabeledSlider
 
 @Composable
 fun LocalPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect: (Int?) -> Unit) {
-    Text("Sắp có", modifier = Modifier.padding(16.dp))
+    val points = state.localPoints
+    val idx = selected?.takeIf { it in points.indices }
+    if (points.isEmpty()) {
+        Text("Chạm vào ảnh để đặt điểm (tối đa ${LocalPoint.MAX})", modifier = Modifier.padding(16.dp))
+        return
+    }
+    fun edit(transform: (LocalPoint) -> LocalPoint) {
+        val i = idx ?: return
+        vm.update { s ->
+            if (i !in s.localPoints.indices) s
+            else s.copy(localPoints = s.localPoints.toMutableList().also { it[i] = LocalMath.clamp(transform(it[i])) })
+        }
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        if (idx == null) {
+            Text("Chạm vào một điểm để chỉnh, hoặc chạm vào ảnh để thêm điểm.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+        } else {
+            val p = points[idx]
+            LabeledSlider("Phơi sáng", p.exposure, -1f..1f, { v -> edit { it.copy(exposure = v) } }, vm::commit)
+            LabeledSlider("Tương phản", p.contrast, -1f..1f, { v -> edit { it.copy(contrast = v) } }, vm::commit)
+            LabeledSlider("Bão hoà", p.saturation, -1f..1f, { v -> edit { it.copy(saturation = v) } }, vm::commit)
+            LabeledSlider("Nhiệt độ", p.temperature, -1f..1f, { v -> edit { it.copy(temperature = v) } }, vm::commit)
+            LabeledSlider("Bán kính", p.radius, 0.05f..1f, { v -> edit { it.copy(radius = v) } }, vm::commit, reset = 0.25f)
+        }
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (idx != null) {
+                OutlinedButton(onClick = {
+                    vm.applyStep { s -> s.copy(localPoints = s.localPoints.filterIndexed { i, _ -> i != idx }) }
+                    onSelect(null)
+                }) { Text("Xoá điểm") }
+            }
+            OutlinedButton(onClick = {
+                vm.applyStep { it.copy(localPoints = emptyList()) }
+                onSelect(null)
+            }) { Text("Xoá tất cả") }
+        }
+    }
 }
