@@ -314,7 +314,9 @@ void main() {
     float vAspect = vOut.x / vOut.y;
     vec2 vq = vAspect >= 1.0 ? vec2(vp.x * vAspect, vp.y) : vec2(vp.x, vp.y / vAspect);
     float rEllipse = length(vp) * 0.707; // equals the old length(o - 0.5) * 1.414
-    float rRect = max(abs(vp.x), abs(vp.y));
+    // 6-norm: a rounded rectangle without the diagonal creases of max(|x|, |y|).
+    vec2 vp3 = vp * vp * vp;
+    float rRect = pow(dot(vp3, vp3), 1.0 / 6.0);
     float rCircle = length(vq) / 1.414;
     float r = uVigRound < 0.0 ? mix(rEllipse, rRect, -uVigRound) : mix(rEllipse, rCircle, uVigRound);
     c *= 1.0 - uVignette * smoothstep(0.35 - 0.25 * uVigFeather, 1.0, r);
