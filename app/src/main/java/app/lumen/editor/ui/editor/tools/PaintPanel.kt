@@ -3,53 +3,80 @@ package app.lumen.editor.ui.editor.tools
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
-import app.lumen.editor.engine.LocalMath
-import app.lumen.editor.model.LocalPoint
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.lumen.editor.engine.Geometry
-import app.lumen.editor.engine.Looks
-import app.lumen.editor.model.AdjustGroup
-import app.lumen.editor.model.AdjustKey
-import app.lumen.editor.model.CurveChannel
+import app.lumen.editor.engine.StrokeMath
 import app.lumen.editor.model.EditState
-import app.lumen.editor.model.HslBand
-import kotlin.math.roundToInt
+import app.lumen.editor.model.PaintLayer
+import app.lumen.editor.model.Stroke
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
-import app.lumen.editor.model.Stroke
+
+private val brushes = listOf("solid" to "Nét", "neon" to "Neon", "dashed" to "Nét đứt", "eraser" to "Tẩy")
+
+private val swatches = listOf(
+    0xFFFFFFFF, 0xFF000000, 0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF43A047, 0xFF1E88E5, 0xFFD81B60,
+)
 
 @Composable
 fun PaintPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (Stroke) -> Unit) {
-    Text("Sắp có", modifier = Modifier.padding(16.dp))
+    val hasPaint = state.layers.any { it is PaintLayer }
+    val eraser = brush.brush == "eraser"
+    Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for ((id, label) in brushes) {
+                FilterChip(selected = brush.brush == id, onClick = { onBrush(brush.copy(brush = id)) }, label = { Text(label) })
+            }
+        }
+        // Colour is meaningless for the eraser, so the row is dimmed and inert there.
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (c in swatches) {
+                val selected = !eraser && brush.color == c
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(c.toInt()).copy(alpha = if (eraser) 0.35f else 1f))
+                        .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
+                        .clickable(enabled = !eraser) { onBrush(brush.copy(color = c)) },
+                )
+            }
+        }
+        LabeledSlider("Cỡ", brush.width, 0.002f..0.1f, { onBrush(brush.copy(width = it)) }, {}, reset = 0.01f)
+        LabeledSlider("Độ trong", brush.opacity, 0f..1f, { onBrush(brush.copy(opacity = it)) }, {}, reset = 1f)
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                enabled = hasPaint,
+                onClick = { vm.applyStep { it.copy(layers = StrokeMath.undoLastStroke(it.layers)) } },
+            ) { Text("Hoàn tác nét") }
+            OutlinedButton(
+                enabled = hasPaint,
+                onClick = { vm.applyStep { it.copy(layers = it.layers.filter { l -> l !is PaintLayer }) } },
+            ) { Text("Xoá hết nét vẽ") }
+        }
+    }
 }
