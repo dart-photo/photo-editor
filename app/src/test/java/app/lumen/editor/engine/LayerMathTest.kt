@@ -1,0 +1,39 @@
+package app.lumen.editor.engine
+
+import app.lumen.editor.model.ImageLayer
+import app.lumen.editor.model.Layer
+import app.lumen.editor.model.TextLayer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class LayerMathTest {
+    private val t = TextLayer(id = "t", text = "A")
+    private val ext: (Layer) -> LayerMath.Extent = { LayerMath.Extent(0.1f, 0.05f) }
+
+    @Test fun moveClampsCentreInsideImage() {
+        val m = LayerMath.move(t, 2f, -3f); assertEquals(1f, m.cx); assertEquals(0f, m.cy)
+    }
+    @Test fun clampRepairsNaNAndOutOfRange() {          // Review Focus 4
+        val c = LayerMath.clamp(t.copy(cx = Float.NaN, scale = 9f, opacity = -1f)) as TextLayer
+        assertEquals(0.5f, c.cx); assertEquals(0.5f, c.scale); assertEquals(0f, c.opacity)
+    }
+    @Test fun imageScaleRange() {
+        assertEquals(0.05f, LayerMath.clamp(ImageLayer(id = "i", source = "/x", scale = 0f)).scale)
+        assertEquals(3f, LayerMath.clamp(ImageLayer(id = "i", source = "/x", scale = 10f)).scale)
+    }
+    @Test fun rotationSnapsNearRightAngles() {
+        assertEquals(90f, LayerMath.transform(t.copy(rotation = 86f), 1f, 2f).rotation)
+        assertEquals(45f, LayerMath.transform(t.copy(rotation = 40f), 1f, 5f).rotation)
+    }
+    @Test fun hitTestReturnsTopmostAndRespectsRotation() {
+        val a = t.copy(id = "a"); val b = t.copy(id = "b")
+        assertEquals("b", LayerMath.hitTest(listOf(a, b), 0.5f, 0.5f, 1f, ext))
+        assertNull(LayerMath.hitTest(listOf(a), 0.5f, 0.62f, 1f, ext))
+        assertEquals("a", LayerMath.hitTest(listOf(a.copy(rotation = 90f)), 0.5f, 0.58f, 1f, ext))
+    }
+    @Test fun reorderMovesAndClampsIndex() {
+        val l = listOf(t.copy(id = "a"), t.copy(id = "b"), t.copy(id = "c"))
+        assertEquals(listOf("b", "c", "a"), LayerMath.reorder(l, "a", 99).map { it.id })
+    }
+}

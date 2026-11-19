@@ -1,51 +1,145 @@
 package app.lumen.editor.ui.editor.tools
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.lumen.editor.engine.Geometry
-import app.lumen.editor.engine.Looks
-import app.lumen.editor.model.AdjustGroup
-import app.lumen.editor.model.AdjustKey
-import app.lumen.editor.model.CurveChannel
+import app.lumen.editor.engine.LayerMath
 import app.lumen.editor.model.EditState
-import app.lumen.editor.model.HslBand
-import kotlin.math.roundToInt
+import app.lumen.editor.model.ImageLayer
+import app.lumen.editor.model.Layer
+import app.lumen.editor.model.TextLayer
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+private val TEXT_COLORS = listOf(
+    0xFFFFFFFFL, 0xFF000000L, 0xFFE53935L, 0xFFFB8C00L, 0xFFFDD835L, 0xFF43A047L, 0xFF1E88E5L, 0xFFD81B60L,
+)
 
 @Composable
 fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSelect: (String?) -> Unit) {
-    Text("Sắp có", modifier = Modifier.padding(16.dp))
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch { onSelect(vm.addImageLayer(uri)) }
+    }
+    val layer = state.layers.firstOrNull { it.id == selected }
+
+    fun edit(l: Layer) = vm.update { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
+    fun step(l: Layer) = vm.applyStep { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = {
+                val t = TextLayer(id = UUID.randomUUID().toString(), text = "Chữ")
+                vm.applyStep { it.copy(layers = it.layers + t) }
+                onSelect(t.id)
+            }) { Text("Thêm chữ") }
+            OutlinedButton(onClick = {
+                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) { Text("Thêm ảnh") }
+        }
+
+        when (layer) {
+            null -> Text(
+                if (state.layers.isEmpty()) "Chưa có layer nào." else "Chạm vào một layer trên ảnh để chỉnh.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            is TextLayer -> TextControls(layer, ::edit, ::step, vm)
+            is ImageLayer -> {
+                LabeledSlider("Cỡ", layer.scale, 0.05f..3f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.4f)
+                LabeledSlider("Độ trong", layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
+                Row(Modifier.padding(horizontal = 16.dp)) {
+                    OutlinedButton(onClick = { step(layer.copy(flipH = !layer.flipH)) }) { Text("Lật") }
+                }
+            }
+        }
+
+        if (layer != null) {
+            val index = state.layers.indexOfFirst { it.id == layer.id }
+            Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.applyStep { s -> s.copy(layers = LayerMath.reorder(s.layers, layer.id, index + 1)) } }) { Text("Lên trên") }
+                OutlinedButton(onClick = { vm.applyStep { s -> s.copy(layers = LayerMath.reorder(s.layers, layer.id, index - 1)) } }) { Text("Xuống dưới") }
+                OutlinedButton(onClick = {
+                    val id = UUID.randomUUID().toString()
+                    val copy = LayerMath.move(
+                        when (layer) {
+                            is TextLayer -> layer.copy(id = id)
+                            is ImageLayer -> layer.copy(id = id)
+                        },
+                        0.04f, 0.04f,
+                    )
+                    vm.applyStep { s -> s.copy(layers = s.layers + copy) }
+                    onSelect(id)
+                }) { Text("Nhân bản") }
+                OutlinedButton(onClick = {
+                    vm.applyStep { s -> s.copy(layers = s.layers.filter { it.id != layer.id }) }
+                    onSelect(null)
+                }) { Text("Xoá") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) -> Unit, vm: EditorViewModel) {
+    OutlinedTextField(
+        value = layer.text,
+        onValueChange = { v -> vm.applyStep { s -> s.copy(layers = LayerMath.replace(s.layers, layer.copy(text = v))) } },
+        label = { Text("Nội dung") },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    )
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("sans" to "Không chân", "serif" to "Có chân", "mono" to "Đơn cách").forEach { (id, name) ->
+            FilterChip(selected = layer.font == id, onClick = { step(layer.copy(font = id)) }, label = { Text(name) })
+        }
+        FilterChip(selected = layer.bold, onClick = { step(layer.copy(bold = !layer.bold)) }, label = { Text("Đậm") })
+        FilterChip(selected = layer.italic, onClick = { step(layer.copy(italic = !layer.italic)) }, label = { Text("Nghiêng") })
+        listOf(0 to "Trái", 1 to "Giữa", 2 to "Phải").forEach { (a, name) ->
+            FilterChip(selected = layer.align == a, onClick = { step(layer.copy(align = a)) }, label = { Text(name) })
+        }
+    }
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TEXT_COLORS.forEach { c ->
+            Row(
+                Modifier.size(32.dp).background(Color(c), CircleShape)
+                    .border(if (layer.color == c) 3.dp else 1.dp, if (layer.color == c) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
+                    .clickable { step(layer.copy(color = c)) },
+            ) {}
+        }
+    }
+    LabeledSlider("Cỡ chữ", layer.scale, 0.02f..0.5f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.08f)
+    LabeledSlider("Viền", layer.strokeWidth, 0f..0.2f, { edit(layer.copy(strokeWidth = it)) }, vm::commit)
+    LabeledSlider("Bóng", layer.shadow, 0f..1f, { edit(layer.copy(shadow = it)) }, vm::commit)
+    LabeledSlider("Độ trong", layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
+    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Nền chữ", style = MaterialTheme.typography.bodySmall)
+        listOf(0L to "Không", 0x99000000L to "Đen 60%", 0x99FFFFFFL to "Trắng 60%").forEach { (c, name) ->
+            FilterChip(selected = layer.background == c, onClick = { step(layer.copy(background = c)) }, label = { Text(name) })
+        }
+    }
 }
