@@ -67,7 +67,16 @@ object Looks {
     private val cache = ConcurrentHashMap<String, ByteBuffer>()
 
     /** Baked RGBA texture data (N*N x N). Cached per look. */
-    fun texture(id: String): ByteBuffer = cache.getOrPut(id) { bake(byId(id)) }.duplicate().also { it.position(0) }
+    fun texture(id: String): ByteBuffer {
+        // A user LUT that is not registered (deleted, or not loaded yet) falls back to "none" without caching.
+        if (id.startsWith("user:") && !cache.containsKey(id)) return texture("none")
+        return cache.getOrPut(id) { bake(byId(id)) }.duplicate().also { it.position(0) }
+    }
+
+    /** Registers a user LUT texture (Looks layout) under an id starting with "user:". */
+    fun registerCustom(id: String, texture: ByteBuffer) {
+        cache[id] = texture
+    }
 
     private fun bake(look: Look): ByteBuffer {
         val buf = ByteBuffer.allocateDirect(N * N * N * 4).order(ByteOrder.nativeOrder())
