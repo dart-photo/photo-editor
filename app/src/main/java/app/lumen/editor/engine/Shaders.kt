@@ -346,7 +346,19 @@ vec3 regionFx(vec3 c, vec2 uv, vec2 o) { return c; }
 // <<< region block
 
 // >>> wheel block (batch 8 task 2): its uniforms and wheelFx only.
-vec3 wheelFx(vec3 c) { return c; }
+uniform float uMidHue;
+uniform float uMidAmount;
+// Midtone tint: same maths as ColorWheel.applyMid (bell weight on luma, luma restored).
+vec3 wheelFx(vec3 c) {
+    if (uMidAmount <= 0.0) return c;
+    float l0 = dot(c, LUMA);
+    float bell = 4.0 * l0 * (1.0 - l0);
+    float w = bell * bell;
+    vec3 mc = hsv2rgb(vec3(uMidHue, 1.0, 1.0));
+    vec3 n = c + (mc - dot(mc, LUMA)) * (uMidAmount * 0.3 * w);
+    n += l0 - dot(n, LUMA);
+    return clamp(n, 0.0, 1.0);
+}
 // <<< wheel block
 
 // >>> light block (batch 7 task 1): its uniforms and lightFx only.

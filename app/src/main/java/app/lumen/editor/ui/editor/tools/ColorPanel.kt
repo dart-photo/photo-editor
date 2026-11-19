@@ -34,6 +34,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.lumen.editor.engine.ColorWheel
 import app.lumen.editor.engine.Geometry
 import app.lumen.editor.engine.Looks
 import app.lumen.editor.model.AdjustGroup
@@ -63,11 +74,104 @@ private fun SplitTonePanel(state: EditState, vm: EditorViewModel) {
     val t = state.splitTone
     fun set(transform: (app.lumen.editor.model.SplitTone) -> app.lumen.editor.model.SplitTone) = vm.update { s -> s.copy(splitTone = transform(s.splitTone)) }
     LazyColumn(Modifier.fillMaxWidth().height(230.dp)) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                ColorWheelControl(
+                    "Vùng tối", t.shadowHue, t.shadowAmount,
+                    onChange = { h, a -> set { it.copy(shadowHue = h, shadowAmount = a) } },
+                    onCommit = vm::commit,
+                    onReset = { set { it.copy(shadowHue = 0.6f, shadowAmount = 0f) }; vm.commit() },
+                )
+                ColorWheelControl(
+                    "Trung tông", t.midHue, t.midAmount,
+                    onChange = { h, a -> set { it.copy(midHue = h, midAmount = a) } },
+                    onCommit = vm::commit,
+                    onReset = { set { it.copy(midHue = 0.08f, midAmount = 0f) }; vm.commit() },
+                )
+                ColorWheelControl(
+                    "Vùng sáng", t.highlightHue, t.highlightAmount,
+                    onChange = { h, a -> set { it.copy(highlightHue = h, highlightAmount = a) } },
+                    onCommit = vm::commit,
+                    onReset = { set { it.copy(highlightHue = 0.1f, highlightAmount = 0f) }; vm.commit() },
+                )
+            }
+        }
         item { HueSlider("Màu vùng tối", t.shadowHue, { v -> set { it.copy(shadowHue = v) } }, vm::commit) }
         item { LabeledSlider("Độ mạnh vùng tối", t.shadowAmount, 0f..1f, { v -> set { it.copy(shadowAmount = v) } }, vm::commit) }
         item { HueSlider("Màu vùng sáng", t.highlightHue, { v -> set { it.copy(highlightHue = v) } }, vm::commit) }
         item { LabeledSlider("Độ mạnh vùng sáng", t.highlightAmount, 0f..1f, { v -> set { it.copy(highlightAmount = v) } }, vm::commit) }
         item { LabeledSlider("Cân bằng", t.balance, -1f..1f, { v -> set { it.copy(balance = v) } }, vm::commit) }
+    }
+}
+
+/** Small colour wheel: drag sets hue (angle) and amount (distance from the centre); double-tap resets. */
+@Composable
+private fun ColorWheelControl(
+    label: String,
+    hue: Float,
+    amount: Float,
+    onChange: (Float, Float) -> Unit,
+    onCommit: () -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val change by rememberUpdatedState(onChange)
+    val commit by rememberUpdatedState(onCommit)
+    val reset by rememberUpdatedState(onReset)
+    val ring = remember { List(13) { i -> Color.hsv(((1f - i / 12f) * 360f) % 360f, 1f, 1f) } }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(
+            Modifier
+                .size(72.dp)
+                .semantics { contentDescription = "Bánh xe màu $label, sắc ${(hue * 360).roundToInt()} độ, độ mạnh ${(amount * 100).roundToInt()}" }
+                .pointerInput(Unit) {
+                    var lastTap = 0L
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val r = size.width / 2f
+                        // Screen y points down, the wheel maths has y up.
+                        fun apply(p: Offset) {
+                            val (h, a) = ColorWheel.fromWheel((p.x - r) / r, -(p.y - r) / r)
+                            change(h, a)
+                        }
+                        down.consume()
+                        apply(down.position)
+                        var moved = false
+                        while (true) {
+                            val ev = awaitPointerEvent()
+                            val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!c.pressed) {
+                                c.consume()
+                                break
+                            }
+                            if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                            apply(c.position)
+                            c.consume() // keeps the panel from scrolling while a finger is on the wheel
+                        }
+                        val now = down.uptimeMillis
+                        if (!moved && now - lastTap < 300L) {
+                            lastTap = 0L
+                            reset()
+                        } else {
+                            lastTap = if (moved) 0L else now
+                            commit()
+                        }
+                    }
+                },
+        ) {
+            val r = size.minDimension / 2f
+            val c = center
+            drawCircle(Brush.sweepGradient(ring, c), radius = r, center = c)
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFBBBBBB), Color.Transparent), c, r), radius = r, center = c)
+            val (x, y) = ColorWheel.toWheel(hue, amount)
+            val dot = Offset(c.x + x * r, c.y - y * r)
+            drawCircle(Color.White, radius = 6.dp.toPx(), center = dot, style = Stroke(2.dp.toPx()))
+            drawCircle(Color.Black.copy(alpha = 0.4f), radius = 7.dp.toPx(), center = dot, style = Stroke(1.dp.toPx()))
+        }
+        Text(label, style = MaterialTheme.typography.bodySmall)
     }
 }
 
