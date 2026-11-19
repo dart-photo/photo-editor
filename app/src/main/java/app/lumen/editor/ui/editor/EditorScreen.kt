@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -33,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -43,6 +46,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.lumen.editor.LumenApp
 import app.lumen.editor.data.EditClipboard
 import app.lumen.editor.data.ExportOptions
+import app.lumen.editor.model.EditState
 import app.lumen.editor.model.Stroke
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.engine.Geometry
@@ -64,6 +68,7 @@ import app.lumen.editor.ui.editor.tools.PaintPanel
 import app.lumen.editor.ui.editor.tools.SelectivePanel
 import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private enum class Tool(val label: String) {
@@ -72,6 +77,7 @@ private enum class Tool(val label: String) {
 }
 
 private const val THUMB_SIDE = 360
+private const val COMPOSITE_SIDE = 1440
 
 private val EXPORT_SIZES = listOf(SizeOption("Gốc", Int.MAX_VALUE), SizeOption("4096", 4096), SizeOption("2048", 2048), SizeOption("1080", 1080))
 
@@ -110,6 +116,20 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     LaunchedEffect(preview) { preview?.let(previewView::setImage) }
 
     /** Overlay layers are drawn on the rendered bitmap so preview and export agree. */
+    // Blend modes need the photo underneath, which the overlay surface does not have. Once the
+    // state settles, show a real composite instead so the preview matches the saved file.
+    var composite by remember { mutableStateOf<Pair<EditState, Bitmap>?>(null) }
+    val needsComposite = state.layers.any { it.blend != "normal" }
+    LaunchedEffect(state, needsComposite, preview) {
+        if (!needsComposite || preview == null) { composite = null; return@LaunchedEffect }
+        delay(150)
+        val snapshot = state
+        val bmp = runCatching { previewView.render(null, COMPOSITE_SIDE) }.getOrNull() ?: return@LaunchedEffect
+        LayerRenderer.draw(Canvas(bmp), bmp.width.toFloat(), bmp.height.toFloat(), snapshot.layers) { vm.layerBitmap(it) }
+        composite = snapshot to bmp
+    }
+    val compositeBitmap = composite?.takeIf { it.first === state && tool != Tool.Crop && !comparing }?.second
+
     fun withLayers(bitmap: Bitmap): Bitmap {
         if (state.layers.isEmpty()) return bitmap
         LayerRenderer.draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), state.layers) { vm.layerBitmap(it) }
@@ -192,7 +212,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             }
             if (preview != null) {
                 // Layer positions are relative to the cropped image, so hide them in the full-canvas crop view.
-                if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
+                if (compositeBitmap != null) Image(compositeBitmap.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, hideLayers = compositeBitmap != null, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Paint) PaintOverlay(state, vm, preview, brush, Modifier.fillMaxSize())
                 if (tool == Tool.Mosaic) MosaicOverlay(state, vm, preview, mosaicBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Local || (tool == Tool.Selective && picking)) {

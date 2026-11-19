@@ -35,6 +35,8 @@ fun LayerOverlay(
     vm: EditorViewModel,
     preview: Bitmap,
     interactive: Boolean,
+    /** True when the host already shows these layers composited onto the image. */
+    hideLayers: Boolean = false,
     selected: String?,
     onSelect: (String?) -> Unit,
     modifier: Modifier,
@@ -93,7 +95,7 @@ fun LayerOverlay(
             val saved = n.save()
             n.translate(b.left, b.top)
             n.clipRect(0f, 0f, b.width, b.height)
-            LayerRenderer.draw(n, b.width, b.height, state.layers) { vm.layerBitmap(it) }
+            if (!hideLayers) LayerRenderer.draw(n, b.width, b.height, state.layers) { vm.layerBitmap(it) }
             n.restoreToCount(saved)
         }
         val sel = if (interactive) state.layers.firstOrNull { it.id == selected } else null
