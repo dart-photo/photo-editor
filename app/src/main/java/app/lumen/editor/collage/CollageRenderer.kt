@@ -2,6 +2,7 @@ package app.lumen.editor.collage
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.CornerPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -85,6 +86,38 @@ object CollageRenderer {
         }
     }
 
+    /** Polygon cells in canvas pixels (slot, x0,y0,x1,y1...), or null when the grid uses the split tree. */
+    fun polyCells(state: CollageState, width: Float, height: Float): List<Pair<Int, FloatArray>>? {
+        val poly = state.poly?.takeIf { state.mode == CollageMode.Grid } ?: return null
+        val aspect = if (height > 0f) width / height else 1f
+        return poly.cells.indices.map { i ->
+            val p = PolyLayouts.cellPolygon(poly, i, aspect, state.spacing)
+            i to FloatArray(p.size) { k -> if (k % 2 == 0) p[k] * width else p[k] * height }
+        }
+    }
+
+    /** Slot of the topmost cell containing the point, skipping [exclude]; follows polygons when the grid has them. */
+    fun slotAt(state: CollageState, bitmaps: List<Bitmap?>, width: Float, height: Float, x: Float, y: Float, exclude: Int? = null): Int? {
+        val polys = polyCells(state, width, height)
+        if (polys != null) return polys.firstOrNull { (i, p) -> i != exclude && PolyLayouts.contains(p, x, y) }?.first
+        return slotRects(state, bitmaps, width, height).firstOrNull { (i, r) -> i != exclude && r.contains(x, y) }?.first
+    }
+
+    /** Polygon outline as a Path, with corners rounded by [radius] when positive. */
+    fun polyPath(p: FloatArray, radius: Float): Path {
+        val raw = Path()
+        if (p.size >= 6) {
+            raw.moveTo(p[0], p[1])
+            for (i in 1 until p.size / 2) raw.lineTo(p[i * 2], p[i * 2 + 1])
+            raw.close()
+        }
+        if (radius <= 0f) return raw
+        // A CornerPathEffect paint can only be applied by filling, so bake it into a new path that clipPath accepts.
+        val out = Path()
+        Paint().apply { pathEffect = CornerPathEffect(radius) }.getFillPath(raw, out)
+        return out
+    }
+
     /** Image size after the slot's quarter turns, i.e. what the cell actually shows. */
     fun orientedSize(bitmap: Bitmap, image: CellImage?): Pair<Int, Int> =
         if ((image?.quarterTurns ?: 0) % 2 != 0) bitmap.height to bitmap.width else bitmap.width to bitmap.height
@@ -142,7 +175,10 @@ object CollageRenderer {
 
     /** Cell rectangles in canvas pixels for either mode, for hit-testing and highlights. */
     fun slotRects(state: CollageState, bitmaps: List<Bitmap?>, width: Float, height: Float): List<Pair<Int, RectF>> {
-        if (state.mode == CollageMode.Grid) return cellRects(state, width, height)
+        if (state.mode == CollageMode.Grid) {
+            polyCells(state, width, height)?.let { cells -> return cells.map { (i, p) -> PolyLayouts.bounds(p).let { b -> i to RectF(b[0], b[1], b[2], b[3]) } } }
+            return cellRects(state, width, height)
+        }
         if (state.mode == CollageMode.Free) return state.images.indices.map { i -> i to freeRect(state, i, aspectOf(state, bitmaps, i), width, height) }
         val vertical = state.mode == CollageMode.StitchVertical
         val r = stitchLayout(state, slotSizes(state, bitmaps), (if (vertical) width else height).toInt().coerceAtLeast(1))
@@ -164,6 +200,12 @@ object CollageRenderer {
             return
         }
         val radius = state.cornerRadius * min(width, height)
+        val polys = polyCells(state, width, height)
+        if (polys != null) {
+            drawPolyCells(canvas, polys, radius, state, bitmaps, selected, min(width, height))
+            canvas.restoreToCount(outer)
+            return
+        }
         val stitch = state.mode != CollageMode.Grid
         val rects: List<Pair<Int, RectF>>
         var tops: List<Float> = emptyList()
@@ -201,6 +243,32 @@ object CollageRenderer {
             }
         }
         canvas.restoreToCount(outer)
+    }
+
+    private fun drawPolyCells(canvas: Canvas, polys: List<Pair<Int, FloatArray>>, radius: Float, state: CollageState, bitmaps: List<Bitmap?>, selected: Int?, side: Float) {
+        for ((slot, p) in polys) {
+            val b = PolyLayouts.bounds(p)
+            val rect = RectF(b[0], b[1], b[2], b[3])
+            if (rect.width() <= 0f || rect.height() <= 0f) continue
+            val path = polyPath(p, radius)
+            val bitmap = bitmaps.getOrNull(slot)
+            val image = state.images.getOrNull(slot)
+            canvas.save()
+            canvas.clipPath(path)
+            if (bitmap != null && image != null) {
+                val (ow, oh) = orientedSize(bitmap, image)
+                // The photo covers the cell's bounding box, so it also covers the polygon.
+                drawOriented(canvas, bitmap, imageRect(rect, ow, oh, image), image)
+            } else {
+                canvas.drawColor(0xFF2A2A2E.toInt())
+            }
+            canvas.restore()
+            if (slot == selected) {
+                selectPaint.color = 0xFFF4B860.toInt()
+                selectPaint.strokeWidth = max(3f, side * 0.006f)
+                canvas.drawPath(path, selectPaint)
+            }
+        }
     }
 
     /** Draws [bitmap] so that, after the slot's turns and flip, it fills [shown]. */

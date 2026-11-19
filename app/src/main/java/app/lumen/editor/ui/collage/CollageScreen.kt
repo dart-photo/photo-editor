@@ -75,6 +75,10 @@ import app.lumen.editor.collage.CollageRenderer
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.collage.Divider
 import app.lumen.editor.collage.FreeLayout
+import app.lumen.editor.collage.PolyLayouts
+import app.lumen.editor.model.PolyLayout
+import app.lumen.editor.ui.common.HintBanner
+import androidx.compose.ui.graphics.asComposePath
 import app.lumen.editor.model.Axis
 import app.lumen.editor.model.CollageMode
 import app.lumen.editor.model.CollageState
@@ -177,6 +181,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
         }
 
         if (state != null) {
+            if (state.mode == CollageMode.Grid) HintBanner("collage-divider", "Kéo chấm tròn để đổi cỡ ô.", Modifier.padding(horizontal = 16.dp))
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 when (activeTool) {
                     CollageTool.Layout -> Column(Modifier.heightIn(max = 270.dp).verticalScroll(rememberScrollState())) {
@@ -352,8 +357,25 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
                     if (moved) vm.commit()
                     return@awaitEachGesture
                 }
+                val poly = if (grid) s.poly else null
+                if (poly != null) {
+                    val hi = poly.handles.indices.minByOrNull { polyHandleDistance(poly, it, down.position, w, h) }
+                        ?.takeIf { polyHandleDistance(poly, it, down.position, w, h) < hitRadius }
+                    if (hi != null) {
+                        var moved = false
+                        drag(down.id) { change ->
+                            val d = change.position - change.previousPosition
+                            vm.movePolyHandle(hi, d.x / w, d.y / h)
+                            moved = true
+                            change.consume()
+                        }
+                        if (moved) vm.commit()
+                        return@awaitEachGesture
+                    }
+                }
                 val layout = CollageLayout.compute(s.root)
-                val divider = if (!grid) null else layout.dividers.minByOrNull { distanceToHandle(it, down.position, w, h) }
+                // Polygon layouts keep a placeholder tree, so its dividers must not be grabbed.
+                val divider = if (!grid || poly != null) null else layout.dividers.minByOrNull { distanceToHandle(it, down.position, w, h) }
                     ?.takeIf { distanceToHandle(it, down.position, w, h) < hitRadius }
 
                 if (divider != null) {
@@ -373,7 +395,7 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
                 }
 
                 val rects = CollageRenderer.slotRects(s, vm.bitmaps, w, h)
-                val slot = rects.firstOrNull { (_, r) -> r.contains(down.position.x, down.position.y) }?.first
+                val slot = CollageRenderer.slotAt(s, vm.bitmaps, w, h, down.position.x, down.position.y)
                 vm.selected = slot
                 if (slot == null) return@awaitEachGesture
                 val rect = rects.first { it.first == slot }.second
@@ -383,7 +405,7 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
                 if (held != null) {
                     var target: Int? = null
                     drag(down.id) { change ->
-                        target = rects.firstOrNull { (i, r) -> i != slot && r.contains(change.position.x, change.position.y) }?.first
+                        target = CollageRenderer.slotAt(s, vm.bitmaps, w, h, change.position.x, change.position.y, exclude = slot)
                         dragTarget.value = target
                         change.consume()
                     }
@@ -411,16 +433,29 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
     ) {
         drawIntoCanvas { CollageRenderer.draw(it.nativeCanvas, size.width, size.height, state, vm.bitmaps, vm.selected) }
         dragTarget.value?.let { t ->
-            CollageRenderer.slotRects(state, vm.bitmaps, size.width, size.height).firstOrNull { it.first == t }?.second?.let { r ->
+            CollageRenderer.polyCells(state, size.width, size.height)?.firstOrNull { it.first == t }?.second?.let { p ->
+                drawPath(CollageRenderer.polyPath(p, 0f).asComposePath(), accent, style = Stroke(4.dp.toPx()))
+            } ?: CollageRenderer.slotRects(state, vm.bitmaps, size.width, size.height).firstOrNull { it.first == t }?.second?.let { r ->
                 drawRect(accent, Offset(r.left, r.top), androidx.compose.ui.geometry.Size(r.width(), r.height()), style = Stroke(4.dp.toPx()))
             }
         }
-        if (state.mode == CollageMode.Grid) CollageLayout.compute(state.root).dividers.forEach { d ->
+        val polyLayout = if (state.mode == CollageMode.Grid) state.poly else null
+        if (polyLayout != null) polyLayout.handles.indices.forEach { hi ->
+            val pos = PolyLayouts.handlePosition(polyLayout, hi) ?: return@forEach
+            val c = Offset(pos[0] * size.width, pos[1] * size.height)
+            drawCircle(Color.White, handleRadius, c)
+            drawCircle(accent, handleRadius, c, style = Stroke(2.dp.toPx()))
+        } else if (state.mode == CollageMode.Grid) CollageLayout.compute(state.root).dividers.forEach { d ->
             val c = Offset((d.x0 + d.x1) / 2f * size.width, (d.y0 + d.y1) / 2f * size.height)
             drawCircle(Color.White, handleRadius, c)
             drawCircle(accent, handleRadius, c, style = Stroke(2.dp.toPx()))
         }
     }
+}
+
+private fun polyHandleDistance(poly: PolyLayout, handle: Int, p: Offset, w: Float, h: Float): Float {
+    val pos = PolyLayouts.handlePosition(poly, handle) ?: return Float.MAX_VALUE
+    return hypot(pos[0] * w - p.x, pos[1] * h - p.y)
 }
 
 private fun distanceToHandle(d: Divider, p: Offset, w: Float, h: Float): Float {
@@ -444,6 +479,14 @@ private fun LayoutPicker(state: CollageState, vm: CollageViewModel, suggested: B
                     .padding(4.dp),
             ) {
                 val gap = 2.dp.toPx()
+                val poly = t.poly
+                if (poly != null) {
+                    poly.cells.indices.forEach { i ->
+                        val p = PolyLayouts.cellPolygon(poly, i, 1f, gap / size.minDimension)
+                        if (p.size >= 6) drawPath(CollageRenderer.polyPath(FloatArray(p.size) { k -> p[k] * size.width }, 0f).asComposePath(), Color.White.copy(alpha = 0.75f))
+                    }
+                    return@Canvas
+                }
                 CollageLayout.compute(t.root).cells.forEach { c ->
                     drawRect(
                         Color.White.copy(alpha = 0.75f),
@@ -494,7 +537,12 @@ private fun MyTemplates(state: CollageState, vm: CollageViewModel) {
     }
 
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        OutlinedButton(onClick = { askName = true }) { Text("Lưu bố cục hiện tại") }
+        // Saved templates only store a split tree, so polygon layouts cannot be kept there yet.
+        if (state.poly != null) {
+            Text("Bố cục đa giác chưa lưu được vào Mẫu của tôi.", color = Color.White.copy(alpha = 0.7f))
+        } else {
+            OutlinedButton(onClick = { askName = true }) { Text("Lưu bố cục hiện tại") }
+        }
         Spacer(Modifier.size(8.dp))
         if (templates.isEmpty()) {
             Text("Chưa có mẫu nào cho $count ảnh.", color = Color.White.copy(alpha = 0.7f))

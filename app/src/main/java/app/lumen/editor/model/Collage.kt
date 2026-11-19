@@ -74,6 +74,20 @@ data class CollageState(
     val blurSlot: Int = 0,
     /** 0 = off; else the fraction (0.08..0.5) of each later photo kept at the bottom, vertical stitch only. */
     val subtitleBand: Float = 0f,
+    /** Non-null: Grid mode draws these polygon cells instead of [root]. */
+    val poly: PolyLayout? = null,
 ) {
     val aspect get() = aspectW.toFloat() / aspectH
 }
+
+/** Polygon cell layout: [points] are x0,y0,x1,y1... on the canvas (0..1); cell i lists point indices and shows image slot i. */
+@Serializable
+data class PolyLayout(
+    val points: List<Float>,
+    val cells: List<List<Int>>,
+    val handles: List<PolyHandle> = emptyList(),
+)
+
+/** Draggable group of points; the first point is the reference whose [axis] ("x" | "y") value is limited to [min]..[max]. */
+@Serializable
+data class PolyHandle(val points: List<Int>, val axis: String, val min: Float = 0.1f, val max: Float = 0.9f)

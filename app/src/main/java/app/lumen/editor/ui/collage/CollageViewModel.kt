@@ -16,6 +16,7 @@ import app.lumen.editor.collage.CollageRenderer
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.collage.Divider
 import app.lumen.editor.collage.FreeLayout
+import app.lumen.editor.collage.PolyLayouts
 import app.lumen.editor.collage.TemplateRanking
 import app.lumen.editor.model.CollageMode
 import app.lumen.editor.data.Draft
@@ -81,7 +82,15 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         history?.redo()?.let { alignBitmaps(it); state = it; afterChange() }
     }
 
-    fun setTemplate(template: CollageTemplates.Template) = applyStep { it.copy(templateId = template.id, root = template.root) }
+    fun setTemplate(template: CollageTemplates.Template) = applyStep { it.copy(templateId = template.id, root = template.root, poly = template.poly) }
+
+    /** Moves polygon handle [handle] by ([dx], [dy]) canvas fractions along its own axis. */
+    fun movePolyHandle(handle: Int, dx: Float, dy: Float) = update { s ->
+        val poly = s.poly ?: return@update s
+        val axisX = poly.handles.getOrNull(handle)?.axis == "x"
+        val cur = PolyLayouts.handleValue(poly, handle) ?: return@update s
+        s.copy(poly = PolyLayouts.drag(poly, handle, cur + if (axisX) dx else dy))
+    }
 
     fun moveDivider(divider: Divider, delta: Float) = update { it.copy(root = CollageLayout.moveDivider(it.root, divider, delta)) }
 
@@ -152,7 +161,8 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         val aspects = s.images.indices.map { i ->
             bitmaps.getOrNull(i)?.let { CollageRenderer.orientedSize(it, s.images[i]).let { (w, h) -> w.toFloat() / h } } ?: 1f
         }
-        return TemplateRanking.rank(CollageTemplates.forCount(s.images.size), aspects, s.aspect)
+        // Polygon templates follow the ranked split trees; the ranking only understands trees.
+        return TemplateRanking.rank(CollageTemplates.treeFor(s.images.size), aspects, s.aspect) + CollageTemplates.polyFor(s.images.size)
     }
 
     fun swap(a: Int, b: Int) {
@@ -200,7 +210,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
             rects = plan.cells.mapIndexed { i, c -> i to RectF(c.left.toFloat(), c.top.toFloat(), c.right.toFloat(), c.bottom.toFloat()) }.toMap()
         } else {
             if (s.aspect >= 1f) { w = longSide; h = (longSide / s.aspect).toInt() } else { h = longSide; w = (longSide * s.aspect).toInt() }
-            rects = CollageRenderer.cellRects(s, w.toFloat(), h.toFloat()).toMap()
+            rects = CollageRenderer.slotRects(s, bitmaps, w.toFloat(), h.toFloat()).toMap()
         }
         val full = coroutineScope {
             s.images.mapIndexed { slot, img ->
