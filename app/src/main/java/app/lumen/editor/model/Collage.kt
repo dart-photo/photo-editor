@@ -33,7 +33,13 @@ data class CellImage(
     /** Pan, in fractions of the cell size. */
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
+    val flipH: Boolean = false,
+    /** Clockwise 90-degree turns, 0..3. */
+    val quarterTurns: Int = 0,
 )
+
+@Serializable
+enum class CollageMode { Grid, StitchVertical, StitchHorizontal }
 
 @Serializable
 data class CollageState(
@@ -47,6 +53,7 @@ data class CollageState(
     /** Corner radius, as a fraction of the shorter canvas side. */
     val cornerRadius: Float = 0f,
     val background: Long = 0xFFFFFFFF,
+    val mode: CollageMode = CollageMode.Grid,
 ) {
     val aspect get() = aspectW.toFloat() / aspectH
 }

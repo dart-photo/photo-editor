@@ -63,13 +63,19 @@ import app.lumen.editor.collage.CollageRenderer
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.collage.Divider
 import app.lumen.editor.model.Axis
+import app.lumen.editor.model.CollageMode
 import app.lumen.editor.model.CollageState
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.MutableState
 import app.lumen.editor.ui.editor.LabeledSlider
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 
 private enum class CollageTool(val label: String) { Layout("Bố cục"), Ratio("Tỉ lệ"), Border("Viền"), Photo("Ảnh") }
 
+private val MODES = listOf(CollageMode.Grid to "Lưới", CollageMode.StitchVertical to "Nối dọc", CollageMode.StitchHorizontal to "Nối ngang")
 private val RATIOS = listOf(1 to 1, 4 to 5, 3 to 4, 9 to 16, 16 to 9, 3 to 2)
 private val EXPORT_SIZES = listOf(SizeOption("2000", 2000), SizeOption("3000", 3000), SizeOption("4000", 4000), SizeOption("6000", 6000))
 private val BACKGROUNDS = listOf(0xFFFFFFFF, 0xFF000000, 0xFFF5EFE6, 0xFF2B2B2B, 0xFFE8D5C4, 0xFFC9D6DF)
@@ -81,7 +87,11 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
     var tool by remember { mutableStateOf(CollageTool.Layout) }
     var busy by remember { mutableStateOf(false) }
     var askExport by remember { mutableStateOf(false) }
+    var suggested by remember { mutableStateOf(false) }
+    val dragTarget = remember { mutableStateOf<Int?>(null) }
     val state = vm.state
+    val stitch = state != null && state.mode != CollageMode.Grid
+    val activeTool = if (stitch && tool == CollageTool.Ratio) CollageTool.Layout else tool
 
     val replacePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val slot = vm.selected
@@ -135,15 +145,37 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
             if (state == null) {
                 CircularProgressIndicator()
             } else {
-                CollageCanvas(state, vm, Modifier.aspectRatio(state.aspect))
+                when (state.mode) {
+                    CollageMode.Grid -> CollageCanvas(state, vm, dragTarget, Modifier.aspectRatio(state.aspect))
+                    // The strip is as long as it needs to be; the preview scrolls along it.
+                    CollageMode.StitchVertical -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                        CollageCanvas(state, vm, dragTarget, Modifier.fillMaxWidth().aspectRatio(CollageRenderer.stitchAspect(state, vm.bitmaps)))
+                    }
+                    CollageMode.StitchHorizontal -> Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
+                        CollageCanvas(state, vm, dragTarget, Modifier.fillMaxHeight().aspectRatio(CollageRenderer.stitchAspect(state, vm.bitmaps)))
+                    }
+                }
                 if (busy) CircularProgressIndicator()
             }
         }
 
         if (state != null) {
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                when (tool) {
-                    CollageTool.Layout -> LayoutPicker(state, vm)
+                when (activeTool) {
+                    CollageTool.Layout -> Column {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+                            items(MODES) { (mode, label) ->
+                                FilterChip(selected = state.mode == mode, onClick = { vm.setMode(mode) }, label = { Text(label) })
+                            }
+                            if (state.mode == CollageMode.Grid) {
+                                item { OutlinedButton(onClick = { suggested = !suggested }) { Text(if (suggested) "Gợi ý ✓" else "Gợi ý") } }
+                            }
+                        }
+                        if (state.mode == CollageMode.Grid) {
+                            Spacer(Modifier.size(8.dp))
+                            LayoutPicker(state, vm, suggested)
+                        }
+                    }
                     CollageTool.Ratio -> LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
                         items(RATIOS) { (w, h) ->
                             FilterChip(
@@ -170,7 +202,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                     }
                     CollageTool.Photo -> Column(Modifier.padding(horizontal = 16.dp)) {
                         Text(
-                            if (vm.selected == null) "Chạm vào một ô để chọn. Kéo/chụm để chỉnh ảnh trong ô, kéo chấm tròn để đổi kích thước ô."
+                            if (vm.selected == null) "Chạm vào một ô để chọn. Giữ lâu rồi kéo sang ô khác để đổi chỗ. Kéo/chụm để chỉnh ảnh trong ô, kéo chấm tròn để đổi kích thước ô."
                             else "Ô ${vm.selected!! + 1} đang chọn.",
                             color = Color.White.copy(alpha = 0.7f),
                         )
@@ -179,14 +211,8 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                                 enabled = vm.selected != null,
                                 onClick = { replacePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                             ) { Text("Thay ảnh") }
-                            OutlinedButton(
-                                enabled = vm.selected != null,
-                                onClick = {
-                                    val s = vm.selected ?: return@OutlinedButton
-                                    vm.swap(s, (s + 1) % state.images.size)
-                                    vm.selected = (s + 1) % state.images.size
-                                },
-                            ) { Text("Đổi chỗ với ô kế") }
+                            OutlinedButton(enabled = vm.selected != null, onClick = { vm.selected?.let(vm::rotateSlot) }) { Text("Xoay 90°") }
+                            OutlinedButton(enabled = vm.selected != null, onClick = { vm.selected?.let(vm::flipSlot) }) { Text("Lật") }
                         }
                     }
                 }
@@ -194,10 +220,11 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
         }
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            CollageTool.entries.forEach { t ->
+            // The ratio is decided by the photos in stitch modes, so that tab goes away.
+            CollageTool.entries.filter { !(stitch && it == CollageTool.Ratio) }.forEach { t ->
                 Text(
                     t.label,
-                    color = if (t == tool) Color(0xFFF4B860) else Color.White.copy(alpha = 0.7f),
+                    color = if (t == activeTool)Color(0xFFF4B860) else Color.White.copy(alpha = 0.7f),
                     modifier = Modifier.clickable { tool = t }.padding(horizontal = 18.dp, vertical = 14.dp),
                 )
             }
@@ -210,7 +237,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
  * resize cells; otherwise → select the cell under the finger and pan/zoom its photo.
  */
 @Composable
-private fun CollageCanvas(state: CollageState, vm: CollageViewModel, modifier: Modifier) {
+private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget: MutableState<Int?>, modifier: Modifier) {
     val current by rememberUpdatedState(state)
     val handleRadius = with(LocalDensity.current) { 10.dp.toPx() }
     val hitRadius = with(LocalDensity.current) { 28.dp.toPx() }
@@ -223,8 +250,9 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, modifier: M
                 val w = size.width.toFloat()
                 val h = size.height.toFloat()
                 val s = current
+                val grid = s.mode == CollageMode.Grid
                 val layout = CollageLayout.compute(s.root)
-                val divider = layout.dividers.minByOrNull { distanceToHandle(it, down.position, w, h) }
+                val divider = if (!grid) null else layout.dividers.minByOrNull { distanceToHandle(it, down.position, w, h) }
                     ?.takeIf { distanceToHandle(it, down.position, w, h) < hitRadius }
 
                 if (divider != null) {
@@ -243,11 +271,27 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, modifier: M
                     return@awaitEachGesture
                 }
 
-                val rects = CollageRenderer.cellRects(s, w, h)
+                val rects = CollageRenderer.slotRects(s, vm.bitmaps, w, h)
                 val slot = rects.firstOrNull { (_, r) -> r.contains(down.position.x, down.position.y) }?.first
                 vm.selected = slot
                 if (slot == null) return@awaitEachGesture
                 val rect = rects.first { it.first == slot }.second
+
+                // Holding a cell for the long-press timeout (~400 ms) turns the gesture into drag-to-swap.
+                val held = awaitLongPressOrCancellation(down.id)
+                if (held != null) {
+                    var target: Int? = null
+                    drag(down.id) { change ->
+                        target = rects.firstOrNull { (i, r) -> i != slot && r.contains(change.position.x, change.position.y) }?.first
+                        dragTarget.value = target
+                        change.consume()
+                    }
+                    dragTarget.value = null
+                    target?.let { vm.swap(slot, it); vm.selected = it }
+                    return@awaitEachGesture
+                }
+                // Stitched cells show the whole photo; leave other drags to the scrolling preview.
+                if (!grid) return@awaitEachGesture
                 var moved = false
                 while (true) {
                     val event = awaitPointerEvent()
@@ -265,7 +309,12 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, modifier: M
         },
     ) {
         drawIntoCanvas { CollageRenderer.draw(it.nativeCanvas, size.width, size.height, state, vm.bitmaps, vm.selected) }
-        CollageLayout.compute(state.root).dividers.forEach { d ->
+        dragTarget.value?.let { t ->
+            CollageRenderer.slotRects(state, vm.bitmaps, size.width, size.height).firstOrNull { it.first == t }?.second?.let { r ->
+                drawRect(accent, Offset(r.left, r.top), androidx.compose.ui.geometry.Size(r.width(), r.height()), style = Stroke(4.dp.toPx()))
+            }
+        }
+        if (state.mode == CollageMode.Grid) CollageLayout.compute(state.root).dividers.forEach { d ->
             val c = Offset((d.x0 + d.x1) / 2f * size.width, (d.y0 + d.y1) / 2f * size.height)
             drawCircle(Color.White, handleRadius, c)
             drawCircle(accent, handleRadius, c, style = Stroke(2.dp.toPx()))
@@ -280,8 +329,10 @@ private fun distanceToHandle(d: Divider, p: Offset, w: Float, h: Float): Float {
 }
 
 @Composable
-private fun LayoutPicker(state: CollageState, vm: CollageViewModel) {
-    val templates = remember(state.images.size) { CollageTemplates.forCount(state.images.size) }
+private fun LayoutPicker(state: CollageState, vm: CollageViewModel, suggested: Boolean) {
+    val templates = remember(state.images.size, suggested, vm.bitmaps, state.aspectW, state.aspectH) {
+        if (suggested) vm.suggestedTemplates() else CollageTemplates.forCount(state.images.size)
+    }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
         items(templates) { t ->
             val selected = t.id == state.templateId
