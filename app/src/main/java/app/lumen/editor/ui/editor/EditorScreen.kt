@@ -50,12 +50,15 @@ import app.lumen.editor.model.EditState
 import app.lumen.editor.model.Stroke
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.engine.Geometry
+import app.lumen.editor.engine.FrameRenderer
 import app.lumen.editor.engine.LayerRenderer
 import app.lumen.editor.engine.PreviewView
 import app.lumen.editor.ui.editor.tools.AdjustPanel
 import app.lumen.editor.ui.editor.tools.ColorPanel
 import app.lumen.editor.ui.editor.tools.CropPanel
 import app.lumen.editor.ui.editor.tools.CurvesPanel
+import app.lumen.editor.ui.editor.tools.EffectPanel
+import app.lumen.editor.ui.editor.tools.FramePanel
 import app.lumen.editor.ui.editor.tools.FilterPanel
 import app.lumen.editor.ui.editor.tools.LayerOverlay
 import app.lumen.editor.ui.editor.tools.LayersPanel
@@ -73,7 +76,7 @@ import kotlinx.coroutines.launch
 
 private enum class Tool(val label: String) {
     Crop("Cắt"), Adjust("Chỉnh"), Curves("Đường cong"), Color("Màu"), Selective("Màu chọn"),
-    Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"), Mosaic("Che"),
+    Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"), Mosaic("Che"), Effect("Hiệu ứng"), Frame("Khung"),
 }
 
 private const val THUMB_SIDE = 360
@@ -118,22 +121,26 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     /** Overlay layers are drawn on the rendered bitmap so preview and export agree. */
     // Blend modes need the photo underneath, which the overlay surface does not have. Once the
     // state settles, show a real composite instead so the preview matches the saved file.
-    var composite by remember { mutableStateOf<Pair<EditState, Bitmap>?>(null) }
-    val needsComposite = state.layers.any { it.blend != "normal" }
-    LaunchedEffect(state, needsComposite, preview) {
+    var composite by remember { mutableStateOf<Triple<EditState, Boolean, Bitmap>?>(null) }
+    // The frame is only previewed on its own tab; elsewhere the overlays need the bare image.
+    val framed = tool == Tool.Frame && state.frame.active
+    val needsComposite = framed || state.layers.any { it.blend != "normal" }
+    LaunchedEffect(state, needsComposite, framed, preview) {
         if (!needsComposite || preview == null) { composite = null; return@LaunchedEffect }
         delay(150)
         val snapshot = state
         val bmp = runCatching { previewView.render(null, COMPOSITE_SIDE) }.getOrNull() ?: return@LaunchedEffect
         LayerRenderer.draw(Canvas(bmp), bmp.width.toFloat(), bmp.height.toFloat(), snapshot.layers) { vm.layerBitmap(it) }
-        composite = snapshot to bmp
+        composite = Triple(snapshot, framed, if (framed) FrameRenderer.apply(bmp, snapshot.frame) else bmp)
     }
-    val compositeBitmap = composite?.takeIf { it.first === state && tool != Tool.Crop && !comparing }?.second
+    val compositeBitmap = composite?.takeIf { it.first === state && it.second == framed && tool != Tool.Crop && !comparing }?.third
 
     fun withLayers(bitmap: Bitmap): Bitmap {
-        if (state.layers.isEmpty()) return bitmap
-        LayerRenderer.draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), state.layers) { vm.layerBitmap(it) }
-        return bitmap
+        if (state.layers.isNotEmpty()) {
+            LayerRenderer.draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), state.layers) { vm.layerBitmap(it) }
+        }
+        // The frame goes last so layers sit on the photo, not on the canvas border.
+        return FrameRenderer.apply(bitmap, state.frame)
     }
 
     fun close() {
@@ -235,6 +242,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Layers -> LayersPanel(state, vm, layerSelected, onSelect = { layerSelected = it })
             Tool.Paint -> PaintPanel(state, vm, brush, onBrush = { brush = it })
             Tool.Mosaic -> MosaicPanel(state, vm, mosaicBrush, onBrush = { mosaicBrush = it })
+            Tool.Effect -> EffectPanel(state, vm)
+            Tool.Frame -> FramePanel(state, vm)
         }
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {

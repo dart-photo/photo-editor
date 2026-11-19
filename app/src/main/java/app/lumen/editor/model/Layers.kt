@@ -97,6 +97,8 @@ data class ShapeLayer(
     val shape: String = "rect",
     /** ARGB, 0 = no fill. */
     val fill: Long = 0xFFFFFFFF,
+    /** 0 = solid fill; otherwise a top-to-bottom gradient from fill to fill2. */
+    val fill2: Long = 0,
     val strokeColor: Long = 0xFF000000,
     /** Fraction of the output short side, 0..0.05. */
     val strokeWidth: Float = 0f,

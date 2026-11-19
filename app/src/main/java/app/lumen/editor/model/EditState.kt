@@ -18,6 +18,8 @@ data class EditState(
     val localPoints: List<LocalPoint> = emptyList(),
     val layers: List<Layer> = emptyList(),
     val mosaic: MosaicState = MosaicState(),
+    val effect: EffectState = EffectState(),
+    val frame: FrameState = FrameState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -266,4 +268,26 @@ data class MosaicState(
     /** Cell size or blur radius, fraction of the source short side, 0.005..0.1. */
     val size: Float = 0.03f,
     val strokes: List<Stroke> = emptyList(),
+)
+
+/** One art effect applied after the look. [amount] is the effect's own parameter, 0..1. */
+@Serializable
+data class EffectState(val id: String = "none", val intensity: Float = 1f, val amount: Float = 0.5f)
+
+/** Canvas around the finished photo: padding, background and rounded corners. Applied last, at export. */
+@Serializable
+data class FrameState(
+    val active: Boolean = false,
+    /** 0:0 keeps the image's own aspect. */
+    val aspectW: Int = 0,
+    val aspectH: Int = 0,
+    /** Fraction of the canvas short side, 0..0.3. */
+    val padding: Float = 0.05f,
+    /** color | gradient | blur */
+    val background: String = "color",
+    val color: Long = 0xFFFFFFFF,
+    val color2: Long = 0xFFE8D5C4,
+    /** Fraction of the image short side, 0..0.2. */
+    val cornerRadius: Float = 0f,
+    val shadow: Boolean = false,
 )
