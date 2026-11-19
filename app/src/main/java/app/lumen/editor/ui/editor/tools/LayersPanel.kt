@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.lumen.editor.engine.LayerMask
 import app.lumen.editor.engine.LayerMath
 import app.lumen.editor.engine.ShapeMath
 import app.lumen.editor.engine.StickerPack
@@ -57,7 +58,11 @@ private val BLEND_NAMES = listOf(
     "softlight" to "Sáng dịu", "darken" to "Tối hơn", "lighten" to "Sáng hơn",
 )
 
-private val TEXT_COLORS = listOf(
+private val MASK_NAMES = listOf(
+    "none" to "Không", "circle" to "Tròn", "rect" to "Chữ nhật", "heart" to "Tim", "star" to "Sao",
+)
+
+private val TEXT_COLORS =listOf(
     0xFFFFFFFFL, 0xFF000000L, 0xFFE53935L, 0xFFFB8C00L, 0xFFFDD835L, 0xFF43A047L, 0xFF1E88E5L, 0xFFD81B60L,
 )
 
@@ -151,6 +156,32 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                         })
                     }, label = { Text(name) })
                 }
+            }
+        }
+
+        // Masks clip text, image and shape layers; freehand paint is never selected here.
+        if (layer != null && layer !is PaintLayer) {
+            Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Mask", style = MaterialTheme.typography.bodySmall)
+                MASK_NAMES.forEach { (id, name) ->
+                    FilterChip(selected = LayerMask.nameOrNone(layer.mask) == id, onClick = {
+                        step(when (layer) {
+                            is TextLayer -> layer.copy(mask = id)
+                            is ImageLayer -> layer.copy(mask = id)
+                            is ShapeLayer -> layer.copy(mask = id)
+                            is PaintLayer -> layer
+                        })
+                    }, label = { Text(name) })
+                }
+            }
+            if (LayerMask.nameOrNone(layer.mask) != "none") {
+                fun withFeather(v: Float): Layer = when (layer) {
+                    is TextLayer -> layer.copy(maskFeather = v)
+                    is ImageLayer -> layer.copy(maskFeather = v)
+                    is ShapeLayer -> layer.copy(maskFeather = v)
+                    is PaintLayer -> layer
+                }
+                LabeledSlider("Viền mềm", layer.maskFeather, 0f..0.5f, { edit(withFeather(it)) }, vm::commit, reset = 0f)
             }
         }
 
