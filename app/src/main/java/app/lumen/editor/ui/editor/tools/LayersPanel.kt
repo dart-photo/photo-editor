@@ -5,9 +5,13 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,13 +21,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +40,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.graphics.BitmapFactory
+import android.net.Uri
+import app.lumen.editor.data.StickerLibrary
 import app.lumen.editor.engine.LayerMask
 import app.lumen.editor.engine.LayerMath
 import app.lumen.editor.engine.ShapeMath
@@ -46,7 +60,10 @@ import app.lumen.editor.model.Layer
 import app.lumen.editor.model.TextLayer
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 
 private val SHAPE_NAMES = listOf(
@@ -66,6 +83,7 @@ private val TEXT_COLORS =listOf(
     0xFFFFFFFFL, 0xFF000000L, 0xFFE53935L, 0xFFFB8C00L, 0xFFFDD835L, 0xFF43A047L, 0xFF1E88E5L, 0xFFD81B60L,
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSelect: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -75,9 +93,32 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
     val layer = state.layers.firstOrNull { it.id == selected }
     var shapeRow by remember { mutableStateOf(false) }
     var stickerRow by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val library = remember { StickerLibrary(File(context.filesDir, CutoutActions.STICKER_DIR)) }
+    var mine by remember { mutableStateOf<List<File>>(emptyList()) }
+    var toDelete by remember { mutableStateOf<File?>(null) }
+    // Read on open (and after a delete), off the main thread: the folder can hold many PNGs.
+    LaunchedEffect(Unit) { mine = withContext(Dispatchers.IO) { library.list() } }
 
     fun edit(l: Layer) = vm.update { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
     fun step(l: Layer) = vm.applyStep { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
+
+    toDelete?.let { f ->
+        AlertDialog(
+            onDismissRequest = { toDelete = null },
+            title = { Text("Xoá sticker này?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    toDelete = null
+                    scope.launch {
+                        withContext(Dispatchers.IO) { library.delete(f) }
+                        mine = withContext(Dispatchers.IO) { library.list() }
+                    }
+                }) { Text("Xoá") }
+            },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Huỷ") } },
+        )
+    }
 
     // Capped and scrollable so the controls never squeeze the preview down to a thumbnail.
     Column(
@@ -119,6 +160,27 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                         onSelect(sh.id)
                         shapeRow = false
                     }, label = { Text(name) })
+                }
+            }
+        }
+
+        if (mine.isNotEmpty()) {
+            Text("Sticker của tôi", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                mine.forEach { file ->
+                    val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.path) {
+                        value = withContext(Dispatchers.IO) { decodeThumb(file) }
+                    }
+                    Box(
+                        Modifier.size(56.dp).border(1.dp, Color.Gray, MaterialTheme.shapes.small)
+                            .combinedClickable(
+                                onClick = { scope.launch { onSelect(vm.addImageLayer(Uri.fromFile(file))) } },
+                                onLongClick = { toDelete = file },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        thumb?.let { Image(it, contentDescription = "Sticker của tôi", contentScale = ContentScale.Fit, modifier = Modifier.size(52.dp)) }
+                    }
                 }
             }
         }
@@ -301,4 +363,15 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
             FilterChip(selected = layer.background == c, onClick = { step(layer.copy(background = c)) }, label = { Text(name) })
         }
     }
+}
+
+/** Decodes a sticker PNG at thumbnail size so a long list never holds full-size bitmaps. */
+private fun decodeThumb(file: File): androidx.compose.ui.graphics.ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 128) sample *= 2
+    val bmp = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+    return bmp.asImageBitmap()
 }
