@@ -29,11 +29,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -62,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import app.lumen.editor.LumenApp
 import app.lumen.editor.collage.CollageBackground
 import app.lumen.editor.collage.CollageLayout
+import app.lumen.editor.data.CollageTemplate
 import app.lumen.editor.data.ExportOptions
 import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
@@ -96,6 +102,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var askExport by remember { mutableStateOf(false) }
     var suggested by remember { mutableStateOf(false) }
+    var mine by remember { mutableStateOf(false) }
     val dragTarget = remember { mutableStateOf<Int?>(null) }
     val state = vm.state
     val stitch = state != null && (state.mode == CollageMode.StitchVertical || state.mode == CollageMode.StitchHorizontal)
@@ -172,7 +179,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
         if (state != null) {
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 when (activeTool) {
-                    CollageTool.Layout -> Column {
+                    CollageTool.Layout -> Column(Modifier.heightIn(max = 270.dp).verticalScroll(rememberScrollState())) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
                             items(MODES) { (mode, label) ->
                                 FilterChip(selected = state.mode == mode, onClick = { vm.setMode(mode) }, label = { Text(label) })
@@ -182,7 +189,13 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                             }
                             if (free) item { OutlinedButton(onClick = vm::rearrangeFree) { Text("Xếp lại") } }
                         }
-                        if (state.mode == CollageMode.Grid) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+                            item { FilterChip(selected = !mine, onClick = { mine = false }, label = { Text("Mẫu có sẵn") }) }
+                            item { FilterChip(selected = mine, onClick = { mine = true }, label = { Text("Mẫu của tôi") }) }
+                        }
+                        if (mine) {
+                            MyTemplates(state, vm)
+                        } else if (state.mode == CollageMode.Grid) {
                             Spacer(Modifier.size(8.dp))
                             LayoutPicker(state, vm, suggested)
                         }
@@ -437,6 +450,76 @@ private fun LayoutPicker(state: CollageState, vm: CollageViewModel, suggested: B
                         topLeft = Offset(c.left * size.width + gap / 2, c.top * size.height + gap / 2),
                         size = androidx.compose.ui.geometry.Size(c.width * size.width - gap, c.height * size.height - gap),
                     )
+                }
+            }
+        }
+    }
+}
+
+/** "Mẫu của tôi": save the current layout, tap to apply, long-press to delete. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MyTemplates(state: CollageState, vm: CollageViewModel) {
+    val context = LocalContext.current
+    val store = remember { (context.applicationContext as LumenApp).collageTemplates }
+    val count = state.images.size
+    var version by remember { mutableStateOf(0) }
+    var askName by remember { mutableStateOf(false) }
+    var toDelete by remember { mutableStateOf<CollageTemplate?>(null) }
+    val templates = remember(count, version) { store.list(count) }
+
+    if (askName) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { askName = false },
+            title = { Text("Lưu bố cục hiện tại") },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, singleLine = true, label = { Text("Tên mẫu") }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askName = false
+                    val saved = runCatching { store.save(name, vm.state ?: state) }.isSuccess
+                    if (saved) version++ else Toast.makeText(context, "Không lưu được mẫu", Toast.LENGTH_SHORT).show()
+                }) { Text("Lưu") }
+            },
+            dismissButton = { TextButton(onClick = { askName = false }) { Text("Huỷ") } },
+        )
+    }
+    toDelete?.let { t ->
+        AlertDialog(
+            onDismissRequest = { toDelete = null },
+            title = { Text("Xoá mẫu \"${t.name}\"?") },
+            confirmButton = { TextButton(onClick = { store.delete(t.id); toDelete = null; version++ }) { Text("Xoá") } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Huỷ") } },
+        )
+    }
+
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        OutlinedButton(onClick = { askName = true }) { Text("Lưu bố cục hiện tại") }
+        Spacer(Modifier.size(8.dp))
+        if (templates.isEmpty()) {
+            Text("Chưa có mẫu nào cho $count ảnh.", color = Color.White.copy(alpha = 0.7f))
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(templates, key = { it.id }) { t ->
+                    Column(
+                        Modifier.combinedClickable(
+                            onClick = { vm.applyStep { cur -> store.apply(t, cur) } },
+                            onLongClick = { toDelete = t },
+                        ).width(72.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Canvas(Modifier.size(56.dp).border(1.dp, Color.Gray).padding(4.dp)) {
+                            val gap = 2.dp.toPx()
+                            CollageLayout.compute(t.style.root).cells.forEach { c ->
+                                drawRect(
+                                    Color.White.copy(alpha = 0.75f),
+                                    topLeft = Offset(c.left * size.width + gap / 2, c.top * size.height + gap / 2),
+                                    size = androidx.compose.ui.geometry.Size(c.width * size.width - gap, c.height * size.height - gap),
+                                )
+                            }
+                        }
+                        Text(t.name, color = Color.White.copy(alpha = 0.7f), maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
