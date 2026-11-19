@@ -28,10 +28,11 @@ data class SizeOption(val label: String, val maxSide: Int)
 
 /** Asks for format, size and quality before saving. */
 @Composable
-fun ExportDialog(sizes: List<SizeOption>, defaultSize: Int, onDismiss: () -> Unit, onExport: (ExportOptions) -> Unit) {
-    var format by remember { mutableStateOf(ExportFormat.Jpeg) }
-    var sizeIndex by remember { mutableIntStateOf(defaultSize) }
-    var quality by remember { mutableFloatStateOf(95f) }
+fun ExportDialog(sizes: List<SizeOption>, defaults: ExportOptions, onDismiss: () -> Unit, onExport: (ExportOptions) -> Unit) {
+    var format by remember { mutableStateOf(defaults.format) }
+    // An unknown default size falls back to the first option.
+    var sizeIndex by remember { mutableIntStateOf(sizes.indexOfFirst { it.maxSide == defaults.maxSide }.coerceAtLeast(0)) }
+    var quality by remember { mutableFloatStateOf(defaults.quality.toFloat().coerceIn(70f, 100f)) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

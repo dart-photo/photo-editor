@@ -39,6 +39,9 @@ data class CropState(
     val straighten: Float = 0f,
     /** Locked aspect ratio (width / height in pixels), null = free. */
     val aspect: Float? = null,
+    /** Perspective tilt, -1..1 each. */
+    val perspectiveH: Float = 0f,
+    val perspectiveV: Float = 0f,
 ) {
     val width get() = right - left
     val height get() = bottom - top
@@ -66,6 +69,8 @@ data class Adjustments(
     val fade: Float = 0f,
     val grain: Float = 0f,
     val vignette: Float = 0f,
+    val vignetteRoundness: Float = 0f,
+    val vignetteFeather: Float = 0f,
 ) {
     operator fun get(key: AdjustKey): Float = when (key) {
         AdjustKey.Exposure -> exposure
@@ -88,6 +93,8 @@ data class Adjustments(
         AdjustKey.Fade -> fade
         AdjustKey.Grain -> grain
         AdjustKey.Vignette -> vignette
+        AdjustKey.VignetteRoundness -> vignetteRoundness
+        AdjustKey.VignetteFeather -> vignetteFeather
     }
 
     fun with(key: AdjustKey, value: Float): Adjustments = when (key) {
@@ -111,6 +118,8 @@ data class Adjustments(
         AdjustKey.Fade -> copy(fade = value)
         AdjustKey.Grain -> copy(grain = value)
         AdjustKey.Vignette -> copy(vignette = value)
+        AdjustKey.VignetteRoundness -> copy(vignetteRoundness = value)
+        AdjustKey.VignetteFeather -> copy(vignetteFeather = value)
     }
 }
 
@@ -137,6 +146,8 @@ enum class AdjustKey(val label: String, val min: Float, val max: Float, val grou
     Fade("Phai màu", 0f, 1f, AdjustGroup.Effect),
     Grain("Hạt", 0f, 1f, AdjustGroup.Effect),
     Vignette("Viền tối", -1f, 1f, AdjustGroup.Effect),
+    VignetteRoundness("Độ tròn viền", -1f, 1f, AdjustGroup.Effect),
+    VignetteFeather("Độ mềm viền", -1f, 1f, AdjustGroup.Effect),
 }
 
 @Serializable

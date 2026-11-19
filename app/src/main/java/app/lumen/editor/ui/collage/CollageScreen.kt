@@ -55,6 +55,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import app.lumen.editor.LumenApp
 import app.lumen.editor.collage.CollageLayout
 import app.lumen.editor.data.ExportOptions
 import app.lumen.editor.ui.common.ExportDialog
@@ -126,7 +127,8 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
     BackHandler { close() }
 
     if (askExport) {
-        ExportDialog(EXPORT_SIZES, defaultSize = 1, onDismiss = { askExport = false }) { options ->
+        val settings = remember { (context.applicationContext as LumenApp).settings.load() }
+        ExportDialog(EXPORT_SIZES, ExportOptions(settings.exportFormat, settings.exportQuality, settings.collageExportSize), onDismiss = { askExport = false }) { options ->
             askExport = false
             export(options)
         }

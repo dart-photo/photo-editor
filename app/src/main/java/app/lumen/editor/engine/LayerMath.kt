@@ -2,6 +2,7 @@ package app.lumen.editor.engine
 
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.Layer
+import app.lumen.editor.model.PaintLayer
 import app.lumen.editor.model.TextLayer
 import kotlin.math.abs
 import kotlin.math.cos
@@ -32,11 +33,14 @@ object LayerMath {
             rotation = if (layer.rotation.isNaN()) 0f else layer.rotation,
             opacity = fix(layer.opacity, 0f, 1f, 1f),
         )
+        is PaintLayer -> layer.copy(opacity = fix(layer.opacity, 0f, 1f, 1f))
     }
 
     private fun withPose(layer: Layer, cx: Float, cy: Float, scale: Float, rotation: Float): Layer = when (layer) {
         is TextLayer -> layer.copy(cx = cx, cy = cy, scale = scale, rotation = rotation)
         is ImageLayer -> layer.copy(cx = cx, cy = cy, scale = scale, rotation = rotation)
+        // Paint layers cover the whole output and are not moved.
+        is PaintLayer -> layer
     }
 
     fun move(layer: Layer, dx: Float, dy: Float): Layer =
@@ -55,6 +59,8 @@ object LayerMath {
     fun hitTest(layers: List<Layer>, x: Float, y: Float, aspect: Float, extent: (Layer) -> Extent): String? {
         for (i in layers.indices.reversed()) {
             val l = layers[i]
+            // Paint layers are edited with the brush tool, never picked by a tap.
+            if (l is PaintLayer) continue
             // Work in units of the output height so the layer's box is not skewed by the aspect ratio.
             val dx = (x - l.cx) * aspect
             val dy = y - l.cy

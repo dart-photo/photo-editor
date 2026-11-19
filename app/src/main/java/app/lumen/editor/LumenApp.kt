@@ -4,12 +4,14 @@ import android.app.Application
 import app.lumen.editor.data.DraftStore
 import app.lumen.editor.data.LutStore
 import app.lumen.editor.data.PresetStore
+import app.lumen.editor.data.SettingsStore
 import app.lumen.editor.engine.Looks
 import java.io.File
 
 class LumenApp : Application() {
     val drafts: DraftStore by lazy { DraftStore(this) }
     val luts: LutStore by lazy { LutStore(File(filesDir, "luts")) }
+    val settings: SettingsStore by lazy { SettingsStore(File(filesDir, "settings")) }
     val presets: PresetStore by lazy { PresetStore(File(filesDir, "presets")) }
 
     override fun onCreate() {

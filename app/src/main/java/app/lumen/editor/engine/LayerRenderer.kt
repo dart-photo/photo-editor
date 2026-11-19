@@ -10,6 +10,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.Layer
+import app.lumen.editor.model.PaintLayer
 import app.lumen.editor.model.TextLayer
 import kotlin.math.ceil
 import kotlin.math.max
@@ -108,6 +109,8 @@ object LayerRenderer {
                     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.alpha = alpha }
                     canvas.drawBitmap(bmp, null, RectF(-w / 2f, -h / 2f, w / 2f, h / 2f), paint)
                 }
+                // Drawn by the paint track.
+                is PaintLayer -> Unit
             }
             canvas.restoreToCount(saved)
         }
@@ -124,6 +127,7 @@ object LayerRenderer {
                 val w = l.scale * width
                 LayerMath.Extent(w / 2f / width, w * bmp.height / bmp.width / 2f / height)
             } ?: fallback
+            is PaintLayer -> LayerMath.Extent(0.5f, 0.5f)
         }
     }
 }

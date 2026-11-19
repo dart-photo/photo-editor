@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import app.lumen.editor.engine.LayerMath
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.ImageLayer
+import app.lumen.editor.model.PaintLayer
 import app.lumen.editor.model.Layer
 import app.lumen.editor.model.TextLayer
 import app.lumen.editor.ui.editor.EditorViewModel
@@ -83,6 +84,8 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                     OutlinedButton(onClick = { step(layer.copy(flipH = !layer.flipH)) }) { Text("Lật") }
                 }
             }
+            // Paint layers are never selected here.
+            is PaintLayer -> Unit
         }
 
         if (layer != null) {
@@ -96,6 +99,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                         when (layer) {
                             is TextLayer -> layer.copy(id = id)
                             is ImageLayer -> layer.copy(id = id)
+                            is PaintLayer -> layer.copy(id = id)
                         },
                         0.04f, 0.04f,
                     )

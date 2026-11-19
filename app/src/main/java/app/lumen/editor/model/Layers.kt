@@ -53,3 +53,28 @@ data class ImageLayer(
     override val rotation: Float = 0f,
     override val opacity: Float = 1f,
 ) : Layer()
+
+/** One freehand stroke. Points are x0,y0,x1,y1… normalised in the OUTPUT image. */
+@Serializable
+data class Stroke(
+    /** solid | neon | dashed | eraser */
+    val brush: String = "solid",
+    val color: Long = 0xFFFFFFFF,
+    /** Fraction of the output short side, 0.002..0.1. */
+    val width: Float = 0.01f,
+    val opacity: Float = 1f,
+    val points: List<Float> = emptyList(),
+)
+
+/** Freehand drawing. Always covers the whole output, so the pose fields stay at their defaults. */
+@Serializable
+@SerialName("paint")
+data class PaintLayer(
+    override val id: String,
+    val strokes: List<Stroke> = emptyList(),
+    override val cx: Float = 0.5f,
+    override val cy: Float = 0.5f,
+    override val scale: Float = 1f,
+    override val rotation: Float = 0f,
+    override val opacity: Float = 1f,
+) : Layer()

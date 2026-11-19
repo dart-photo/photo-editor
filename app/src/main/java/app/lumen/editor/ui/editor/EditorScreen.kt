@@ -38,7 +38,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.lumen.editor.LumenApp
 import app.lumen.editor.data.ExportOptions
+import app.lumen.editor.model.Stroke
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.engine.Geometry
 import app.lumen.editor.engine.LayerRenderer
@@ -52,6 +54,8 @@ import app.lumen.editor.ui.editor.tools.LayerOverlay
 import app.lumen.editor.ui.editor.tools.LayersPanel
 import app.lumen.editor.ui.editor.tools.LocalOverlay
 import app.lumen.editor.ui.editor.tools.LocalPanel
+import app.lumen.editor.ui.editor.tools.PaintOverlay
+import app.lumen.editor.ui.editor.tools.PaintPanel
 import app.lumen.editor.ui.editor.tools.SelectivePanel
 import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
@@ -59,7 +63,7 @@ import kotlinx.coroutines.launch
 
 private enum class Tool(val label: String) {
     Crop("Cắt"), Adjust("Chỉnh"), Curves("Đường cong"), Color("Màu"), Selective("Màu chọn"),
-    Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"),
+    Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"),
 }
 
 private const val THUMB_SIDE = 360
@@ -67,11 +71,12 @@ private const val THUMB_SIDE = 360
 private val EXPORT_SIZES = listOf(SizeOption("Gốc", Int.MAX_VALUE), SizeOption("4096", 4096), SizeOption("2048", 2048), SizeOption("1080", 1080))
 
 @Composable
-fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
+fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val previewView = remember { PreviewView(context) }
-    var tool by remember { mutableStateOf(Tool.Adjust) }
+    var tool by remember { mutableStateOf(Tool.entries.firstOrNull { it.name == initialTool } ?: Tool.Adjust) }
+    var brush by remember { mutableStateOf(Stroke()) }
     var comparing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var askExport by remember { mutableStateOf(false) }
@@ -150,7 +155,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                 update = { v -> v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop) },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && !picking) {
+            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && !picking) {
                 // Press and hold to compare with the original.
                 Box(
                     Modifier.fillMaxSize().pointerInput(Unit) {
@@ -174,6 +179,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             if (preview != null) {
                 // Layer positions are relative to the cropped image, so hide them in the full-canvas crop view.
                 if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
+                if (tool == Tool.Paint) PaintOverlay(state, vm, preview, brush, Modifier.fillMaxSize())
                 if (tool == Tool.Local || (tool == Tool.Selective && picking)) {
                     LocalOverlay(state, vm, preview, picking, onPicked = { picking = false }, selected = localSelected, onSelect = { localSelected = it }, modifier = Modifier.fillMaxSize())
                 }
@@ -191,6 +197,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             Tool.Local -> LocalPanel(state, vm, localSelected, onSelect = { localSelected = it })
             Tool.Filter -> FilterPanel(state, vm)
             Tool.Layers -> LayersPanel(state, vm, layerSelected, onSelect = { layerSelected = it })
+            Tool.Paint -> PaintPanel(state, vm, brush, onBrush = { brush = it })
         }
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
@@ -199,7 +206,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
     }
 
     if (askExport) {
-        ExportDialog(EXPORT_SIZES, defaultSize = 0, onDismiss = { askExport = false }) { options ->
+        val settings = remember { (context.applicationContext as LumenApp).settings.load() }
+        ExportDialog(EXPORT_SIZES, ExportOptions(settings.exportFormat, settings.exportQuality, settings.editorExportSize), onDismiss = { askExport = false }) { options ->
             askExport = false
             export(options)
         }
