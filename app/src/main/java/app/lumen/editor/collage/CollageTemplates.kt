@@ -2,6 +2,7 @@ package app.lumen.editor.collage
 
 import app.lumen.editor.model.Axis
 import app.lumen.editor.model.LayoutNode
+import app.lumen.editor.model.PolyLayout
 
 /**
  * Built-in layouts for 2..9 photos, written as a tiny DSL:
@@ -10,7 +11,8 @@ import app.lumen.editor.model.LayoutNode
  */
 object CollageTemplates {
 
-    data class Template(val id: String, val root: LayoutNode)
+    /** [poly] non-null: a polygon layout; [root] is then only a placeholder with the right slot count. */
+    data class Template(val id: String, val root: LayoutNode, val poly: PolyLayout? = null)
 
     private sealed interface Spec
     private data object L : Spec
@@ -53,7 +55,15 @@ object CollageTemplates {
         ),
     )
 
-    fun forCount(n: Int): List<Template> = specs[n.coerceIn(2, 9)].orEmpty().mapIndexed { i, spec ->
+    /** Polygon templates for [n] photos (none outside 2..5). */
+    fun polyFor(n: Int): List<Template> = PolyLayouts.TEMPLATES[n].orEmpty().map { (id, layout) ->
+        Template(id, LayoutNode.Split(Axis.Row, List(n) { LayoutNode.Leaf(it) }), layout)
+    }
+
+    fun forCount(n: Int): List<Template> = treeFor(n) + polyFor(n.coerceIn(2, 9))
+
+    /** Split-tree templates only, which TemplateRanking can score. */
+    fun treeFor(n: Int): List<Template> = specs[n.coerceIn(2, 9)].orEmpty().mapIndexed { i, spec ->
         var slot = 0
         fun build(s: Spec): LayoutNode = when (s) {
             L -> LayoutNode.Leaf(slot++)
