@@ -1,6 +1,11 @@
 package app.lumen.editor.data
 
 import app.lumen.editor.model.Adjustments
+import app.lumen.editor.model.AmbientLight
+import app.lumen.editor.model.LeakLight
+import app.lumen.editor.model.LightState
+import app.lumen.editor.model.RayLight
+import app.lumen.editor.model.SpotLight
 import app.lumen.editor.model.CloneState
 import app.lumen.editor.model.CloneStroke
 import app.lumen.editor.model.CropState
@@ -62,6 +67,16 @@ class EditClipboardTest {
         assertEquals(EffectState("halftone", 0.7f, 0.3f), out.effect)
         assertEquals(target.warp, out.warp)
         assertEquals(target.clone, out.clone)
+    }
+
+    @Test fun pasteTakesLightLookButKeepsPlacedLights() {
+        EditClipboard.copy(EditState(light = LightState(ambient = AmbientLight("sunset", 0.7f), leak = LeakLight("flare"), rays = RayLight(intensity = 1f))))
+        val target = EditState(light = LightState(spots = listOf(SpotLight(0.5f, 0.5f))))
+        val out = EditClipboard.paste(target).light
+        assertEquals(AmbientLight("sunset", 0.7f), out.ambient)
+        assertEquals("flare", out.leak.id)
+        assertEquals(0f, out.rays.intensity, 0f)
+        assertEquals(target.light.spots, out.spots)
     }
 
     @Test fun clearEmptiesClipboard() {

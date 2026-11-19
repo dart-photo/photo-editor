@@ -77,7 +77,7 @@ class EditRenderer {
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         if (!syncSource()) return
         val s = state
-        val crop = if (showFullCanvas) s.crop.copy(left = 0f, top = 0f, right = 1f, bottom = 1f) else s.crop
+        val crop = if (showFullCanvas) s.crop.fullCanvas() else s.crop
         val (outW, outH) = Geometry.outputSize(srcW, srcH, crop)
         val box = Geometry.fit(viewW.toFloat(), viewH.toFloat(), outW.toFloat() / outH)
         // GL viewport origin is bottom-left.
@@ -262,6 +262,10 @@ class EditRenderer {
         GLES30.glUniform1i(loc("uEffect"), Effects.byId(fx.id).code)
         GLES30.glUniform1f(loc("uEffectMix"), fx.intensity)
         GLES30.glUniform1f(loc("uEffectAmount"), fx.amount)
+
+        // Each binder owns its own uniforms (declared in its marked block of Shaders.DEVELOP).
+        LensUniforms.bind(::loc, s, srcW, srcH)
+        LightUniforms.bind(::loc, s, srcW, srcH)
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glEnableVertexAttribArray(0)

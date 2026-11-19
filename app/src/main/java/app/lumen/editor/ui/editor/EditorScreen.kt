@@ -58,6 +58,7 @@ import app.lumen.editor.engine.PreviewView
 import app.lumen.editor.ui.editor.tools.AdjustPanel
 import app.lumen.editor.ui.editor.tools.ColorPanel
 import app.lumen.editor.ui.editor.tools.CropPanel
+import app.lumen.editor.ui.common.HintBanner
 import app.lumen.editor.ui.editor.tools.CloneOverlay
 import app.lumen.editor.ui.editor.tools.ClonePanel
 import app.lumen.editor.ui.editor.tools.CurvesPanel
@@ -77,6 +78,11 @@ import app.lumen.editor.ui.editor.tools.PaintPanel
 import app.lumen.editor.ui.editor.tools.ReshapeOverlay
 import app.lumen.editor.ui.editor.tools.ReshapePanel
 import app.lumen.editor.ui.editor.tools.SelectivePanel
+import app.lumen.editor.ui.editor.tools.LensPanel
+import app.lumen.editor.ui.editor.tools.LightOverlay
+import app.lumen.editor.ui.editor.tools.LightPanel
+import app.lumen.editor.ui.editor.tools.StretchOverlay
+import app.lumen.editor.ui.editor.tools.StretchPanel
 import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
 import kotlinx.coroutines.delay
@@ -85,6 +91,7 @@ import kotlinx.coroutines.launch
 private enum class Tool(val label: String) {
     Crop("Cắt"), Adjust("Chỉnh"), Curves("Đường cong"), Color("Màu"), Selective("Màu chọn"),
     Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"), Mosaic("Che"), Effect("Hiệu ứng"), Frame("Khung"), Liquify("Hoá lỏng"), Reshape("Chỉnh dáng"), Clone("Sao chép"),
+    LightFx("Hiệu ứng sáng"), Lens("Ống kính"), Stretch("Kéo dài"),
 }
 
 private const val THUMB_SIDE = 360
@@ -103,6 +110,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     var warpBrush by remember { mutableStateOf(WarpStroke()) }
     var cloneBrush by remember { mutableStateOf(CloneStroke()) }
     var reshapeSelected by remember { mutableStateOf<Int?>(null) }
+    // "rays", "leak" or "spot:<index>"; null = nothing picked.
+    var lightTarget by remember { mutableStateOf<String?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var comparing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -207,7 +216,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 update = { v -> v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop) },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && tool != Tool.Liquify && tool != Tool.Reshape && tool != Tool.Clone && !picking) {
+            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && tool != Tool.Liquify && tool != Tool.Reshape && tool != Tool.Clone &&
+                tool != Tool.LightFx && tool != Tool.Stretch && !picking
+            ) {
                 // Press and hold to compare with the original.
                 Box(
                     Modifier.fillMaxSize().pointerInput(Unit) {
@@ -236,6 +247,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 if (tool == Tool.Mosaic) MosaicOverlay(state, vm, preview, mosaicBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Liquify) LiquifyOverlay(state, vm, preview, warpBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Reshape) ReshapeOverlay(state, vm, preview, reshapeSelected, onSelect = { reshapeSelected = it }, modifier = Modifier.fillMaxSize())
+                if (tool == Tool.LightFx) LightOverlay(state, vm, preview, lightTarget, onTarget = { lightTarget = it }, modifier = Modifier.fillMaxSize())
+                if (tool == Tool.Stretch) StretchOverlay(state, vm, preview, Modifier.fillMaxSize())
                 if (tool == Tool.Clone) CloneOverlay(state, vm, preview, cloneBrush, onBrush = { cloneBrush = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Local || (tool == Tool.Selective && picking)) {
                     LocalOverlay(state, vm, preview, picking, onPicked = { picking = false }, selected = localSelected, onSelect = { localSelected = it }, modifier = Modifier.fillMaxSize())
@@ -244,6 +257,13 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             if (preview == null || busy) CircularProgressIndicator()
             vm.error?.let { Text(it, color = Color.White) }
         }
+
+        when (tool) {
+            Tool.Adjust -> HintBanner("compare", "Giữ tay trên ảnh để so với ảnh gốc.")
+            Tool.Curves -> HintBanner("curve-points", "Chạm vào đường cong để thêm điểm; giữ lâu hoặc chạm đúp để xoá điểm.")
+            else -> Unit
+        }
+        if (tool == Tool.Adjust || tool == Tool.Curves) HistogramStrip(previewView, state, Modifier.fillMaxWidth().padding(horizontal = 16.dp))
 
         when (tool) {
             Tool.Crop -> CropPanel(state, preview?.let { Geometry.canvasSize(it.width, it.height, state.crop) }, vm)
@@ -261,6 +281,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Liquify -> LiquifyPanel(state, vm, warpBrush, onBrush = { warpBrush = it })
             Tool.Reshape -> ReshapePanel(state, vm, reshapeSelected, onSelect = { reshapeSelected = it })
             Tool.Clone -> ClonePanel(state, vm, cloneBrush, onBrush = { cloneBrush = it })
+            Tool.LightFx -> LightPanel(state, vm, lightTarget, onTarget = { lightTarget = it })
+            Tool.Lens -> LensPanel(state, vm)
+            Tool.Stretch -> StretchPanel(state, vm)
         }
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {

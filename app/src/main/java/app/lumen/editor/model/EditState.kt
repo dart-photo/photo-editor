@@ -22,6 +22,7 @@ data class EditState(
     val frame: FrameState = FrameState(),
     val warp: WarpState = WarpState(),
     val clone: CloneState = CloneState(),
+    val light: LightState = LightState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -47,9 +48,21 @@ data class CropState(
     /** Perspective tilt, -1..1 each. */
     val perspectiveH: Float = 0f,
     val perspectiveV: Float = 0f,
+    /** Radial lens correction in SOURCE space, -1..1 each (positive k1 removes barrel distortion). */
+    val lensK1: Float = 0f,
+    val lensK2: Float = 0f,
+    /** Lens vignetting compensation, -1..1 (positive brightens the corners). */
+    val lensVignette: Float = 0f,
+    /** Vertical stretch of a horizontal band of the cropped OUTPUT (0..1, top < bottom); amount 0..1 grows the band by up to 100%. */
+    val stretchTop: Float = 0.55f,
+    val stretchBottom: Float = 0.95f,
+    val stretchAmount: Float = 0f,
 ) {
     val width get() = right - left
     val height get() = bottom - top
+
+    /** The whole canvas as the Crop tab shows it: no crop and no stretch (the stretch band is defined on the cropped output). */
+    fun fullCanvas(): CropState = copy(left = 0f, top = 0f, right = 1f, bottom = 1f, stretchAmount = 0f)
 }
 
 @Serializable
@@ -335,3 +348,40 @@ data class CloneStroke(
 
 @Serializable
 data class CloneState(val strokes: List<CloneStroke> = emptyList())
+
+/** Light effects (01 §1.12). Positions are in SOURCE uv, like local points, so they follow crop and rotation. */
+@Serializable
+data class LightState(
+    val rays: RayLight = RayLight(),
+    val ambient: AmbientLight = AmbientLight(),
+    val spots: List<SpotLight> = emptyList(),
+    val leak: LeakLight = LeakLight(),
+)
+
+/** Tyndall rays streaming from (x, y) toward [angle] degrees (0 = right, 90 = down). Off while intensity is 0. */
+@Serializable
+data class RayLight(
+    val x: Float = 0.2f,
+    val y: Float = 0.1f,
+    val angle: Float = 60f,
+    /** Cone width, 0..1 (1 = 180 degrees). */
+    val spread: Float = 0.4f,
+    /** Fraction of the source diagonal, 0.1..1.5. */
+    val length: Float = 0.9f,
+    val intensity: Float = 0f,
+    val color: Long = 0xFFFFF1D6,
+)
+
+/** Coloured wash from one side of the photo; [id] picks a preset pair of colours ("none" = off). */
+@Serializable
+data class AmbientLight(val id: String = "none", val intensity: Float = 0.5f, val angle: Float = 45f)
+
+/** A soft circle of light: exposure and warmth inside [radius] (fraction of the source short side). At most 4. */
+@Serializable
+data class SpotLight(val x: Float, val y: Float, val radius: Float = 0.2f, val exposure: Float = 0.5f, val warmth: Float = 0f) {
+    companion object { const val MAX = 4 }
+}
+
+/** Procedural light leak or lens flare ("none" = off) anchored at (x, y). */
+@Serializable
+data class LeakLight(val id: String = "none", val intensity: Float = 0.6f, val x: Float = 0.85f, val y: Float = 0.15f)

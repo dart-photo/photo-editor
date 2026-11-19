@@ -101,6 +101,15 @@ const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float HUE_CENTERS[8] = float[8](0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 275.0, 320.0);
 const float LUT_N = 33.0;
 
+// >>> lens block (batch 7 task 2): its uniforms and these three functions only.
+// Source uv after canvas mapping -> source uv to sample (radial lens correction).
+vec2 lensSrc(vec2 uv) { return uv; }
+// Final (stretched) output coordinate -> unstretched output coordinate.
+vec2 stretchOut(vec2 o) { return o; }
+// Lens vignetting compensation at source uv.
+vec3 lensTone(vec3 c, vec2 uv) { return c; }
+// <<< lens block
+
 vec2 canvasToSrc(vec2 p) {
     vec2 c = uCanvasSize * 0.5;
     // Perspective first (same order as Geometry.outputToSource); d stays >= 0.3 inside the canvas.
@@ -120,7 +129,7 @@ vec2 canvasToSrc(vec2 p) {
     else if (uTurns == 1) sp = vec2(q.y, uSrcSize.y - q.x);
     else if (uTurns == 2) sp = uSrcSize - q;
     else sp = vec2(uSrcSize.x - q.y, q.x);
-    return sp / uSrcSize;
+    return lensSrc(sp / uSrcSize);
 }
 
 vec3 rgb2hsv(vec3 c) {
@@ -297,9 +306,14 @@ vec3 artEffect(vec3 c, vec2 o, vec2 outPx) {
     return c;
 }
 
+// >>> light block (batch 7 task 1): its uniforms and lightFx only.
+// c: graded colour; o: unstretched output coordinate; uv: source uv.
+vec3 lightFx(vec3 c, vec2 o, vec2 uv) { return c; }
+// <<< light block
+
 void main() {
     // o: output coordinate, origin top-left.
-    vec2 o = vec2(vUv.x, uOffscreen ? vUv.y : 1.0 - vUv.y);
+    vec2 o = stretchOut(vec2(vUv.x, uOffscreen ? vUv.y : 1.0 - vUv.y));
     vec2 uv = canvasToSrc((uCropMin + o * uCropSize) * uCanvasSize);
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
         fragColor = vec4(0.0, 0.0, 0.0, 1.0);
@@ -308,7 +322,7 @@ void main() {
     // After the outside-image test, so the black fill of a rotated canvas is not pulled into the picture.
     uv = warpUv(uv);
 
-    vec3 c = textureLod(uSrc, uv, 0.0).rgb;
+    vec3 c = lensTone(textureLod(uSrc, uv, 0.0).rgb, uv);
 
     if (uTexture != 0.0 || uClarity != 0.0 || uStructure != 0.0 || uDehaze != 0.0) {
         vec3 fine = textureLod(uSrc, uv, lodFor(0.004)).rgb;
@@ -399,6 +413,8 @@ void main() {
     if (uUseLut) c = mix(c, sampleLut(c), uLutMix);
 
     c = c * (1.0 - 0.2 * uFade) + 0.15 * uFade;
+
+    c = lightFx(c, o, uv);
 
     if (uEffect != 0) {
         vec2 effPx = uCropSize * uCanvasSize;
