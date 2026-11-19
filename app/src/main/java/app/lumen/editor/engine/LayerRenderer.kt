@@ -17,6 +17,7 @@ import android.text.TextPaint
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.Layer
 import app.lumen.editor.model.PaintLayer
+import app.lumen.editor.model.ShapeLayer
 import app.lumen.editor.model.Stroke
 import app.lumen.editor.model.TextLayer
 import kotlin.math.ceil
@@ -196,6 +197,8 @@ object LayerRenderer {
                     canvas.drawBitmap(bmp, null, RectF(-w / 2f, -h / 2f, w / 2f, h / 2f), paint)
                 }
                 is PaintLayer -> Unit // handled above
+                // Drawn by the shapes track.
+                is ShapeLayer -> Unit
             }
             canvas.restoreToCount(saved)
         }
@@ -213,6 +216,7 @@ object LayerRenderer {
                 LayerMath.Extent(w / 2f / width, w * bmp.height / bmp.width / 2f / height)
             } ?: fallback
             is PaintLayer -> LayerMath.Extent(0.5f, 0.5f)
+            is ShapeLayer -> LayerMath.Extent(l.scale * 0.5f, l.scale * 0.5f / l.aspect * width / height)
         }
     }
 }

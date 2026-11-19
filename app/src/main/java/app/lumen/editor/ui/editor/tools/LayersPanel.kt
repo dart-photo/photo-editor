@@ -32,6 +32,7 @@ import app.lumen.editor.engine.LayerMath
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.PaintLayer
+import app.lumen.editor.model.ShapeLayer
 import app.lumen.editor.model.Layer
 import app.lumen.editor.model.TextLayer
 import app.lumen.editor.ui.editor.EditorViewModel
@@ -86,6 +87,8 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
             }
             // Paint layers are never selected here.
             is PaintLayer -> Unit
+            // Controls come with the shapes track.
+            is ShapeLayer -> Unit
         }
 
         if (layer != null) {
@@ -100,6 +103,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                             is TextLayer -> layer.copy(id = id)
                             is ImageLayer -> layer.copy(id = id)
                             is PaintLayer -> layer.copy(id = id)
+                            is ShapeLayer -> layer.copy(id = id)
                         },
                         0.04f, 0.04f,
                     )

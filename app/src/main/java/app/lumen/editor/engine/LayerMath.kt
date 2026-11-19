@@ -3,6 +3,7 @@ package app.lumen.editor.engine
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.Layer
 import app.lumen.editor.model.PaintLayer
+import app.lumen.editor.model.ShapeLayer
 import app.lumen.editor.model.TextLayer
 import kotlin.math.abs
 import kotlin.math.cos
@@ -34,6 +35,15 @@ object LayerMath {
             opacity = fix(layer.opacity, 0f, 1f, 1f),
         )
         is PaintLayer -> layer.copy(opacity = fix(layer.opacity, 0f, 1f, 1f))
+        is ShapeLayer -> layer.copy(
+            cx = fix(layer.cx, 0f, 1f, 0.5f),
+            cy = fix(layer.cy, 0f, 1f, 0.5f),
+            scale = fix(layer.scale, 0.03f, 2f, 0.3f),
+            rotation = if (layer.rotation.isNaN()) 0f else layer.rotation,
+            opacity = fix(layer.opacity, 0f, 1f, 1f),
+            aspect = fix(layer.aspect, 0.2f, 5f, 1f),
+            strokeWidth = fix(layer.strokeWidth, 0f, 0.05f, 0f),
+        )
     }
 
     private fun withPose(layer: Layer, cx: Float, cy: Float, scale: Float, rotation: Float): Layer = when (layer) {
@@ -41,6 +51,7 @@ object LayerMath {
         is ImageLayer -> layer.copy(cx = cx, cy = cy, scale = scale, rotation = rotation)
         // Paint layers cover the whole output and are not moved.
         is PaintLayer -> layer
+        is ShapeLayer -> layer.copy(cx = cx, cy = cy, scale = scale, rotation = rotation)
     }
 
     fun move(layer: Layer, dx: Float, dy: Float): Layer =

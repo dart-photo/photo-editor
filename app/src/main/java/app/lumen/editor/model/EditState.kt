@@ -17,6 +17,7 @@ data class EditState(
     val selective: SelectiveColor = SelectiveColor(),
     val localPoints: List<LocalPoint> = emptyList(),
     val layers: List<Layer> = emptyList(),
+    val mosaic: MosaicState = MosaicState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -256,3 +257,13 @@ data class LocalPoint(
         const val MAX = 8
     }
 }
+
+/** Brush-painted cover-up. Strokes live in SOURCE uv so they follow the photo through crop and rotation. */
+@Serializable
+data class MosaicState(
+    /** pixel | blur */
+    val style: String = "pixel",
+    /** Cell size or blur radius, fraction of the source short side, 0.005..0.1. */
+    val size: Float = 0.03f,
+    val strokes: List<Stroke> = emptyList(),
+)

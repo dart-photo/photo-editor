@@ -12,6 +12,8 @@ sealed class Layer {
     abstract val scale: Float
     abstract val rotation: Float
     abstract val opacity: Float
+    /** normal | multiply | screen | overlay | softlight | darken | lighten */
+    abstract val blend: String
 }
 
 @Serializable
@@ -32,12 +34,17 @@ data class TextLayer(
     val shadow: Float = 0f,
     /** ARGB, 0 = none. */
     val background: Long = 0,
+    /** Watermark: repeat the text across the whole output. */
+    val tile: Boolean = false,
+    /** Gap between repeats, fraction of the output short side, 0.02..0.5. */
+    val tileGap: Float = 0.15f,
     override val cx: Float = 0.5f,
     override val cy: Float = 0.5f,
     /** Font size as a fraction of the output short side, 0.02..0.5. */
     override val scale: Float = 0.08f,
     override val rotation: Float = 0f,
     override val opacity: Float = 1f,
+    override val blend: String = "normal",
 ) : Layer()
 
 @Serializable
@@ -52,6 +59,7 @@ data class ImageLayer(
     override val scale: Float = 0.4f,
     override val rotation: Float = 0f,
     override val opacity: Float = 1f,
+    override val blend: String = "normal",
 ) : Layer()
 
 /** One freehand stroke. Points are x0,y0,x1,y1… normalised in the OUTPUT image. */
@@ -77,4 +85,28 @@ data class PaintLayer(
     override val scale: Float = 1f,
     override val rotation: Float = 0f,
     override val opacity: Float = 1f,
+    override val blend: String = "normal",
+) : Layer()
+
+/** Vector shape with optional fill and outline. */
+@Serializable
+@SerialName("shape")
+data class ShapeLayer(
+    override val id: String,
+    /** rect | ellipse | star | heart | arrow | line */
+    val shape: String = "rect",
+    /** ARGB, 0 = no fill. */
+    val fill: Long = 0xFFFFFFFF,
+    val strokeColor: Long = 0xFF000000,
+    /** Fraction of the output short side, 0..0.05. */
+    val strokeWidth: Float = 0f,
+    /** Width / height, 0.2..5. */
+    val aspect: Float = 1f,
+    override val cx: Float = 0.5f,
+    override val cy: Float = 0.5f,
+    /** Width as a fraction of the output width, 0.03..2. */
+    override val scale: Float = 0.3f,
+    override val rotation: Float = 0f,
+    override val opacity: Float = 1f,
+    override val blend: String = "normal",
 ) : Layer()

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.lumen.editor.LumenApp
+import app.lumen.editor.data.EditClipboard
 import app.lumen.editor.data.ExportOptions
 import app.lumen.editor.model.Stroke
 import app.lumen.editor.data.ImageIO
@@ -54,6 +57,8 @@ import app.lumen.editor.ui.editor.tools.LayerOverlay
 import app.lumen.editor.ui.editor.tools.LayersPanel
 import app.lumen.editor.ui.editor.tools.LocalOverlay
 import app.lumen.editor.ui.editor.tools.LocalPanel
+import app.lumen.editor.ui.editor.tools.MosaicOverlay
+import app.lumen.editor.ui.editor.tools.MosaicPanel
 import app.lumen.editor.ui.editor.tools.PaintOverlay
 import app.lumen.editor.ui.editor.tools.PaintPanel
 import app.lumen.editor.ui.editor.tools.SelectivePanel
@@ -63,7 +68,7 @@ import kotlinx.coroutines.launch
 
 private enum class Tool(val label: String) {
     Crop("Cắt"), Adjust("Chỉnh"), Curves("Đường cong"), Color("Màu"), Selective("Màu chọn"),
-    Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"),
+    Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"), Mosaic("Che"),
 }
 
 private const val THUMB_SIDE = 360
@@ -77,6 +82,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     val previewView = remember { PreviewView(context) }
     var tool by remember { mutableStateOf(Tool.entries.firstOrNull { it.name == initialTool } ?: Tool.Adjust) }
     var brush by remember { mutableStateOf(Stroke()) }
+    var mosaicBrush by remember { mutableStateOf(Stroke(width = 0.05f)) }
+    var menuOpen by remember { mutableStateOf(false) }
     var comparing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var askExport by remember { mutableStateOf(false) }
@@ -146,6 +153,13 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Spacer(Modifier.weight(1f))
             TextButton(onClick = vm::undo, enabled = vm.canUndo) { Text("↶", style = MaterialTheme.typography.headlineSmall) }
             TextButton(onClick = vm::redo, enabled = vm.canRedo) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
+            Box {
+                TextButton(onClick = { menuOpen = true }) { Text("⋯", style = MaterialTheme.typography.headlineSmall) }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("Sao chép chỉnh sửa") }, onClick = { EditClipboard.copy(state); menuOpen = false })
+                    DropdownMenuItem(text = { Text("Dán chỉnh sửa") }, enabled = EditClipboard.hasContent, onClick = { vm.applyStep { EditClipboard.paste(it) }; menuOpen = false })
+                }
+            }
             TextButton(onClick = { askExport = true }, enabled = !busy && preview != null) { Text("Lưu ảnh") }
         }
 
@@ -155,7 +169,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 update = { v -> v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop) },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && !picking) {
+            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && !picking) {
                 // Press and hold to compare with the original.
                 Box(
                     Modifier.fillMaxSize().pointerInput(Unit) {
@@ -180,6 +194,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 // Layer positions are relative to the cropped image, so hide them in the full-canvas crop view.
                 if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Paint) PaintOverlay(state, vm, preview, brush, Modifier.fillMaxSize())
+                if (tool == Tool.Mosaic) MosaicOverlay(state, vm, preview, mosaicBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Local || (tool == Tool.Selective && picking)) {
                     LocalOverlay(state, vm, preview, picking, onPicked = { picking = false }, selected = localSelected, onSelect = { localSelected = it }, modifier = Modifier.fillMaxSize())
                 }
@@ -198,6 +213,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Filter -> FilterPanel(state, vm)
             Tool.Layers -> LayersPanel(state, vm, layerSelected, onSelect = { layerSelected = it })
             Tool.Paint -> PaintPanel(state, vm, brush, onBrush = { brush = it })
+            Tool.Mosaic -> MosaicPanel(state, vm, mosaicBrush, onBrush = { mosaicBrush = it })
         }
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
