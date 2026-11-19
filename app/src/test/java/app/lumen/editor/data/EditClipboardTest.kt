@@ -1,10 +1,15 @@
 package app.lumen.editor.data
 
 import app.lumen.editor.model.Adjustments
+import app.lumen.editor.model.CloneState
+import app.lumen.editor.model.CloneStroke
 import app.lumen.editor.model.CropState
 import app.lumen.editor.model.EditState
+import app.lumen.editor.model.EffectState
 import app.lumen.editor.model.FilterState
 import app.lumen.editor.model.MosaicState
+import app.lumen.editor.model.Reshape
+import app.lumen.editor.model.WarpState
 import app.lumen.editor.model.TextLayer
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -45,6 +50,18 @@ class EditClipboardTest {
         assertEquals(target.localPoints, out.localPoints)
         assertEquals(target.layers, out.layers)
         assertEquals(target.mosaic, out.mosaic)
+    }
+
+    @Test fun pasteTakesEffectButNotWarpOrClone() {
+        EditClipboard.copy(EditState(effect = EffectState("halftone", 0.7f, 0.3f)))
+        val target = EditState(
+            warp = WarpState(reshapes = listOf(Reshape(0.5f, 0.5f, amount = 0.4f))),
+            clone = CloneState(listOf(CloneStroke(points = listOf(0.1f, 0.1f)))),
+        )
+        val out = EditClipboard.paste(target)
+        assertEquals(EffectState("halftone", 0.7f, 0.3f), out.effect)
+        assertEquals(target.warp, out.warp)
+        assertEquals(target.clone, out.clone)
     }
 
     @Test fun clearEmptiesClipboard() {

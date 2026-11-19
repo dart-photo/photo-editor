@@ -16,12 +16,13 @@ object EditClipboard {
         copied = state
     }
 
-    /** Takes adjust, curves, hsl, splitTone, selective and filter; keeps the target's crop, localPoints, layers and mosaic. */
+    /** Takes adjust, curves, hsl, splitTone, selective, filter and effect; keeps the target's geometry, local edits and layers. */
     fun paste(into: EditState): EditState {
         val src = copied ?: return into
         return into.copy(
             adjust = src.adjust, curves = src.curves, hsl = src.hsl,
             splitTone = src.splitTone, selective = src.selective, filter = src.filter,
+            effect = src.effect,
         )
     }
 
