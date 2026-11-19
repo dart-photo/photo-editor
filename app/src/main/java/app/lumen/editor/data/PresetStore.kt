@@ -10,8 +10,17 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.SetSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.util.UUID
+
+/** Largest preset file accepted on import. */
+const val MAX_IMPORT_BYTES = 256 * 1024
 
 /** A saved colour recipe: everything except geometry, local edits and layers. */
 @Serializable
@@ -59,6 +68,51 @@ class PresetStore(private val dir: File) {
         splitTone = preset.splitTone, filter = preset.filter,
     )
 
+    /** Serialises the colour groups of a preset as a shareable file body. */
+    fun exportJson(preset: Preset): String {
+        val obj = buildJsonObject {
+            put("lumenPreset", JsonPrimitive(FORMAT_VERSION))
+            put("name", JsonPrimitive(preset.name))
+            put("adjust", json.encodeToJsonElement(Adjustments.serializer(), preset.adjust))
+            put("curves", json.encodeToJsonElement(CurvesState.serializer(), preset.curves))
+            put("hsl", json.encodeToJsonElement(HslState.serializer(), preset.hsl))
+            put("splitTone", json.encodeToJsonElement(SplitTone.serializer(), preset.splitTone))
+            put("filter", json.encodeToJsonElement(FilterState.serializer(), preset.filter))
+        }
+        return json.encodeToString(JsonObject.serializer(), obj)
+    }
+
+    /**
+     * Parses a preset file and saves it under a new id; never throws.
+     * [hasUserLut] tells which "user:*" filters exist on this device; others fall back to "none".
+     */
+    fun importJson(text: String, hasUserLut: (String) -> Boolean = { false }): Result<Preset> = runCatching {
+        // Bound by bytes, not chars, so the limit matches what was read from the file.
+        require(text.toByteArray(Charsets.UTF_8).size <= MAX_IMPORT_BYTES) { "file quá lớn" }
+        require(text.isNotBlank()) { "file rỗng" }
+        val root = json.parseToJsonElement(text).jsonObject
+        val version = root["lumenPreset"] ?: error("không phải file công thức Lumen")
+        require(version.jsonPrimitive.int == FORMAT_VERSION) { "phiên bản không được hỗ trợ" }
+        var filter = root["filter"]?.let { json.decodeFromJsonElement(FilterState.serializer(), it) } ?: FilterState()
+        if (filter.id.startsWith("user:") && !hasUserLut(filter.id)) filter = filter.copy(id = "none")
+        val state = EditState(
+            adjust = root["adjust"]?.let { json.decodeFromJsonElement(Adjustments.serializer(), it) } ?: Adjustments(),
+            curves = root["curves"]?.let { json.decodeFromJsonElement(CurvesState.serializer(), it) } ?: CurvesState(),
+            hsl = root["hsl"]?.let { json.decodeFromJsonElement(HslState.serializer(), it) } ?: HslState(),
+            splitTone = root["splitTone"]?.let { json.decodeFromJsonElement(SplitTone.serializer(), it) } ?: SplitTone(),
+            filter = filter,
+        )
+        val base = root["name"]?.jsonPrimitive?.content?.trim().orEmpty().take(40).ifEmpty { "Công thức" }
+        val taken = list().map { it.name }.toSet()
+        var name = base
+        var n = 2
+        while (name in taken) name = "$base ($n)".also { n++ }
+        save(name, state)
+    }.recoverCatching { e ->
+        // Normalise to a short reason; a bad cast or parse error is just "not valid".
+        throw IllegalArgumentException(e.message?.takeIf { it.length < 80 } ?: "file không hợp lệ")
+    }
+
     fun favourites(): Set<String> =
         runCatching { json.decodeFromString(favSerializer, favFile.readText()) }.getOrDefault(emptySet())
 
@@ -79,8 +133,9 @@ class PresetStore(private val dir: File) {
         }
     }
 
-    private companion object {
-        const val FAV_FILE = "favourites.json"
-        val favSerializer = SetSerializer(String.serializer())
+    companion object {
+        private const val FORMAT_VERSION = 1
+        private const val FAV_FILE = "favourites.json"
+        private val favSerializer = SetSerializer(String.serializer())
     }
 }

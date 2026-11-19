@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -38,6 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.LumenApp
 import app.lumen.editor.data.CubeLut
+import app.lumen.editor.data.MAX_IMPORT_BYTES
+import app.lumen.editor.data.Preset
 import app.lumen.editor.engine.Looks
 import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.editor.EditorViewModel
@@ -89,6 +93,44 @@ fun FilterPanel(state: EditState, vm: EditorViewModel) {
         }
     }
 
+    // Preset being exported; set from the long-press menu, consumed by the save-file picker.
+    var exporting by remember { mutableStateOf<Preset?>(null) }
+    var menuFor by remember { mutableStateOf<Preset?>(null) }
+
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val p = exporting
+        exporting = null
+        if (uri == null || p == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = context.contentResolver.openOutputStream(uri) ?: error("không mở được file")
+                    out.use { it.write(app.presets.exportJson(p).toByteArray(Charsets.UTF_8)) }
+                }
+            }
+            ok.onFailure {
+                Toast.makeText(context, "Không xuất được công thức: ${it.message ?: "lỗi ghi file"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { readLimited(context, uri, MAX_IMPORT_BYTES) }
+                    .mapCatching { text ->
+                        val known = app.luts.list().map { it.id }.toSet()
+                        app.presets.importJson(text) { it in known }.getOrThrow()
+                    }
+            }
+            result.onSuccess { version++ }
+                .onFailure {
+                    Toast.makeText(context, "Không nhập được công thức: ${it.message ?: "file không hợp lệ"}", Toast.LENGTH_LONG).show()
+                }
+        }
+    }
+
     val all = Looks.all.map { LookItem(it.id, it.name) } + userLuts.map { LookItem(it.id, it.name) }
 
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -130,13 +172,17 @@ fun FilterPanel(state: EditState, vm: EditorViewModel) {
                 OutlinedButton(onClick = { askName = true }, modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text("Lưu công thức")
                 }
+                OutlinedButton(onClick = { importPicker.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                    modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text("Nhập công thức")
+                }
                 if (presets.isEmpty()) {
-                    Hint("Lưu tổ hợp chỉnh, đường cong, màu và bộ lọc hiện tại để áp lại một chạm. Giữ lâu để xoá")
+                    Hint("Lưu tổ hợp chỉnh, đường cong, màu và bộ lọc hiện tại để áp lại một chạm. Giữ lâu để xuất hoặc xoá")
                 } else {
                     Spacer(Modifier.height(8.dp))
                     LookRow(presets.map { LookItem(it.id, it.name) }, "", emptySet(),
                         onClick = { id -> presets.firstOrNull { it.id == id }?.let { p -> vm.applyStep { s -> app.presets.apply(p, s) } } },
-                        onLongClick = { id -> app.presets.delete(id); version++ })
+                        onLongClick = { id -> menuFor = presets.firstOrNull { it.id == id } })
                 }
             }
         }
@@ -145,6 +191,22 @@ fun FilterPanel(state: EditState, vm: EditorViewModel) {
             LabeledSlider("Cường độ", state.filter.intensity, 0f..1f,
                 onChange = { v -> vm.update { s -> s.copy(filter = s.filter.copy(intensity = v)) } },
                 onCommit = vm::commit, reset = 1f)
+        }
+    }
+
+    menuFor?.let { p ->
+        DropdownMenu(expanded = true, onDismissRequest = { menuFor = null }) {
+            DropdownMenuItem(text = { Text("Xuất") }, onClick = {
+                menuFor = null
+                exporting = p
+                val safe = p.name.replace(Regex("[\\/:*?\"<>|]"), "").trim().ifEmpty { "congthuc" }
+                exportPicker.launch("$safe.lumenpreset.json")
+            })
+            DropdownMenuItem(text = { Text("Xoá") }, onClick = {
+                menuFor = null
+                app.presets.delete(p.id)
+                version++
+            })
         }
     }
 
@@ -197,8 +259,11 @@ private fun LookRow(
     }
 }
 
-/** Reads at most 20 MB; larger files are rejected instead of loaded into memory. */
-private fun readCube(context: Context, uri: android.net.Uri): String {
+private fun readCube(context: Context, uri: android.net.Uri): String =
+    readLimited(context, uri, MAX_CUBE_BYTES)
+
+/** Reads at most [limit] bytes; larger files are rejected instead of loaded into memory. */
+private fun readLimited(context: Context, uri: android.net.Uri, limit: Int): String {
     val stream = context.contentResolver.openInputStream(uri) ?: error("không mở được file")
     stream.use {
         // readNBytes needs API 33; minSdk is 29, so read in chunks and stop at the limit.
@@ -209,7 +274,7 @@ private fun readCube(context: Context, uri: android.net.Uri): String {
             val n = it.read(chunk)
             if (n < 0) break
             total += n
-            require(total <= MAX_CUBE_BYTES) { "file lớn hơn 20 MB" }
+            require(total <= limit) { "file lớn hơn ${limit / 1024} KB" }
             out.write(chunk, 0, n)
         }
         return String(out.toByteArray(), Charsets.UTF_8)
