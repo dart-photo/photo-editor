@@ -49,7 +49,15 @@ object CollageRenderer {
                     // Downscale to a tiny bitmap and stretch it back: a software-only blur that works on API 29 and when exporting.
                     val tiny = blurCache?.takeIf { it.first === src }?.second ?: run {
                         val k = BLUR_LONG_SIDE.toFloat() / max(src.width, src.height).coerceAtLeast(1)
-                        Bitmap.createScaledBitmap(src, (src.width * k).toInt().coerceAtLeast(1), (src.height * k).toInt().coerceAtLeast(1), true)
+                        // Halve repeatedly (a box filter each time) so the tiny image is not aliased, then
+                        // enlarge it in software: one bilinear stretch from 64 px shows visible steps.
+                        var cur: Bitmap = src
+                        while (max(cur.width, cur.height) > BLUR_LONG_SIDE * 2) {
+                            cur = Bitmap.createScaledBitmap(cur, (cur.width / 2).coerceAtLeast(1), (cur.height / 2).coerceAtLeast(1), true)
+                        }
+                        val small = Bitmap.createScaledBitmap(cur, (src.width * k).toInt().coerceAtLeast(1), (src.height * k).toInt().coerceAtLeast(1), true)
+                        val mid = Bitmap.createScaledBitmap(small, small.width * 4, small.height * 4, true)
+                        Bitmap.createScaledBitmap(mid, mid.width * 4, mid.height * 4, true)
                             .also { blurCache = src to it }
                     }
                     val scale = max(width / tiny.width, height / tiny.height)
