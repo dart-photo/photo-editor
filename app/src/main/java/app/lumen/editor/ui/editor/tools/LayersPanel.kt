@@ -21,14 +21,20 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.engine.LayerMath
+import app.lumen.editor.engine.ShapeMath
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.PaintLayer
@@ -39,6 +45,15 @@ import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
 import kotlinx.coroutines.launch
 import java.util.UUID
+
+private val SHAPE_NAMES = listOf(
+    "rect" to "Chữ nhật", "ellipse" to "Elip", "star" to "Sao", "heart" to "Tim", "arrow" to "Mũi tên", "line" to "Đường thẳng",
+)
+
+private val BLEND_NAMES = listOf(
+    "normal" to "Thường", "multiply" to "Nhân", "screen" to "Sáng màn", "overlay" to "Phủ",
+    "softlight" to "Sáng dịu", "darken" to "Tối hơn", "lighten" to "Sáng hơn",
+)
 
 private val TEXT_COLORS = listOf(
     0xFFFFFFFFL, 0xFF000000L, 0xFFE53935L, 0xFFFB8C00L, 0xFFFDD835L, 0xFF43A047L, 0xFF1E88E5L, 0xFFD81B60L,
@@ -51,6 +66,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
         if (uri != null) scope.launch { onSelect(vm.addImageLayer(uri)) }
     }
     val layer = state.layers.firstOrNull { it.id == selected }
+    var shapeRow by remember { mutableStateOf(false) }
 
     fun edit(l: Layer) = vm.update { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
     fun step(l: Layer) = vm.applyStep { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
@@ -69,6 +85,19 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
             OutlinedButton(onClick = {
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }) { Text("Thêm ảnh") }
+            OutlinedButton(onClick = { shapeRow = !shapeRow }) { Text("Thêm hình") }
+        }
+        if (shapeRow) {
+            Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SHAPE_NAMES.forEach { (id, name) ->
+                    FilterChip(selected = false, onClick = {
+                        val sh = ShapeLayer(id = UUID.randomUUID().toString(), shape = id, aspect = if (id == "line") 5f else 1f)
+                        vm.applyStep { it.copy(layers = it.layers + sh) }
+                        onSelect(sh.id)
+                        shapeRow = false
+                    }, label = { Text(name) })
+                }
+            }
         }
 
         when (layer) {
@@ -87,8 +116,24 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
             }
             // Paint layers are never selected here.
             is PaintLayer -> Unit
-            // Controls come with the shapes track.
-            is ShapeLayer -> Unit
+            is ShapeLayer -> ShapeControls(layer, ::edit, ::step, vm)
+        }
+
+        // Every layer type can be blended, except freehand paint which is never selected here.
+        if (layer != null && layer !is PaintLayer) {
+            Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Hoà trộn", style = MaterialTheme.typography.bodySmall)
+                BLEND_NAMES.forEach { (id, name) ->
+                    FilterChip(selected = ShapeMath.blendOrNormal(layer.blend) == id, onClick = {
+                        step(when (layer) {
+                            is TextLayer -> layer.copy(blend = id)
+                            is ImageLayer -> layer.copy(blend = id)
+                            is ShapeLayer -> layer.copy(blend = id)
+                            is PaintLayer -> layer
+                        })
+                    }, label = { Text(name) })
+                }
+            }
         }
 
         if (layer != null) {
@@ -117,6 +162,35 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
             }
         }
     }
+}
+
+@Composable
+private fun ShapeControls(layer: ShapeLayer, edit: (Layer) -> Unit, step: (Layer) -> Unit, vm: EditorViewModel) {
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Tô", style = MaterialTheme.typography.bodySmall)
+        FilterChip(selected = layer.fill == 0L, onClick = { step(layer.copy(fill = 0L)) }, label = { Text("Không tô") })
+        TEXT_COLORS.forEach { c ->
+            Row(
+                Modifier.size(32.dp).background(Color(c), CircleShape)
+                    .border(if (layer.fill == c) 3.dp else 1.dp, if (layer.fill == c) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
+                    .clickable { step(layer.copy(fill = c)) },
+            ) {}
+        }
+    }
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Màu viền", style = MaterialTheme.typography.bodySmall)
+        TEXT_COLORS.forEach { c ->
+            Row(
+                Modifier.size(32.dp).background(Color(c), CircleShape)
+                    .border(if (layer.strokeColor == c) 3.dp else 1.dp, if (layer.strokeColor == c) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
+                    .clickable { step(layer.copy(strokeColor = c)) },
+            ) {}
+        }
+    }
+    LabeledSlider("Viền", layer.strokeWidth, 0f..0.05f, { edit(layer.copy(strokeWidth = it)) }, vm::commit, reset = 0f)
+    LabeledSlider("Tỉ lệ", layer.aspect, 0.2f..5f, { edit(layer.copy(aspect = it)) }, vm::commit, reset = 1f)
+    LabeledSlider("Cỡ", layer.scale, 0.03f..2f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.3f)
+    LabeledSlider("Độ trong", layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
 }
 
 @Composable
@@ -150,6 +224,11 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
     LabeledSlider("Viền", layer.strokeWidth, 0f..0.2f, { edit(layer.copy(strokeWidth = it)) }, vm::commit)
     LabeledSlider("Bóng", layer.shadow, 0f..1f, { edit(layer.copy(shadow = it)) }, vm::commit)
     LabeledSlider("Độ trong", layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
+    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Lặp toàn ảnh (watermark)", style = MaterialTheme.typography.bodySmall)
+        Switch(checked = layer.tile, onCheckedChange = { step(layer.copy(tile = it)) })
+    }
+    if (layer.tile) LabeledSlider("Khoảng cách", layer.tileGap, 0.02f..0.5f, { edit(layer.copy(tileGap = it)) }, vm::commit, reset = 0.15f)
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Nền chữ", style = MaterialTheme.typography.bodySmall)
         listOf(0L to "Không", 0x99000000L to "Đen 60%", 0x99FFFFFFL to "Trắng 60%").forEach { (c, name) ->

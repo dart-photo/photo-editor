@@ -2,6 +2,7 @@ package app.lumen.editor.engine
 
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.Layer
+import app.lumen.editor.model.ShapeLayer
 import app.lumen.editor.model.TextLayer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -31,6 +32,21 @@ class LayerMathTest {
         assertEquals("b", LayerMath.hitTest(listOf(a, b), 0.5f, 0.5f, 1f, ext))
         assertNull(LayerMath.hitTest(listOf(a), 0.5f, 0.62f, 1f, ext))
         assertEquals("a", LayerMath.hitTest(listOf(a.copy(rotation = 90f)), 0.5f, 0.58f, 1f, ext))
+    }
+    @Test fun shapeClampRepairsDegenerateValues() {     // Review Focus 1
+        val c = LayerMath.clamp(ShapeLayer(id = "s", aspect = 0f, scale = 99f, strokeWidth = Float.NaN)) as ShapeLayer
+        assertEquals(0.2f, c.aspect); assertEquals(2f, c.scale); assertEquals(0f, c.strokeWidth)
+    }
+    @Test fun shapeMovesAndTransforms() {
+        val s = ShapeLayer(id = "s")
+        assertEquals(1f, LayerMath.move(s, 2f, 0f).cx)
+        val r = LayerMath.transform(s, 2f, 90f) as ShapeLayer
+        assertEquals(0.6f, r.scale); assertEquals(90f, r.rotation)
+    }
+    @Test fun unknownBlendAndTileGapAreRepaired() {
+        assertEquals("normal", LayerMath.clamp(t.copy(blend = "bogus")).blend)
+        assertEquals(0.5f, (LayerMath.clamp(t.copy(tileGap = 9f)) as TextLayer).tileGap)
+        assertEquals(0.15f, (LayerMath.clamp(t.copy(tileGap = Float.NaN)) as TextLayer).tileGap)
     }
     @Test fun reorderMovesAndClampsIndex() {
         val l = listOf(t.copy(id = "a"), t.copy(id = "b"), t.copy(id = "c"))

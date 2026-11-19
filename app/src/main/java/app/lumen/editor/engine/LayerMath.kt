@@ -19,8 +19,18 @@ object LayerMath {
     private fun fix(v: Float, lo: Float, hi: Float, default: Float): Float =
         if (v.isNaN()) default else v.coerceIn(lo, hi)
 
-    fun clamp(layer: Layer): Layer = when (layer) {
+    fun clamp(layer: Layer): Layer = clampPose(layer).let { withBlend(it, ShapeMath.blendOrNormal(it.blend)) }
+
+    private fun withBlend(layer: Layer, blend: String): Layer = when (layer) {
+        is TextLayer -> layer.copy(blend = blend)
+        is ImageLayer -> layer.copy(blend = blend)
+        is PaintLayer -> layer.copy(blend = blend)
+        is ShapeLayer -> layer.copy(blend = blend)
+    }
+
+    private fun clampPose(layer: Layer): Layer = when (layer) {
         is TextLayer -> layer.copy(
+            tileGap = fix(layer.tileGap, 0.02f, 0.5f, 0.15f),
             cx = fix(layer.cx, 0f, 1f, 0.5f),
             cy = fix(layer.cy, 0f, 1f, 0.5f),
             scale = fix(layer.scale, 0.02f, 0.5f, 0.08f),
