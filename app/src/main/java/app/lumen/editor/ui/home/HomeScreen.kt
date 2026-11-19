@@ -45,6 +45,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.data.BatchPlan
@@ -54,9 +58,15 @@ import app.lumen.editor.data.DraftStore
 import app.lumen.editor.model.CellImage
 import app.lumen.editor.model.CollageState
 import app.lumen.editor.model.EditState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+// Spoken form of a draft's last-edit time for TalkBack.
+private val draftTimeFormat = SimpleDateFormat("HH:mm 'ngày' dd/MM/yyyy", Locale.forLanguageTag("vi"))
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -180,7 +190,7 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .height(56.dp)
                         .background(Color(0xFF26262A))
-                        .clickable(enabled = !importing) {
+                        .clickable(enabled = !importing, role = Role.Button, onClickLabel = "Mở công cụ $label") {
                             pendingTool = tool
                             pickOne.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         },
@@ -250,6 +260,11 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .background(Color(0xFF26262A))
+                        .semantics {
+                            val kindLabel = if (d.kind == DraftKind.Edit) "Nháp chỉnh ảnh" else "Nháp ghép ảnh"
+                            contentDescription = "$kindLabel, sửa lúc ${draftTimeFormat.format(Date(d.updatedAt))}"
+                            this.selected = d.id in selected
+                        }
                         .combinedClickable(
                             onClick = {
                                 when {

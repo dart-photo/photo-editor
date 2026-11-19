@@ -64,6 +64,12 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.lumen.editor.LumenApp
 import app.lumen.editor.collage.CollageBackground
 import app.lumen.editor.collage.CollageLayout
@@ -155,10 +161,10 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(Color(0xFF121214)).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::close) { Text("‹ Xong") }
+            TextButton(onClick = ::close, modifier = Modifier.semantics { contentDescription = "Xong" }) { Text("‹ Xong") }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = vm::undo, enabled = vm.canUndo) { Text("↶", style = MaterialTheme.typography.headlineSmall) }
-            TextButton(onClick = vm::redo, enabled = vm.canRedo) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
+            TextButton(onClick = vm::undo, enabled = vm.canUndo, modifier = Modifier.semantics { contentDescription = "Hoàn tác" }) { Text("↶", style = MaterialTheme.typography.headlineSmall) }
+            TextButton(onClick = vm::redo, enabled = vm.canRedo, modifier = Modifier.semantics { contentDescription = "Làm lại" }) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
             TextButton(onClick = { askExport = true }, enabled = !busy && state != null) { Text("Lưu ảnh") }
         }
 
@@ -308,7 +314,12 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                 Text(
                     t.label,
                     color = if (t == activeTool)Color(0xFFF4B860) else Color.White.copy(alpha = 0.7f),
-                    modifier = Modifier.clickable { tool = t }.padding(horizontal = 18.dp, vertical = 14.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics { role = Role.Tab; selected = t == activeTool }
+                        .clickable { tool = t }
+                        .wrapContentHeight(Alignment.CenterVertically)
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
                 )
             }
         }

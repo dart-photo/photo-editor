@@ -39,6 +39,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -200,12 +202,12 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
 
     Column(Modifier.fillMaxSize().background(Color(0xFF121214)).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::close) { Text("‹ Xong") }
+            TextButton(onClick = ::close, modifier = Modifier.semantics { contentDescription = "Xong" }) { Text("‹ Xong") }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = vm::undo, enabled = vm.canUndo) { Text("↶", style = MaterialTheme.typography.headlineSmall) }
-            TextButton(onClick = vm::redo, enabled = vm.canRedo) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
+            TextButton(onClick = vm::undo, enabled = vm.canUndo, modifier = Modifier.semantics { contentDescription = "Hoàn tác" }) { Text("↶", style = MaterialTheme.typography.headlineSmall) }
+            TextButton(onClick = vm::redo, enabled = vm.canRedo, modifier = Modifier.semantics { contentDescription = "Làm lại" }) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
             Box {
-                TextButton(onClick = { menuOpen = true }) { Text("⋯", style = MaterialTheme.typography.headlineSmall) }
+                TextButton(onClick = { menuOpen = true }, modifier = Modifier.semantics { contentDescription = "Thêm" }) { Text("⋯", style = MaterialTheme.typography.headlineSmall) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Sao chép chỉnh sửa") }, onClick = { EditClipboard.copy(state); menuOpen = false })
                     DropdownMenuItem(text = { Text("Dán chỉnh sửa") }, enabled = EditClipboard.hasContent, onClick = { vm.applyStep { EditClipboard.paste(it) }; menuOpen = false })
