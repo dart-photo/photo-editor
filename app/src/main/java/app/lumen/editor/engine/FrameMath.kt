@@ -10,7 +10,34 @@ import kotlin.math.roundToInt
 object FrameMath {
     const val MAX_SIDE = 8192
 
-    private val BACKGROUNDS = setOf("color", "gradient", "blur")
+    private val BACKGROUNDS = setOf("color", "gradient", "blur", "mirror", "edge")
+
+    data class SizePreset(val label: String, val w: Int, val h: Int)
+
+    // 0:0 means "same as the image"; pixel sizes only matter through their ratio.
+    val SIZE_PRESETS: List<SizePreset> = listOf(
+        SizePreset("Gốc", 0, 0),
+        SizePreset("1:1", 1, 1),
+        SizePreset("4:5", 4, 5),
+        SizePreset("3:4", 3, 4),
+        SizePreset("2:3", 2, 3),
+        SizePreset("9:16", 9, 16),
+        SizePreset("16:9", 16, 9),
+        SizePreset("Ảnh bìa FB", 820, 312),
+        SizePreset("Story", 1080, 1920),
+        SizePreset("Bài đăng", 1080, 1350),
+        SizePreset("A4", 1000, 1414),
+        SizePreset("Bưu thiếp", 3, 2),
+    )
+
+    /** Reflects x into 0..size with period 2*size, so the mirror fill continues the photo across its edge. */
+    fun mirror(x: Float, size: Float): Float {
+        if (x.isNaN() || size.isNaN() || size <= 0f) return 0f
+        val period = 2f * size
+        var m = x % period
+        if (m < 0f) m += period
+        return if (m > size) period - m else m
+    }
 
     data class Layout(val canvasW: Int, val canvasH: Int, val left: Int, val top: Int, val imageW: Int, val imageH: Int)
 

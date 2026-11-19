@@ -12,17 +12,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.engine.FrameMath
 import app.lumen.editor.model.EditState
@@ -30,8 +37,8 @@ import app.lumen.editor.model.FrameState
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
 
-private val RATIOS = listOf("Theo ảnh" to (0 to 0), "1:1" to (1 to 1), "4:5" to (4 to 5), "3:4" to (3 to 4), "9:16" to (9 to 16), "16:9" to (16 to 9))
-private val BACKGROUNDS = listOf("color" to "Màu", "gradient" to "Chuyển màu", "blur" to "Ảnh mờ")
+private val BACKGROUNDS = listOf("color" to "Màu", "gradient" to "Chuyển màu", "blur" to "Ảnh mờ", "mirror" to "Gương", "edge" to "Kéo biên")
+private const val MAX_DIM = 20000
 private val SWATCHES = listOf(0xFFFFFFFF, 0xFF000000, 0xFFF5EFE6, 0xFF2B2B2B, 0xFFE8D5C4, 0xFFC9D6DF, 0xFFFFE0E6, 0xFFDFF5E1)
 
 @Composable
@@ -45,10 +52,11 @@ fun FramePanel(state: EditState, vm: EditorViewModel) {
         ToggleRow("Bật khung", f.active) { on -> step { it.copy(active = on) } }
         // Controls stay editable while the frame is off so settings can be prepared; they apply once it is on.
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((label, r) in RATIOS) {
-                FilterChip(selected = f.aspectW == r.first && f.aspectH == r.second, onClick = { step { it.copy(aspectW = r.first, aspectH = r.second) } }, label = { Text(label) })
+            for (p in FrameMath.SIZE_PRESETS) {
+                FilterChip(selected = f.aspectW == p.w && f.aspectH == p.h, onClick = { step { it.copy(aspectW = p.w, aspectH = p.h) } }, label = { Text(p.label) })
             }
         }
+        CustomSize(f.aspectW, f.aspectH) { w, h -> step { it.copy(aspectW = w, aspectH = h) } }
         LabeledSlider("Lề", f.padding, 0f..0.3f, { v -> vm.update { it.copy(frame = it.frame.copy(padding = v)) } }, vm::commit, reset = 0.05f)
         LabeledSlider("Bo góc", f.cornerRadius, 0f..0.2f, { v -> vm.update { it.copy(frame = it.frame.copy(cornerRadius = v)) } }, vm::commit, reset = 0f)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -56,11 +64,38 @@ fun FramePanel(state: EditState, vm: EditorViewModel) {
                 FilterChip(selected = f.background == key, onClick = { step { it.copy(background = key) } }, label = { Text(label) })
             }
         }
-        if (f.background != "blur") {
+        if (f.background == "color" || f.background == "gradient") {
             Swatches(f.color) { c -> step { it.copy(color = c) } }
             if (f.background == "gradient") Swatches(f.color2) { c -> step { it.copy(color2 = c) } }
         }
         ToggleRow("Bóng đổ", f.shadow) { on -> step { it.copy(shadow = on) } }
+    }
+}
+
+/** Digits-only width x height fields; both must be set (1..20000) before they change the ratio. */
+@Composable
+private fun CustomSize(aspectW: Int, aspectH: Int, onChange: (Int, Int) -> Unit) {
+    var w by remember(aspectW) { mutableStateOf(if (aspectW > 0) aspectW.toString() else "") }
+    var h by remember(aspectH) { mutableStateOf(if (aspectH > 0) aspectH.toString() else "") }
+    fun push(nw: String, nh: String) {
+        val a = nw.toIntOrNull()
+        val b = nh.toIntOrNull()
+        if (a != null && b != null && a > 0 && b > 0) onChange(a.coerceIn(1, MAX_DIM), b.coerceIn(1, MAX_DIM))
+    }
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Tuỳ chỉnh", style = MaterialTheme.typography.labelMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val keys = KeyboardOptions(keyboardType = KeyboardType.Number)
+            OutlinedTextField(
+                value = w, onValueChange = { v -> val d = v.filter(Char::isDigit).take(5); w = d; push(d, h) },
+                label = { Text("Rộng (px)") }, singleLine = true, keyboardOptions = keys, modifier = Modifier.weight(1f),
+            )
+            Text("×")
+            OutlinedTextField(
+                value = h, onValueChange = { v -> val d = v.filter(Char::isDigit).take(5); h = d; push(w, d) },
+                label = { Text("Cao (px)") }, singleLine = true, keyboardOptions = keys, modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

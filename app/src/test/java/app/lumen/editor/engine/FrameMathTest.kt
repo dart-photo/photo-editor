@@ -81,4 +81,26 @@ class FrameMathTest {
             inside(FrameMath.layout(1 + rnd.nextInt(9000), 1 + rnd.nextInt(9000), f))
         }
     }
+
+    @Test fun sizePresetsAreSane() {
+        val labels = FrameMath.SIZE_PRESETS.map { it.label }
+        assertEquals(labels.size, labels.toSet().size)
+        assertTrue(FrameMath.SIZE_PRESETS.all { it.w >= 0 && it.h >= 0 })
+        assertTrue("Gốc" in labels)
+        assertTrue(FrameMath.SIZE_PRESETS.first { it.label == "Gốc" }.let { it.w == 0 && it.h == 0 })
+    }
+
+    @Test fun mirrorReflectsIntoRange() {
+        assertEquals(3f, FrameMath.mirror(-3f, 10f), 1e-4f)
+        assertEquals(8f, FrameMath.mirror(12f, 10f), 1e-4f)
+        assertEquals(5f, FrameMath.mirror(25f, 10f), 1e-4f)
+        assertEquals(7f, FrameMath.mirror(7f, 10f), 1e-4f)
+        assertEquals(0f, FrameMath.mirror(Float.NaN, 10f), 0f)
+        assertEquals(0f, FrameMath.mirror(5f, 0f), 0f)
+    }
+
+    @Test fun clampKeepsNewBackgrounds() {
+        assertEquals("mirror", FrameMath.clamp(FrameState(background = "mirror")).background)
+        assertEquals("edge", FrameMath.clamp(FrameState(background = "edge")).background)
+    }
 }
