@@ -14,7 +14,12 @@ import app.lumen.editor.data.ImageIO
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.History
 import app.lumen.editor.model.ImageLayer
+import app.lumen.editor.engine.ClonePatch
+import app.lumen.editor.model.CloneState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 import java.util.UUID
 
@@ -33,6 +38,11 @@ class EditorViewModel(private val store: DraftStore, private val draftId: String
     var canRedo by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
 
+    // Unpatched decode; never mutated so undo is just re-patching from it.
+    private var original: Bitmap? = null
+    private var patchedFor: CloneState? = null
+    private var patchJob: Job? = null
+
     init {
         viewModelScope.launch {
             val d = store.load(draftId)
@@ -43,9 +53,11 @@ class EditorViewModel(private val store: DraftStore, private val draftId: String
             draft = d
             history = History(d.edit ?: EditState())
             state = history.current
-            preview = runCatching { ImageIO.decode(d.sources.first(), PREVIEW_MAX_SIDE) }
+            original = runCatching { ImageIO.decode(d.sources.first(), PREVIEW_MAX_SIDE) }
                 .onFailure { error = "Không đọc được ảnh: ${it.message}" }
                 .getOrNull()
+            preview = original
+            refreshPreview()
         }
     }
 
@@ -100,19 +112,42 @@ class EditorViewModel(private val store: DraftStore, private val draftId: String
         return id
     }
 
-    suspend fun loadFullRes(maxSide: Int): Bitmap = ImageIO.decode(draft!!.sources.first(), maxSide)
+    /** Full-resolution source with committed clone strokes applied. */
+    suspend fun loadFullRes(maxSide: Int): Bitmap {
+        val full = ImageIO.decode(draft!!.sources.first(), maxSide)
+        val clone = history.current.clone
+        if (clone.strokes.isEmpty()) return full
+        val patched = withContext(Dispatchers.Default) { ClonePatch.apply(full, clone) }
+        if (patched !== full) full.recycle()
+        return patched
+    }
 
     suspend fun saveThumbnail(bitmap: Bitmap) = store.saveThumbnail(draftId, bitmap)
 
     private fun afterChange() {
         canUndo = history.canUndo
         canRedo = history.canRedo
+        refreshPreview()
         val d = draft ?: return
         // Keep every image a layer still uses next to the base photo so the draft stays self-contained.
         val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source }
         val updated = d.copy(edit = history.current, sources = (listOf(d.sources.first()) + layerSources).distinct())
         draft = updated
         viewModelScope.launch { store.save(updated) }
+    }
+
+    /** Re-patches the preview from the original whenever the committed clone strokes differ from what is shown. */
+    private fun refreshPreview() {
+        val base = original ?: return
+        val clone = history.current.clone
+        if (clone == patchedFor) return
+        patchedFor = clone
+        patchJob?.cancel()
+        if (clone.strokes.isEmpty()) { preview = base; return }
+        patchJob = viewModelScope.launch {
+            val patched = withContext(Dispatchers.Default) { ClonePatch.apply(base, clone) }
+            preview = patched
+        }
     }
 
     companion object {
