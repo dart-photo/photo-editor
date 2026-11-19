@@ -23,6 +23,7 @@ Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research
   - Giữ tay trên ảnh để so sánh với ảnh gốc.
 - **Thêm từ đợt 2–3:** màu chọn lọc, chỉnh cục bộ theo điểm, nhập LUT `.cube`, bộ lọc yêu thích và công thức, layer chữ/ảnh, cọ vẽ (nét, neon, nét đứt, tẩy), phối cảnh, viền tối có hình dạng, nút "Tự động", ghép dài và ghép tự do, quản lý nháp, màn Cài đặt, lưới công cụ ở trang chủ. Chi tiết và phần đã thử: `../spec/STATUS.md`.
 - **Thêm từ đợt 4–6:** hình khối và 12 sticker vector, chế độ hoà trộn và mask cho layer, watermark lặp, cọ che (ô vuông / mờ), chép / dán chỉnh sửa, 7 hiệu ứng nghệ thuật, khung cho ảnh đơn, kiểu chữ mẫu, mẫu bố cục ghép của người dùng, hoá lỏng, chỉnh dáng theo vùng elip, sao chép / vá, sửa hàng loạt nhiều ảnh.
+- **Thêm từ đợt 7:** hiệu ứng sáng (tia sáng, ánh sáng không khí, điểm sáng, rò sáng), sửa méo ống kính, kéo dài một dải, khung "Gương" / "Kéo biên" và cỡ canvas mẫu, histogram, gợi ý lần đầu, ô ghép đa giác.
 - **Ghép ảnh** 2–9 ảnh
   - Khoảng 35 layout dạng cây chia ô; kéo chấm tròn để đổi kích thước ô.
   - Kéo/chụm để chỉnh ảnh trong ô.
@@ -98,8 +99,8 @@ Ba tham số `-Djavax.net.ssl.*` là bắt buộc trên máy này vì hai lý do
 Gradle 9.9.1 · AGP 9.5.1 (Kotlin tích hợp sẵn) · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.09.00 · minSdk 29 · target/compileSdk 37.
 
 ## Chưa làm / bước tiếp theo
-- **Trạng thái kiểm thử** (19/11/2026, sau đợt 6): 156 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
-- **P1 còn lại:** kéo giãn, hiệu ứng ánh sáng, sửa méo ống kính, ô ghép đa giác, Live Photo / trình chiếu, histogram.
+- **Trạng thái kiểm thử** (19/11/2026, sau đợt 7): 192 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
+- **P1 còn lại:** mask cục bộ chung (áp chỉnh màu / bộ lọc theo cọ hoặc gradient), bánh xe màu trung tông, trợ năng (TalkBack, vùng chạm 48 dp).
 - **Xuất ảnh** render một lần, tối đa `GL_MAX_TEXTURE_SIZE` và 8192 px; không chia tile.
 - **Chỉnh thẳng** tự đặt lại vùng cắt về khung lớn nhất không có viền đen; chưa giữ được vùng cắt người dùng đã chọn.
 - **AI (P2/P3)**: pipeline mặt, tách nền, xoá phông, làm mịn da, xoá vật thể — xem `../spec/11-ai-models.md`. Cần tải model.
