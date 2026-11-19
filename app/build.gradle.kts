@@ -14,6 +14,10 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        // 64-bit ARM only: ONNX Runtime adds 26–45 MB per ABI, and nearly every current phone (and the Apple-silicon emulator) is arm64.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     buildTypes {
@@ -41,6 +45,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // ONNX models are read whole from assets; storing them uncompressed avoids an inflate copy.
+    androidResources {
+        noCompress += "onnx"
+    }
 }
 
 dependencies {
@@ -55,6 +64,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    // On-device inference for background removal (MIT).
+    implementation(libs.onnxruntime.android)
 
     testImplementation(libs.junit)
 }

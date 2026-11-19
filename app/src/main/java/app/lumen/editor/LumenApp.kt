@@ -4,9 +4,11 @@ import android.app.Application
 import app.lumen.editor.data.CollageTemplateStore
 import app.lumen.editor.data.DraftStore
 import app.lumen.editor.data.LutStore
+import app.lumen.editor.data.MaskStore
 import app.lumen.editor.data.PresetStore
 import app.lumen.editor.data.SettingsStore
 import app.lumen.editor.engine.Looks
+import app.lumen.editor.engine.ai.ModelRunner
 import java.io.File
 
 class LumenApp : Application() {
@@ -15,6 +17,9 @@ class LumenApp : Application() {
     val settings: SettingsStore by lazy { SettingsStore(File(filesDir, "settings")) }
     val presets: PresetStore by lazy { PresetStore(File(filesDir, "presets")) }
     val collageTemplates: CollageTemplateStore by lazy { CollageTemplateStore(File(filesDir, "collage-templates")) }
+    val masks: MaskStore by lazy { MaskStore(File(filesDir, "masks")) }
+    // App-wide so the loaded model survives screen changes; it holds at most one session.
+    val models: ModelRunner by lazy { ModelRunner(this) }
 
     override fun onCreate() {
         super.onCreate()

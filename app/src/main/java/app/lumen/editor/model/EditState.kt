@@ -24,6 +24,7 @@ data class EditState(
     val clone: CloneState = CloneState(),
     val light: LightState = LightState(),
     val regions: List<MaskedRegion> = emptyList(),
+    val cutout: CutoutState = CutoutState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -420,3 +421,34 @@ data class MaskedRegion(
 ) {
     companion object { const val MAX = 4 }
 }
+
+/**
+ * Background removal (06 §6.2–6.4). The AI mask is a file (see MaskStore) sampled in SOURCE uv, so it follows crop,
+ * rotation and warp. [strokes] refine it: brush "solid" adds, "eraser" removes (Stroke.points in SOURCE uv, width a
+ * fraction of the source short side). Nothing changes the image while [background] is "keep" and the outline/shadow are 0.
+ */
+@Serializable
+data class CutoutState(
+    /** subject (U²-Netp) | portrait (MODNet); which model produced [maskId]. */
+    val mode: String = "subject",
+    /** MaskStore id of the AI mask, null until the model has run. */
+    val maskId: String? = null,
+    val strokes: List<Stroke> = emptyList(),
+    /** Edge softness 0..1 and grow (+) / shrink (−) −1..1, both as fractions of a small radius. */
+    val feather: Float = 0.2f,
+    val shift: Float = 0f,
+    val invert: Boolean = false,
+    /** keep | transparent | color | gradient | blur */
+    val background: String = "keep",
+    val color: Long = 0xFFFFFFFF,
+    val color2: Long = 0xFF8EC5FC,
+    /** Gradient direction in degrees, 0 = left to right. */
+    val angle: Float = 90f,
+    /** Background blur strength 0..1 for "blur". */
+    val blur: Float = 0.6f,
+    /** Outline around the subject (06 §6.3): width 0..1 (0 = off) and colour. */
+    val outlineWidth: Float = 0f,
+    val outlineColor: Long = 0xFFFFFFFF,
+    /** Soft drop shadow under the subject, 0..1 (0 = off). */
+    val shadow: Float = 0f,
+)

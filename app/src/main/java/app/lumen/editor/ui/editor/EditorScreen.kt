@@ -87,6 +87,8 @@ import app.lumen.editor.ui.editor.tools.StretchOverlay
 import app.lumen.editor.ui.editor.tools.StretchPanel
 import app.lumen.editor.ui.editor.tools.RegionOverlay
 import app.lumen.editor.ui.editor.tools.RegionPanel
+import app.lumen.editor.ui.editor.tools.CutoutOverlay
+import app.lumen.editor.ui.editor.tools.CutoutPanel
 import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
 import kotlinx.coroutines.delay
@@ -95,7 +97,7 @@ import kotlinx.coroutines.launch
 private enum class Tool(val label: String) {
     Crop("Cắt"), Adjust("Chỉnh"), Curves("Đường cong"), Color("Màu"), Selective("Màu chọn"),
     Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"), Mosaic("Che"), Effect("Hiệu ứng"), Frame("Khung"), Liquify("Hoá lỏng"), Reshape("Chỉnh dáng"), Clone("Sao chép"),
-    LightFx("Hiệu ứng sáng"), Lens("Ống kính"), Stretch("Kéo dài"), Region("Vùng"),
+    LightFx("Hiệu ứng sáng"), Lens("Ống kính"), Stretch("Kéo dài"), Region("Vùng"), Cutout("Tách nền"),
 }
 
 private const val THUMB_SIDE = 360
@@ -118,6 +120,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     var lightTarget by remember { mutableStateOf<String?>(null) }
     var regionSelected by remember { mutableStateOf<Int?>(null) }
     var regionBrush by remember { mutableStateOf(Stroke(width = 0.06f)) }
+    var cutoutBrush by remember { mutableStateOf(Stroke(width = 0.05f)) }
     var menuOpen by remember { mutableStateOf(false) }
     var comparing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -219,11 +222,14 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(
                 factory = { previewView },
-                update = { v -> v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop) },
+                update = { v ->
+                    v.setCutoutMask(vm.cutoutMask)
+                    v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop)
+                },
                 modifier = Modifier.fillMaxSize(),
             )
             if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && tool != Tool.Liquify && tool != Tool.Reshape && tool != Tool.Clone &&
-                tool != Tool.LightFx && tool != Tool.Stretch && tool != Tool.Region && !picking
+                tool != Tool.LightFx && tool != Tool.Stretch && tool != Tool.Region && tool != Tool.Cutout && !picking
             ) {
                 // Press and hold to compare with the original.
                 Box(
@@ -255,6 +261,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 if (tool == Tool.Reshape) ReshapeOverlay(state, vm, preview, reshapeSelected, onSelect = { reshapeSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.LightFx) LightOverlay(state, vm, preview, lightTarget, onTarget = { lightTarget = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Stretch) StretchOverlay(state, vm, preview, Modifier.fillMaxSize())
+                if (tool == Tool.Cutout) CutoutOverlay(state, vm, preview, cutoutBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Region) RegionOverlay(state, vm, preview, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Clone) CloneOverlay(state, vm, preview, cloneBrush, onBrush = { cloneBrush = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Local || (tool == Tool.Selective && picking)) {
@@ -291,6 +298,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.LightFx -> LightPanel(state, vm, lightTarget, onTarget = { lightTarget = it })
             Tool.Lens -> LensPanel(state, vm)
             Tool.Stretch -> StretchPanel(state, vm)
+            Tool.Cutout -> CutoutPanel(state, vm, cutoutBrush, onBrush = { cutoutBrush = it })
             Tool.Region -> RegionPanel(state, vm, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, onBrush = { regionBrush = it })
         }
 

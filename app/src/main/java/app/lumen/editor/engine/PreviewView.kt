@@ -3,6 +3,7 @@ package app.lumen.editor.engine
 import android.content.Context
 import android.graphics.Bitmap
 import android.opengl.GLSurfaceView
+import app.lumen.editor.engine.ai.Mask
 import app.lumen.editor.model.EditState
 import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.microedition.khronos.egl.EGLConfig
@@ -33,6 +34,12 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
 
     fun setImage(bitmap: Bitmap) {
         renderer.setBitmap(bitmap)
+        requestRender()
+    }
+
+    fun setCutoutMask(mask: Mask?) {
+        if (renderer.cutoutMask === mask) return
+        renderer.cutoutMask = mask
         requestRender()
     }
 

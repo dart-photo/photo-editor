@@ -67,7 +67,8 @@ private fun AppRoot(store: DraftStore) {
             SettingsScreen(onClose = { screen = Screen.Home })
         }
         is Screen.Editor -> ScreenScope(s) {
-            val vm = viewModel { EditorViewModel(store, s.draftId) }
+            val app = LocalContext.current.applicationContext as LumenApp
+            val vm = viewModel { EditorViewModel(store, s.draftId, app.masks, app.models) }
             EditorScreen(vm, onClose = { screen = Screen.Home }, initialTool = s.tool)
         }
         is Screen.Batch -> ScreenScope(s) {

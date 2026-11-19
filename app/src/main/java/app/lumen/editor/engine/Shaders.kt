@@ -416,6 +416,12 @@ vec3 wheelFx(vec3 c) {
 }
 // <<< wheel block
 
+// >>> cutout block (batch 9 task 2): its uniforms (texture unit 6) and cutoutFx only.
+// Final colour -> RGBA: new background behind the subject, outline, shadow; alpha < 1 only for a transparent background
+// (premultiplied when offscreen, checkerboard on screen). c: graded colour; uv: source uv (after warp); o: output coordinate.
+vec4 cutoutFx(vec3 c, vec2 uv, vec2 o) { return vec4(c, 1.0); }
+// <<< cutout block
+
 // >>> light block (batch 7 task 1): its uniforms and lightFx only.
 // c: graded colour; o: unstretched output coordinate; uv: source uv.
 uniform bool uLightOn;
@@ -682,7 +688,7 @@ void main() {
     float r = uVigRound < 0.0 ? mix(rEllipse, rRect, -uVigRound) : mix(rEllipse, rCircle, uVigRound);
     c *= 1.0 - uVignette * smoothstep(0.35 - 0.25 * uVigFeather, 1.0, r);
 
-    fragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    fragColor = cutoutFx(clamp(c, 0.0, 1.0), uv, o);
 }
 """
 }

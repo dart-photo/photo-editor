@@ -10,6 +10,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lumen.editor.data.Draft
 import app.lumen.editor.data.DraftStore
+import app.lumen.editor.data.MaskStore
+import app.lumen.editor.engine.ai.Mask
+import app.lumen.editor.engine.ai.ModelRunner
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.History
@@ -27,7 +30,12 @@ import java.util.UUID
  * Live state vs. committed state: sliders update [state] continuously (preview only);
  * [commit] records an undo step and autosaves the draft.
  */
-class EditorViewModel(private val store: DraftStore, private val draftId: String) : ViewModel() {
+class EditorViewModel(
+    private val store: DraftStore,
+    private val draftId: String,
+    private val masks: MaskStore? = null,
+    private val models: ModelRunner? = null,
+) : ViewModel() {
 
     private var draft: Draft? = null
     private var history = History(EditState())
@@ -37,6 +45,14 @@ class EditorViewModel(private val store: DraftStore, private val draftId: String
     var canUndo by mutableStateOf(false); private set
     var canRedo by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
+
+    /** Refined cutout mask (MaskRefine.compose of the stored AI mask) for the renderer and overlay; null until the model has run. */
+    var cutoutMask by mutableStateOf<Mask?>(null); private set
+    var cutoutBusy by mutableStateOf(false); private set
+
+    /** Runs the model for [mode] ("subject" | "portrait") on the preview, saves the mask and records it in state.cutout as one step. Task 1. */
+    fun runCutout(mode: String) {
+    }
 
     // Unpatched decode; never mutated so undo is just re-patching from it.
     private var original: Bitmap? = null

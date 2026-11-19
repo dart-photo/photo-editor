@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.opengl.GLES30
 import app.lumen.editor.model.CropState
 import app.lumen.editor.model.CurvesState
+import app.lumen.editor.engine.ai.Mask
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.LocalPoint
 import java.nio.ByteBuffer
@@ -20,6 +21,7 @@ class EditRenderer {
 
     /** While cropping, show the whole rotated canvas so the overlay can frame it. */
     @Volatile var showFullCanvas: Boolean = false
+    @Volatile var cutoutMask: Mask? = null
 
     @Volatile private var bitmap: Bitmap? = null
     @Volatile private var bitmapVersion = 0
@@ -69,6 +71,7 @@ class EditRenderer {
         uploadedLook = null
         maxTextureSize = GlUtil.maxTextureSize()
         RegionUniforms.onContextCreated()
+        CutoutUniforms.onContextCreated()
     }
 
     fun drawToScreen(viewW: Int, viewH: Int) {
@@ -269,6 +272,7 @@ class EditRenderer {
         LightUniforms.bind(::loc, s, srcW, srcH)
         RegionUniforms.bind(::loc, s, srcW, srcH)
         WheelUniforms.bind(::loc, s)
+        CutoutUniforms.bind(::loc, s, cutoutMask, offscreen)
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glEnableVertexAttribArray(0)
