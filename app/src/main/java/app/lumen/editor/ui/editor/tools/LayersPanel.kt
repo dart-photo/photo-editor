@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -51,7 +53,11 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
     fun edit(l: Layer) = vm.update { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
     fun step(l: Layer) = vm.applyStep { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Capped and scrollable so the controls never squeeze the preview down to a thumbnail.
+    Column(
+        Modifier.fillMaxWidth().heightIn(max = 270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
                 val t = TextLayer(id = UUID.randomUUID().toString(), text = "Chữ")

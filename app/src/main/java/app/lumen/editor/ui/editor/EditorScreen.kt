@@ -172,7 +172,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                 )
             }
             if (preview != null) {
-                LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
+                // Layer positions are relative to the cropped image, so hide them in the full-canvas crop view.
+                if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Local || (tool == Tool.Selective && picking)) {
                     LocalOverlay(state, vm, preview, picking, onPicked = { picking = false }, selected = localSelected, onSelect = { localSelected = it }, modifier = Modifier.fillMaxSize())
                 }
