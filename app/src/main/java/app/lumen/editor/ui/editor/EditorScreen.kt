@@ -223,7 +223,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             AndroidView(
                 factory = { previewView },
                 update = { v ->
-                    v.setCutoutMask(vm.cutoutMask)
+                    v.setCutoutMask(vm.cutoutMask, visible = tool == Tool.Cutout)
                     v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop)
                 },
                 modifier = Modifier.fillMaxSize(),

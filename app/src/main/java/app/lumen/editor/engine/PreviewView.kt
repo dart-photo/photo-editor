@@ -37,9 +37,10 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
-    fun setCutoutMask(mask: Mask?) {
-        if (renderer.cutoutMask === mask) return
+    fun setCutoutMask(mask: Mask?, visible: Boolean) {
+        if (renderer.cutoutMask === mask && renderer.showCutoutMask == visible) return
         renderer.cutoutMask = mask
+        renderer.showCutoutMask = visible
         requestRender()
     }
 

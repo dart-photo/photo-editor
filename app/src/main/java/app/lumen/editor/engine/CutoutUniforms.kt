@@ -8,7 +8,7 @@ object CutoutUniforms {
     fun onContextCreated() {
     }
 
-    /** [mask] is the refined mask (MaskRefine.compose) or null when there is none yet. */
-    fun bind(loc: (String) -> Int, s: EditState, mask: Mask?, offscreen: Boolean) {
+    /** [mask] is the refined mask (MaskRefine.compose) or null when there is none yet; [showMask] tints the outside (cutout tool open, on screen). */
+    fun bind(loc: (String) -> Int, s: EditState, mask: Mask?, offscreen: Boolean, showMask: Boolean) {
     }
 }

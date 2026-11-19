@@ -22,6 +22,8 @@ class EditRenderer {
     /** While cropping, show the whole rotated canvas so the overlay can frame it. */
     @Volatile var showFullCanvas: Boolean = false
     @Volatile var cutoutMask: Mask? = null
+    // On-screen only: tint what lies outside the mask while the cutout tool is open.
+    @Volatile var showCutoutMask: Boolean = false
 
     @Volatile private var bitmap: Bitmap? = null
     @Volatile private var bitmapVersion = 0
@@ -272,7 +274,7 @@ class EditRenderer {
         LightUniforms.bind(::loc, s, srcW, srcH)
         RegionUniforms.bind(::loc, s, srcW, srcH)
         WheelUniforms.bind(::loc, s)
-        CutoutUniforms.bind(::loc, s, cutoutMask, offscreen)
+        CutoutUniforms.bind(::loc, s, cutoutMask, offscreen, showMask = showCutoutMask && !offscreen)
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glEnableVertexAttribArray(0)
