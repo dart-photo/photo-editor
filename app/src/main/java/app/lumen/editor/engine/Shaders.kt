@@ -342,7 +342,133 @@ vec3 artEffect(vec3 c, vec2 o, vec2 outPx) {
 
 // >>> light block (batch 7 task 1): its uniforms and lightFx only.
 // c: graded colour; o: unstretched output coordinate; uv: source uv.
-vec3 lightFx(vec3 c, vec2 o, vec2 uv) { return c; }
+uniform bool uLightOn;
+// Rays: origin in source uv, direction (radians), half-width (radians), reach in short sides, strength, colour.
+uniform float uRayI;
+uniform vec2 uRayPos;
+uniform float uRayAngle;
+uniform float uRaySpread;
+uniform float uRayLen;
+uniform vec3 uRayColor;
+// Ambient wash: two colours, direction as a unit vector in output space, strength.
+uniform float uAmbI;
+uniform vec3 uAmbA;
+uniform vec3 uAmbB;
+uniform vec2 uAmbDir;
+// Spots: centre in source uv, radius in short sides, (exposure, warmth).
+uniform int uSpotN;
+uniform vec2 uSpotPos[4];
+uniform float uSpotRad[4];
+uniform vec2 uSpotEW[4];
+// Leak: shader code (0 = off), strength, anchor in source uv.
+uniform int uLeakCode;
+uniform float uLeakI;
+uniform vec2 uLeakPos;
+
+const float LIGHT_PI = 3.14159265;
+const float LIGHT_TAU = 6.2831853;
+
+// Screen blend: never darkens, so added light cannot tint shadows black.
+vec3 lightScreen(vec3 c, vec3 add) {
+    return 1.0 - (1.0 - c) * (1.0 - clamp(add, 0.0, 1.0));
+}
+
+// Distance in short sides between two source uvs, so circles stay round on any aspect.
+float lightDist(vec2 a, vec2 b) {
+    return length((a - b) * uSrcSize / uShort);
+}
+
+// Smooth random value around a ring of 32 cells (seamless at the wrap).
+float lightStreak(float ang) {
+    float a = (ang / LIGHT_TAU + 0.5) * 32.0;
+    float i0 = mod(floor(a), 32.0);
+    float i1 = mod(i0 + 1.0, 32.0);
+    float f = smoothstep(0.0, 1.0, fract(a));
+    return mix(hash(vec2(i0, 1.0)), hash(vec2(i1, 1.0)), f);
+}
+
+vec3 lightRays(vec3 c, vec2 uv, vec2 o) {
+    vec2 dv = (uv - uRayPos) * uSrcSize / uShort;
+    float dist = length(dv);
+    if (dist < 0.0001) return c;
+    float ang = atan(dv.y, dv.x);
+    float da = abs(mod(ang - uRayAngle + LIGHT_PI, LIGHT_TAU) - LIGHT_PI);
+    float halfW = max(uRaySpread, 0.05);
+    float cone = 1.0 - smoothstep(0.5 * halfW, halfW, da);
+    float atten = 1.0 - smoothstep(0.0, max(uRayLen, 0.05), dist);
+    float w = cone * atten;
+    if (w <= 0.001) return c;
+    // Bright pixels between this one and the origin feed the shaft; jitter hides the 16-step banding.
+    float acc = 0.0;
+    float jitter = hash(floor(o * 997.0));
+    for (int i = 0; i < 16; i++) {
+        vec2 s = mix(uv, uRayPos, (float(i) + jitter) / 16.0);
+        float l = dot(textureLod(uSrc, clamp(s, vec2(0.0), vec2(1.0)), lodFor(0.02)).rgb, LUMA);
+        acc += smoothstep(0.55, 0.95, l);
+    }
+    float shaft = acc / 16.0;
+    float streak = lightStreak(ang);
+    float ray = w * (shaft * (0.4 + 0.6 * streak) + 0.3 * streak);
+    return lightScreen(c, uRayColor * ray * uRayI * 1.2);
+}
+
+vec3 lightAmbient(vec3 c, vec2 o) {
+    float t = clamp(dot(o - vec2(0.5), uAmbDir) + 0.5, 0.0, 1.0);
+    vec3 col = mix(uAmbA, uAmbB, t);
+    // Pegtop soft light, then a screen glow that is strongest at the colour A side.
+    vec3 soft = (1.0 - 2.0 * col) * c * c + 2.0 * col * c;
+    c = mix(c, clamp(soft, 0.0, 1.0), uAmbI * 0.6);
+    return lightScreen(c, col * (1.0 - t * 0.6) * uAmbI * 0.3);
+}
+
+vec3 lightSpots(vec3 c, vec2 uv) {
+    for (int i = 0; i < 4; i++) {
+        if (i >= uSpotN) break;
+        float r = max(uSpotRad[i], 0.01);
+        float w = 1.0 - smoothstep(0.35 * r, r, lightDist(uv, uSpotPos[i]));
+        c *= exp2(uSpotEW[i].x * w);
+        c *= vec3(1.0 + 0.15 * uSpotEW[i].y * w, 1.0, 1.0 - 0.15 * uSpotEW[i].y * w);
+    }
+    return clamp(c, 0.0, 1.0);
+}
+
+vec3 lightLeak(vec3 c, vec2 uv) {
+    vec2 d = (uv - uLeakPos) * uSrcSize / uShort;
+    float r = length(d);
+    vec3 add = vec3(0.0);
+    if (uLeakCode == 1) {
+        add = vec3(1.0, 0.5, 0.18) * (exp(-r * r * 2.5) * 0.9 + exp(-r * 1.2) * 0.25);
+    } else if (uLeakCode == 2) {
+        add = vec3(1.0, 0.35, 0.55) * (exp(-r * r * 3.0) * 0.8 + exp(-r) * 0.2);
+    } else if (uLeakCode == 3) {
+        // Diagonal band of hues through the anchor, fading with distance.
+        float across = dot(d, vec2(-0.7071, 0.7071));
+        float along = dot(d, vec2(0.7071, 0.7071));
+        float band = exp(-across * across * 8.0) * exp(-r * 0.9);
+        add = hsv2rgb(vec3(fract(along * 0.8 + 0.1), 0.8, 1.0)) * band * 0.9;
+    } else if (uLeakCode == 4) {
+        // Bright core plus ghost rings along the line from the anchor through the image centre.
+        add = vec3(1.0, 0.95, 0.85) * exp(-r * r * 40.0) + vec3(1.0, 0.8, 0.5) * exp(-r * 4.0) * 0.5;
+        vec2 axis = vec2(0.5) - uLeakPos;
+        for (int i = 1; i <= 4; i++) {
+            float f = float(i);
+            float gr = 0.04 + 0.03 * f;
+            float gd = lightDist(uv, uLeakPos + axis * f * 0.5);
+            float ring = 1.0 - smoothstep(gr * 0.6, gr, gd);
+            add += hsv2rgb(vec3(fract(0.08 * f + 0.55), 0.5, 1.0)) * ring * 0.25;
+        }
+    }
+    return lightScreen(c, add * uLeakI);
+}
+
+vec3 lightFx(vec3 c, vec2 o, vec2 uv) {
+    if (!uLightOn) return c;
+    if (uSpotN > 0) c = lightSpots(c, uv);
+    if (uAmbI > 0.0) c = lightAmbient(c, o);
+    if (uRayI > 0.0) c = lightRays(c, uv, o);
+    if (uLeakCode != 0 && uLeakI > 0.0) c = lightLeak(c, uv);
+    return c;
+}
 // <<< light block
 
 void main() {
