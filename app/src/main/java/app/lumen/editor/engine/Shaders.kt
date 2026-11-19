@@ -26,6 +26,9 @@ uniform sampler2D uSrc;
 uniform sampler2D uCurve;
 uniform sampler2D uLut;
 uniform sampler2D uMask;
+// Liquify / reshape displacement (RG16F, source uv); highp so small offsets are not quantised.
+uniform highp sampler2D uWarp;
+uniform bool uUseWarp;
 
 uniform bool uUseMosaic;
 uniform int uMosaicStyle;
@@ -231,9 +234,15 @@ vec3 regrade(vec3 s) {
     return clamp(mix(vec3(l), s, 1.0 + uSaturation), 0.0, 1.0);
 }
 
+// Applies the liquify field to an in-image source UV; clamped so dragged samples never leave the image.
+vec2 warpUv(vec2 u) {
+    if (uUseWarp) u = clamp(u + texture(uWarp, u).rg, vec2(0.0), vec2(1.0));
+    return u;
+}
+
 // Source UV for an output coordinate; clamped so shifted samples never read outside the image.
 vec2 outToSrc(vec2 p) {
-    return clamp(canvasToSrc((uCropMin + p * uCropSize) * uCanvasSize), vec2(0.0), vec2(1.0));
+    return warpUv(clamp(canvasToSrc((uCropMin + p * uCropSize) * uCanvasSize), vec2(0.0), vec2(1.0)));
 }
 
 // Art effects. outPx = output size in pixels.
@@ -296,6 +305,8 @@ void main() {
         fragColor = vec4(0.0, 0.0, 0.0, 1.0);
         return;
     }
+    // After the outside-image test, so the black fill of a rotated canvas is not pulled into the picture.
+    uv = warpUv(uv);
 
     vec3 c = textureLod(uSrc, uv, 0.0).rgb;
 
