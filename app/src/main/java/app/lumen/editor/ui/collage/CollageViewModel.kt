@@ -14,6 +14,7 @@ import android.graphics.RectF
 import app.lumen.editor.collage.CollageRenderer
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.collage.Divider
+import app.lumen.editor.collage.FreeLayout
 import app.lumen.editor.collage.TemplateRanking
 import app.lumen.editor.model.CollageMode
 import app.lumen.editor.data.Draft
@@ -72,11 +73,11 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
     }
 
     fun undo() {
-        history?.undo()?.let { state = it; afterChange() }
+        history?.undo()?.let { alignBitmaps(it); state = it; afterChange() }
     }
 
     fun redo() {
-        history?.redo()?.let { state = it; afterChange() }
+        history?.redo()?.let { alignBitmaps(it); state = it; afterChange() }
     }
 
     fun setTemplate(template: CollageTemplates.Template) = applyStep { it.copy(templateId = template.id, root = template.root) }
@@ -87,7 +88,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
     fun transformSlot(slot: Int, panX: Float, panY: Float, zoom: Float, cellW: Float, cellH: Float) {
         val bmp = bitmaps.getOrNull(slot) ?: return
         update { s ->
-            if (s.mode != CollageMode.Grid) return@update s     // stitch cells show the whole photo, nothing to pan
+            if (s.mode != CollageMode.Grid) return@update s     // stitch/free cells show the whole photo, nothing to pan
             val img = s.images[slot]
             val moved = img.copy(zoom = img.zoom * zoom, offsetX = img.offsetX + panX / cellW, offsetY = img.offsetY + panY / cellH)
             val (ow, oh) = CollageRenderer.orientedSize(bmp, img)
@@ -96,7 +97,42 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         }
     }
 
-    fun setMode(mode: CollageMode) = applyStep { it.copy(mode = mode) }
+    fun setMode(mode: CollageMode) = applyStep { s ->
+        // First visit to Free: photos still sit at the defaults, so spread them out.
+        val untouched = s.images.all { it.cx == 0.5f && it.cy == 0.5f && it.size == 0.45f && it.rotation == 0f }
+        if (mode == CollageMode.Free && untouched) s.copy(mode = mode, images = FreeLayout.arrange(s.images, s.aspect)) else s.copy(mode = mode)
+    }
+
+    /** Free mode: scatter the photos again from a clean grid. */
+    fun rearrangeFree() = applyStep { it.copy(images = FreeLayout.arrange(it.images, it.aspect)) }
+
+    /** Free mode: raise a photo to the top; photos and previews stay index-aligned. Returns its new index. */
+    fun bringToFront(index: Int): Int {
+        val s = state ?: return index
+        if (index !in s.images.indices || index == s.images.lastIndex) return index
+        applyStep { it.copy(images = FreeLayout.bringToFront(it.images, index)) }
+        bitmaps = bitmaps.toMutableList().also { list -> if (index in list.indices) list.add(list.removeAt(index)) }
+        return s.images.lastIndex
+    }
+
+    /** Free mode: drag by ([dx], [dy]) canvas fractions, scale by [zoom], turn by [degrees]. */
+    fun transformFree(index: Int, dx: Float, dy: Float, zoom: Float, degrees: Float) = update { s ->
+        val img = s.images.getOrNull(index) ?: return@update s
+        val moved = img.copy(cx = img.cx + dx, cy = img.cy + dy, size = img.size * zoom, rotation = img.rotation + degrees)
+        s.copy(images = s.images.toMutableList().also { it[index] = FreeLayout.clamp(moved) })
+    }
+
+    /** Undo/redo can change the photo order; reorder the decoded previews to match by source. */
+    private fun alignBitmaps(target: CollageState) {
+        val old = state ?: return
+        if (old.images.map { it.source } == target.images.map { it.source }) return
+        val pool = old.images.indices.toMutableList()
+        bitmaps = target.images.map { img ->
+            val k = pool.firstOrNull { old.images[it].source == img.source }
+            if (k != null) pool.remove(k)
+            k?.let { bitmaps.getOrNull(it) }
+        }
+    }
 
     fun rotateSlot(slot: Int) = applyStep { s ->
         val img = s.images.getOrNull(slot) ?: return@applyStep s
@@ -146,7 +182,10 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         val h: Int
         // Each cell of a stitched strip is decoded at its own size.
         val rects: Map<Int, RectF>
-        if (s.mode != CollageMode.Grid) {
+        if (s.mode == CollageMode.Free) {
+            if (s.aspect >= 1f) { w = longSide; h = (longSide / s.aspect).toInt() } else { h = longSide; w = (longSide * s.aspect).toInt() }
+            rects = s.images.indices.associateWith { CollageRenderer.freeRect(s, it, CollageRenderer.aspectOf(s, bitmaps, it), w.toFloat(), h.toFloat()) }
+        } else if (s.mode != CollageMode.Grid) {
             val sizes = CollageRenderer.slotSizes(s, bitmaps)
             var cross = min(longSide, STITCH_MAX_CROSS_SIDE)
             var plan = CollageRenderer.stitchLayout(s, sizes, cross)
