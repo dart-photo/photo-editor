@@ -21,6 +21,7 @@ Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research
   - Chỉnh cục bộ: tối đa 8 điểm trên ảnh, mỗi điểm có bán kính và phơi sáng / tương phản / bão hoà / nhiệt độ riêng; điểm bám theo ảnh khi cắt hoặc xoay.
   - Chữ & ảnh: thêm layer chữ (font, đậm/nghiêng, căn lề, màu, viền, bóng, nền, độ trong) và layer ảnh; kéo để dời, chụm hai ngón để phóng/xoay; lên trên / xuống dưới / nhân bản / xoá. Layer được vẽ lên ảnh xuất.
   - Giữ tay trên ảnh để so sánh với ảnh gốc.
+- **Thêm từ đợt 2–3:** màu chọn lọc, chỉnh cục bộ theo điểm, nhập LUT `.cube`, bộ lọc yêu thích và công thức, layer chữ/ảnh, cọ vẽ (nét, neon, nét đứt, tẩy), phối cảnh, viền tối có hình dạng, nút "Tự động", ghép dài và ghép tự do, quản lý nháp, màn Cài đặt, lưới công cụ ở trang chủ. Chi tiết và phần đã thử: `../spec/STATUS.md`.
 - **Ghép ảnh** 2–9 ảnh
   - Khoảng 35 layout dạng cây chia ô; kéo chấm tròn để đổi kích thước ô.
   - Kéo/chụm để chỉnh ảnh trong ô.
