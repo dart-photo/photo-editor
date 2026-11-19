@@ -64,6 +64,7 @@ fun HomeScreen(
     onOpenEditor: (draftId: String, tool: String?) -> Unit,
     onOpenCollage: (String) -> Unit,
     onOpenSettings: () -> Unit = {},
+    @Suppress("UNUSED_PARAMETER") onOpenBatch: (List<String>) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

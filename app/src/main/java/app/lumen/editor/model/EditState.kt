@@ -20,6 +20,8 @@ data class EditState(
     val mosaic: MosaicState = MosaicState(),
     val effect: EffectState = EffectState(),
     val frame: FrameState = FrameState(),
+    val warp: WarpState = WarpState(),
+    val clone: CloneState = CloneState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -291,3 +293,45 @@ data class FrameState(
     val cornerRadius: Float = 0f,
     val shadow: Boolean = false,
 )
+
+/** One liquify stroke. Points are in SOURCE uv so the warp follows the photo through crop and rotation. */
+@Serializable
+data class WarpStroke(
+    /** push | bloat | pinch | restore */
+    val mode: String = "push",
+    /** Fraction of the source short side, 0.01..0.4. */
+    val radius: Float = 0.08f,
+    val strength: Float = 0.5f,
+    val points: List<Float> = emptyList(),
+)
+
+/** Manual reshape: scales the inside of an ellipse. Centre in SOURCE uv, radii as fractions of the source short side. */
+@Serializable
+data class Reshape(
+    val cx: Float,
+    val cy: Float,
+    val rx: Float = 0.15f,
+    val ry: Float = 0.25f,
+    val rotation: Float = 0f,
+    /** -1 shrinks, 1 enlarges. */
+    val amount: Float = 0f,
+)
+
+@Serializable
+data class WarpState(val strokes: List<WarpStroke> = emptyList(), val reshapes: List<Reshape> = emptyList())
+
+/** Clone-stamp or healing stroke. Pixels under the stroke come from (p + d), all in SOURCE uv. */
+@Serializable
+data class CloneStroke(
+    /** clone | heal */
+    val mode: String = "clone",
+    /** Fraction of the source short side. */
+    val width: Float = 0.05f,
+    val hardness: Float = 0.5f,
+    val dx: Float = 0f,
+    val dy: Float = 0f,
+    val points: List<Float> = emptyList(),
+)
+
+@Serializable
+data class CloneState(val strokes: List<CloneStroke> = emptyList())

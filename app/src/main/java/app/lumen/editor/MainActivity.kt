@@ -25,6 +25,7 @@ import app.lumen.editor.ui.collage.CollageViewModel
 import app.lumen.editor.ui.editor.EditorScreen
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.home.HomeScreen
+import app.lumen.editor.ui.batch.BatchScreen
 import app.lumen.editor.ui.settings.SettingsScreen
 
 private sealed interface Screen {
@@ -32,6 +33,7 @@ private sealed interface Screen {
     data object Settings : Screen
     data class Editor(val draftId: String, val tool: String? = null) : Screen
     data class Collage(val draftId: String) : Screen
+    data class Batch(val paths: List<String>) : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -56,6 +58,7 @@ private fun AppRoot(store: DraftStore) {
             onOpenEditor = { id, tool -> screen = Screen.Editor(id, tool) },
             onOpenSettings = { screen = Screen.Settings },
             onOpenCollage = { screen = Screen.Collage(it) },
+            onOpenBatch = { screen = Screen.Batch(it) },
         )
         Screen.Settings -> {
             BackHandler { screen = Screen.Home }
@@ -64,6 +67,9 @@ private fun AppRoot(store: DraftStore) {
         is Screen.Editor -> ScreenScope(s) {
             val vm = viewModel { EditorViewModel(store, s.draftId) }
             EditorScreen(vm, onClose = { screen = Screen.Home }, initialTool = s.tool)
+        }
+        is Screen.Batch -> ScreenScope(s) {
+            BatchScreen(s.paths, onClose = { screen = Screen.Home })
         }
         is Screen.Collage -> ScreenScope(s) {
             val vm = viewModel { CollageViewModel(store, s.draftId) }

@@ -14,6 +14,10 @@ sealed class Layer {
     abstract val opacity: Float
     /** normal | multiply | screen | overlay | softlight | darken | lighten */
     abstract val blend: String
+    /** none | circle | rect | heart | star */
+    abstract val mask: String
+    /** Soft mask edge, 0..0.5 of the layer's short side. */
+    abstract val maskFeather: Float
 }
 
 @Serializable
@@ -45,6 +49,8 @@ data class TextLayer(
     override val rotation: Float = 0f,
     override val opacity: Float = 1f,
     override val blend: String = "normal",
+    override val mask: String = "none",
+    override val maskFeather: Float = 0f,
 ) : Layer()
 
 @Serializable
@@ -60,6 +66,8 @@ data class ImageLayer(
     override val rotation: Float = 0f,
     override val opacity: Float = 1f,
     override val blend: String = "normal",
+    override val mask: String = "none",
+    override val maskFeather: Float = 0f,
 ) : Layer()
 
 /** One freehand stroke. Points are x0,y0,x1,y1… normalised in the OUTPUT image. */
@@ -86,6 +94,8 @@ data class PaintLayer(
     override val rotation: Float = 0f,
     override val opacity: Float = 1f,
     override val blend: String = "normal",
+    override val mask: String = "none",
+    override val maskFeather: Float = 0f,
 ) : Layer()
 
 /** Vector shape with optional fill and outline. */
@@ -111,4 +121,6 @@ data class ShapeLayer(
     override val rotation: Float = 0f,
     override val opacity: Float = 1f,
     override val blend: String = "normal",
+    override val mask: String = "none",
+    override val maskFeather: Float = 0f,
 ) : Layer()

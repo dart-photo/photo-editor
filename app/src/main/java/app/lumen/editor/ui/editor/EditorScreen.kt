@@ -47,7 +47,9 @@ import app.lumen.editor.LumenApp
 import app.lumen.editor.data.EditClipboard
 import app.lumen.editor.data.ExportOptions
 import app.lumen.editor.model.EditState
+import app.lumen.editor.model.CloneStroke
 import app.lumen.editor.model.Stroke
+import app.lumen.editor.model.WarpStroke
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.engine.Geometry
 import app.lumen.editor.engine.FrameRenderer
@@ -56,6 +58,8 @@ import app.lumen.editor.engine.PreviewView
 import app.lumen.editor.ui.editor.tools.AdjustPanel
 import app.lumen.editor.ui.editor.tools.ColorPanel
 import app.lumen.editor.ui.editor.tools.CropPanel
+import app.lumen.editor.ui.editor.tools.CloneOverlay
+import app.lumen.editor.ui.editor.tools.ClonePanel
 import app.lumen.editor.ui.editor.tools.CurvesPanel
 import app.lumen.editor.ui.editor.tools.EffectPanel
 import app.lumen.editor.ui.editor.tools.FramePanel
@@ -63,11 +67,15 @@ import app.lumen.editor.ui.editor.tools.FilterPanel
 import app.lumen.editor.ui.editor.tools.LayerOverlay
 import app.lumen.editor.ui.editor.tools.LayersPanel
 import app.lumen.editor.ui.editor.tools.LocalOverlay
+import app.lumen.editor.ui.editor.tools.LiquifyOverlay
+import app.lumen.editor.ui.editor.tools.LiquifyPanel
 import app.lumen.editor.ui.editor.tools.LocalPanel
 import app.lumen.editor.ui.editor.tools.MosaicOverlay
 import app.lumen.editor.ui.editor.tools.MosaicPanel
 import app.lumen.editor.ui.editor.tools.PaintOverlay
 import app.lumen.editor.ui.editor.tools.PaintPanel
+import app.lumen.editor.ui.editor.tools.ReshapeOverlay
+import app.lumen.editor.ui.editor.tools.ReshapePanel
 import app.lumen.editor.ui.editor.tools.SelectivePanel
 import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
@@ -76,7 +84,7 @@ import kotlinx.coroutines.launch
 
 private enum class Tool(val label: String) {
     Crop("Cắt"), Adjust("Chỉnh"), Curves("Đường cong"), Color("Màu"), Selective("Màu chọn"),
-    Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"), Mosaic("Che"), Effect("Hiệu ứng"), Frame("Khung"),
+    Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"), Mosaic("Che"), Effect("Hiệu ứng"), Frame("Khung"), Liquify("Hoá lỏng"), Reshape("Chỉnh dáng"), Clone("Sao chép"),
 }
 
 private const val THUMB_SIDE = 360
@@ -92,6 +100,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     var tool by remember { mutableStateOf(Tool.entries.firstOrNull { it.name == initialTool } ?: Tool.Adjust) }
     var brush by remember { mutableStateOf(Stroke()) }
     var mosaicBrush by remember { mutableStateOf(Stroke(width = 0.05f)) }
+    var warpBrush by remember { mutableStateOf(WarpStroke()) }
+    var cloneBrush by remember { mutableStateOf(CloneStroke()) }
+    var reshapeSelected by remember { mutableStateOf<Int?>(null) }
     var menuOpen by remember { mutableStateOf(false) }
     var comparing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -196,7 +207,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 update = { v -> v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop) },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && !picking) {
+            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && tool != Tool.Liquify && tool != Tool.Reshape && tool != Tool.Clone && !picking) {
                 // Press and hold to compare with the original.
                 Box(
                     Modifier.fillMaxSize().pointerInput(Unit) {
@@ -223,6 +234,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, hideLayers = compositeBitmap != null, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Paint) PaintOverlay(state, vm, preview, brush, Modifier.fillMaxSize())
                 if (tool == Tool.Mosaic) MosaicOverlay(state, vm, preview, mosaicBrush, Modifier.fillMaxSize())
+                if (tool == Tool.Liquify) LiquifyOverlay(state, vm, preview, warpBrush, Modifier.fillMaxSize())
+                if (tool == Tool.Reshape) ReshapeOverlay(state, vm, preview, reshapeSelected, onSelect = { reshapeSelected = it }, modifier = Modifier.fillMaxSize())
+                if (tool == Tool.Clone) CloneOverlay(state, vm, preview, cloneBrush, onBrush = { cloneBrush = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Local || (tool == Tool.Selective && picking)) {
                     LocalOverlay(state, vm, preview, picking, onPicked = { picking = false }, selected = localSelected, onSelect = { localSelected = it }, modifier = Modifier.fillMaxSize())
                 }
@@ -244,6 +258,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Mosaic -> MosaicPanel(state, vm, mosaicBrush, onBrush = { mosaicBrush = it })
             Tool.Effect -> EffectPanel(state, vm)
             Tool.Frame -> FramePanel(state, vm)
+            Tool.Liquify -> LiquifyPanel(state, vm, warpBrush, onBrush = { warpBrush = it })
+            Tool.Reshape -> ReshapePanel(state, vm, reshapeSelected, onSelect = { reshapeSelected = it })
+            Tool.Clone -> ClonePanel(state, vm, cloneBrush, onBrush = { cloneBrush = it })
         }
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
