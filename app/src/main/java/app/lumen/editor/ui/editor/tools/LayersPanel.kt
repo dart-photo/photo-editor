@@ -79,7 +79,8 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
         Modifier.fillMaxWidth().heightIn(max = 270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Scrolls sideways: four add buttons do not fit a phone width, and a squeezed button wraps letter by letter.
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
                 val t = TextLayer(id = UUID.randomUUID().toString(), text = "Chữ")
                 vm.applyStep { it.copy(layers = it.layers + t) }
