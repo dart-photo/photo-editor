@@ -1,0 +1,58 @@
+package app.lumen.editor.engine
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.opengl.GLSurfaceView
+import app.lumen.editor.model.EditState
+import kotlinx.coroutines.suspendCancellableCoroutine
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** GLSurfaceView hosting [EditRenderer]. Redraws only when the state changes. */
+class PreviewView(context: Context) : GLSurfaceView(context) {
+
+    val renderer = EditRenderer()
+    private var viewW = 0
+    private var viewH = 0
+
+    init {
+        setEGLContextClientVersion(3)
+        preserveEGLContextOnPause = true
+        setRenderer(object : Renderer {
+            override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) = renderer.onContextCreated()
+            override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+                viewW = width
+                viewH = height
+            }
+            override fun onDrawFrame(gl: GL10?) = renderer.drawToScreen(viewW, viewH)
+        })
+        renderMode = RENDERMODE_WHEN_DIRTY
+    }
+
+    fun setImage(bitmap: Bitmap) {
+        renderer.setBitmap(bitmap)
+        requestRender()
+    }
+
+    fun setState(state: EditState, showFullCanvas: Boolean) {
+        renderer.state = state
+        renderer.showFullCanvas = showFullCanvas
+        requestRender()
+    }
+
+    /** Renders the current state off-screen on the GL thread. */
+    suspend fun render(fullRes: Bitmap?, maxSide: Int): Bitmap = suspendCancellableCoroutine { cont ->
+        queueEvent {
+            try {
+                val out = renderer.renderToBitmap(fullRes, maxSide)
+                cont.resume(out)
+            } catch (e: Throwable) {
+                cont.resumeWithException(e)
+            } finally {
+                requestRender()
+            }
+        }
+    }
+}

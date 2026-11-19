@@ -1,0 +1,163 @@
+package app.lumen.editor.ui.collage
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.lumen.editor.collage.CollageLayout
+import app.lumen.editor.collage.CollageRenderer
+import app.lumen.editor.collage.CollageTemplates
+import app.lumen.editor.collage.Divider
+import app.lumen.editor.data.Draft
+import app.lumen.editor.data.DraftStore
+import app.lumen.editor.data.ExportOptions
+import app.lumen.editor.data.ImageIO
+import app.lumen.editor.model.CellImage
+import app.lumen.editor.model.CollageState
+import app.lumen.editor.model.History
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.ceil
+import kotlin.math.max
+
+class CollageViewModel(private val store: DraftStore, private val draftId: String) : ViewModel() {
+
+    private var draft: Draft? = null
+    private var history: History<CollageState>? = null
+
+    var state by mutableStateOf<CollageState?>(null); private set
+    var bitmaps by mutableStateOf<List<Bitmap?>>(emptyList()); private set
+    var selected by mutableStateOf<Int?>(null)
+    var canUndo by mutableStateOf(false); private set
+    var canRedo by mutableStateOf(false); private set
+
+    init {
+        viewModelScope.launch {
+            val d = store.load(draftId) ?: return@launch
+            val s = d.collage ?: return@launch
+            draft = d
+            history = History(s)
+            state = s
+            bitmaps = loadPreviews(s)
+        }
+    }
+
+    fun update(transform: (CollageState) -> CollageState) {
+        state = state?.let(transform)
+    }
+
+    fun commit() {
+        val h = history ?: return
+        val s = state ?: return
+        if (h.commit(s)) afterChange()
+    }
+
+    fun applyStep(transform: (CollageState) -> CollageState) {
+        update(transform)
+        commit()
+    }
+
+    fun undo() {
+        history?.undo()?.let { state = it; afterChange() }
+    }
+
+    fun redo() {
+        history?.redo()?.let { state = it; afterChange() }
+    }
+
+    fun setTemplate(template: CollageTemplates.Template) = applyStep { it.copy(templateId = template.id, root = template.root) }
+
+    fun moveDivider(divider: Divider, delta: Float) = update { it.copy(root = CollageLayout.moveDivider(it.root, divider, delta)) }
+
+    /** Pan/zoom one slot; [cellW]/[cellH] are the cell size in screen pixels. */
+    fun transformSlot(slot: Int, panX: Float, panY: Float, zoom: Float, cellW: Float, cellH: Float) {
+        val bmp = bitmaps.getOrNull(slot) ?: return
+        update { s ->
+            val img = s.images[slot]
+            val moved = img.copy(zoom = img.zoom * zoom, offsetX = img.offsetX + panX / cellW, offsetY = img.offsetY + panY / cellH)
+            val clamped = CollageRenderer.clampPan(moved, cellW, cellH, bmp.width, bmp.height)
+            s.copy(images = s.images.toMutableList().also { it[slot] = clamped })
+        }
+    }
+
+    fun swap(a: Int, b: Int) {
+        if (a == b) return
+        applyStep { s ->
+            val imgs = s.images.toMutableList()
+            val t = imgs[a]; imgs[a] = imgs[b].copy(zoom = 1f, offsetX = 0f, offsetY = 0f); imgs[b] = t.copy(zoom = 1f, offsetX = 0f, offsetY = 0f)
+            s.copy(images = imgs)
+        }
+        bitmaps = bitmaps.toMutableList().also { val t = it[a]; it[a] = it[b]; it[b] = t }
+    }
+
+    fun replace(slot: Int, uri: Uri) {
+        viewModelScope.launch {
+            val path = store.importSource(uri)
+            val bmp = runCatching { ImageIO.decode(path, PREVIEW_MAX_SIDE) }.getOrNull()
+            applyStep { s -> s.copy(images = s.images.toMutableList().also { it[slot] = CellImage(path) }) }
+            bitmaps = bitmaps.toMutableList().also { it[slot] = bmp }
+            draft = draft?.copy(sources = state?.images?.map { it.source }.orEmpty())
+        }
+    }
+
+    /** Full-quality export: each photo is decoded at the size its cell actually needs. */
+    suspend fun export(context: Context, options: ExportOptions = ExportOptions(maxSide = EXPORT_LONG_SIDE)): Bitmap = withContext(Dispatchers.Default) {
+        val longSide = options.maxSide
+        val s = state ?: error("No collage")
+        val w: Int
+        val h: Int
+        if (s.aspect >= 1f) { w = longSide; h = (longSide / s.aspect).toInt() } else { h = longSide; w = (longSide * s.aspect).toInt() }
+        val rects = CollageRenderer.cellRects(s, w.toFloat(), h.toFloat()).toMap()
+        val full = coroutineScope {
+            s.images.mapIndexed { slot, img ->
+                async {
+                    val r = rects[slot] ?: return@async null
+                    val need = ceil(max(r.width(), r.height()) * img.zoom * 1.25f).toInt().coerceIn(256, 6000)
+                    runCatching { ImageIO.decode(img.source, need) }.getOrNull()
+                }
+            }.awaitAll()
+        }
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        CollageRenderer.draw(Canvas(out), w.toFloat(), h.toFloat(), s, full)
+        ImageIO.saveToGallery(context, out, "lumen_collage_${System.currentTimeMillis()}", options.format, options.quality)
+        saveThumbnail()
+        out
+    }
+
+    suspend fun saveThumbnail() {
+        val s = state ?: return
+        val w = 360
+        val h = (w / s.aspect).toInt().coerceAtLeast(1)
+        val thumb = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        CollageRenderer.draw(Canvas(thumb), w.toFloat(), h.toFloat(), s, bitmaps)
+        store.saveThumbnail(draftId, thumb)
+    }
+
+    private suspend fun loadPreviews(s: CollageState): List<Bitmap?> = coroutineScope {
+        s.images.map { img -> async { runCatching { ImageIO.decode(img.source, PREVIEW_MAX_SIDE) }.getOrNull() } }.awaitAll()
+    }
+
+    private fun afterChange() {
+        val h = history ?: return
+        canUndo = h.canUndo
+        canRedo = h.canRedo
+        val d = draft ?: return
+        val updated = d.copy(collage = h.current, sources = h.current.images.map { it.source }.distinct())
+        draft = updated
+        viewModelScope.launch { store.save(updated) }
+    }
+
+    companion object {
+        const val PREVIEW_MAX_SIDE = 1024
+        const val EXPORT_LONG_SIDE = 3000
+    }
+}

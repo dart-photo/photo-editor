@@ -1,0 +1,214 @@
+package app.lumen.editor.engine
+
+import android.graphics.Bitmap
+import android.opengl.GLES30
+import app.lumen.editor.model.CropState
+import app.lumen.editor.model.CurvesState
+import app.lumen.editor.model.EditState
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * Owns the GL program and textures. Every method except the volatile setters must run
+ * on the GL thread. Preview and export share the same shader, so what you see is what
+ * gets saved.
+ */
+class EditRenderer {
+
+    @Volatile var state: EditState = EditState()
+
+    /** While cropping, show the whole rotated canvas so the overlay can frame it. */
+    @Volatile var showFullCanvas: Boolean = false
+
+    @Volatile private var bitmap: Bitmap? = null
+    @Volatile private var bitmapVersion = 0
+
+    @Volatile var maxTextureSize: Int = 4096
+        private set
+
+    private var program = 0
+    private val quad = GlUtil.quad()
+    private val uniforms = HashMap<String, Int>()
+
+    private var srcTex = 0
+    private var curveTex = 0
+    private var lutTex = 0
+    private var uploadedVersion = -1
+    private var srcW = 0
+    private var srcH = 0
+    private var uploadedCurves: CurvesState? = null
+    private var uploadedLook: String? = null
+
+    fun setBitmap(b: Bitmap) {
+        bitmap = b
+        bitmapVersion++
+    }
+
+    /** Called from onSurfaceCreated: every GL object from a previous context is gone. */
+    fun onContextCreated() {
+        program = GlUtil.program(Shaders.VERTEX, Shaders.DEVELOP)
+        uniforms.clear()
+        srcTex = GlUtil.newTexture(mipmap = true)
+        curveTex = GlUtil.newTexture(linear = false)
+        lutTex = GlUtil.newTexture()
+        uploadedVersion = -1
+        uploadedCurves = null
+        uploadedLook = null
+        maxTextureSize = GlUtil.maxTextureSize()
+    }
+
+    fun drawToScreen(viewW: Int, viewH: Int) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glViewport(0, 0, viewW, viewH)
+        GLES30.glClearColor(0.07f, 0.07f, 0.08f, 1f)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        if (!syncSource()) return
+        val s = state
+        val crop = if (showFullCanvas) s.crop.copy(left = 0f, top = 0f, right = 1f, bottom = 1f) else s.crop
+        val (outW, outH) = Geometry.outputSize(srcW, srcH, crop)
+        val box = Geometry.fit(viewW.toFloat(), viewH.toFloat(), outW.toFloat() / outH)
+        // GL viewport origin is bottom-left.
+        GLES30.glViewport(
+            box.left.toInt(), (viewH - box.top - box.height).toInt(),
+            box.width.toInt(), box.height.toInt(),
+        )
+        draw(s.copy(crop = crop), offscreen = false)
+    }
+
+    /**
+     * Renders the current state into a new bitmap. When [fullRes] is given it replaces the
+     * preview texture for this render only. Output is capped at [maxSide] on the long side.
+     */
+    fun renderToBitmap(fullRes: Bitmap?, maxSide: Int): Bitmap {
+        check(program != 0) { "GL context not ready" }
+        if (fullRes != null) {
+            GlUtil.uploadBitmap(srcTex, fullRes, mipmap = true)
+            srcW = fullRes.width
+            srcH = fullRes.height
+            uploadedVersion = -1 // force the preview bitmap back on the next frame
+        } else {
+            check(syncSource()) { "No image loaded" }
+        }
+        val s = state
+        val (w, h) = Geometry.outputSize(srcW, srcH, s.crop, maxSide.coerceAtMost(maxTextureSize))
+
+        val fbo = IntArray(1)
+        GLES30.glGenFramebuffers(1, fbo, 0)
+        val target = GlUtil.newTexture()
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, target, 0)
+        try {
+            check(GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE) { "FBO incomplete" }
+            GLES30.glViewport(0, 0, w, h)
+            draw(s, offscreen = true)
+            val pixels = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
+            GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 1)
+            GLES30.glReadPixels(0, 0, w, h, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, pixels)
+            pixels.position(0)
+            return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(pixels) }
+        } finally {
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glDeleteFramebuffers(1, fbo, 0)
+            GlUtil.deleteTexture(target)
+        }
+    }
+
+    /** Uploads the preview bitmap if it changed. Returns false when there is nothing to draw. */
+    private fun syncSource(): Boolean {
+        if (program == 0) return false
+        val b = bitmap ?: return false
+        val version = bitmapVersion
+        if (version != uploadedVersion) {
+            GlUtil.uploadBitmap(srcTex, b, mipmap = true)
+            srcW = b.width
+            srcH = b.height
+            uploadedVersion = version
+        }
+        return true
+    }
+
+    private fun draw(s: EditState, offscreen: Boolean) {
+        GLES30.glUseProgram(program)
+
+        if (s.curves != uploadedCurves) {
+            GlUtil.uploadRgba(curveTex, 256, 1, Curves.table(s.curves))
+            uploadedCurves = s.curves
+        }
+        if (s.filter.id != "none" && s.filter.id != uploadedLook) {
+            GlUtil.uploadRgba(lutTex, Looks.N * Looks.N, Looks.N, Looks.texture(s.filter.id))
+            uploadedLook = s.filter.id
+        }
+
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, srcTex)
+        GLES30.glUniform1i(loc("uSrc"), 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, curveTex)
+        GLES30.glUniform1i(loc("uCurve"), 1)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lutTex)
+        GLES30.glUniform1i(loc("uLut"), 2)
+
+        setGeometry(s.crop, offscreen)
+
+        val a = s.adjust
+        GLES30.glUniform1f(loc("uExposure"), a.exposure)
+        GLES30.glUniform1f(loc("uBrightness"), a.brightness)
+        GLES30.glUniform1f(loc("uContrast"), a.contrast)
+        GLES30.glUniform1f(loc("uHighlights"), a.highlights)
+        GLES30.glUniform1f(loc("uShadows"), a.shadows)
+        GLES30.glUniform1f(loc("uWhites"), a.whites)
+        GLES30.glUniform1f(loc("uBlacks"), a.blacks)
+        GLES30.glUniform1f(loc("uTemperature"), a.temperature)
+        GLES30.glUniform1f(loc("uTint"), a.tint)
+        GLES30.glUniform1f(loc("uVibrance"), a.vibrance)
+        GLES30.glUniform1f(loc("uSaturation"), a.saturation)
+        GLES30.glUniform1f(loc("uFade"), a.fade)
+        GLES30.glUniform1f(loc("uSharpen"), a.sharpen)
+        GLES30.glUniform1f(loc("uVignette"), a.vignette)
+        GLES30.glUniform1f(loc("uLight"), a.light)
+        GLES30.glUniform1f(loc("uDehaze"), a.dehaze)
+        GLES30.glUniform1f(loc("uTexture"), a.texture)
+        GLES30.glUniform1f(loc("uClarity"), a.clarity)
+        GLES30.glUniform1f(loc("uStructure"), a.structure)
+        GLES30.glUniform1f(loc("uGrain"), a.grain)
+
+        val t = s.splitTone
+        GLES30.glUniform1i(loc("uUseSplit"), if (t.isIdentity) 0 else 1)
+        GLES30.glUniform2f(loc("uSplitHue"), t.shadowHue, t.highlightHue)
+        GLES30.glUniform2f(loc("uSplitAmount"), t.shadowAmount, t.highlightAmount)
+        GLES30.glUniform1f(loc("uSplitBalance"), t.balance)
+
+        GLES30.glUniform1i(loc("uUseHsl"), if (s.hsl.isIdentity) 0 else 1)
+        GLES30.glUniform1fv(loc("uHslHue"), 8, s.hsl.hue.toFloatArray(), 0)
+        GLES30.glUniform1fv(loc("uHslSat"), 8, s.hsl.saturation.toFloatArray(), 0)
+        GLES30.glUniform1fv(loc("uHslLum"), 8, s.hsl.luminance.toFloatArray(), 0)
+
+        GLES30.glUniform1i(loc("uUseCurve"), if (s.curves.isIdentity) 0 else 1)
+        GLES30.glUniform1i(loc("uUseLut"), if (s.filter.id == "none") 0 else 1)
+        GLES30.glUniform1f(loc("uLutMix"), s.filter.intensity)
+
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, quad)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisableVertexAttribArray(0)
+    }
+
+    private fun setGeometry(crop: CropState, offscreen: Boolean) {
+        val canvas = Geometry.canvasSize(srcW, srcH, crop)
+        GLES30.glUniform1i(loc("uOffscreen"), if (offscreen) 1 else 0)
+        GLES30.glUniform2f(loc("uSrcSize"), srcW.toFloat(), srcH.toFloat())
+        GLES30.glUniform2f(loc("uCanvasSize"), canvas.width, canvas.height)
+        GLES30.glUniform2f(loc("uCropMin"), crop.left, crop.top)
+        GLES30.glUniform2f(loc("uCropSize"), crop.width, crop.height)
+        GLES30.glUniform1f(loc("uAngle"), Math.toRadians(crop.straighten.toDouble()).toFloat())
+        GLES30.glUniform1i(loc("uTurns"), ((crop.quarterTurns % 4) + 4) % 4)
+        GLES30.glUniform1i(loc("uFlip"), if (crop.flipH) 1 else 0)
+        GLES30.glUniform1i(loc("uFlipV"), if (crop.flipV) 1 else 0)
+        GLES30.glUniform1f(loc("uShort"), minOf(srcW, srcH).toFloat())
+    }
+
+    private fun loc(name: String): Int = uniforms.getOrPut(name) { GLES30.glGetUniformLocation(program, name) }
+}

@@ -1,0 +1,213 @@
+package app.lumen.editor.model
+
+import kotlinx.serialization.Serializable
+
+/**
+ * The whole, non-destructive description of one edited photo.
+ * The source file is never modified; rendering = source + this state.
+ */
+@Serializable
+data class EditState(
+    val crop: CropState = CropState(),
+    val adjust: Adjustments = Adjustments(),
+    val curves: CurvesState = CurvesState(),
+    val hsl: HslState = HslState(),
+    val filter: FilterState = FilterState(),
+    val splitTone: SplitTone = SplitTone(),
+) {
+    /** Same geometry, no colour work: used for "hold to compare". */
+    fun original(): EditState = EditState(crop = crop)
+}
+
+/**
+ * Geometry. The crop rectangle is normalised (0..1) in the *rotated canvas*:
+ * the source after [quarterTurns] clockwise 90° turns and an optional horizontal flip.
+ */
+@Serializable
+data class CropState(
+    val left: Float = 0f,
+    val top: Float = 0f,
+    val right: Float = 1f,
+    val bottom: Float = 1f,
+    val quarterTurns: Int = 0,
+    val flipH: Boolean = false,
+    val flipV: Boolean = false,
+    /** Fine rotation in degrees, -45..45. */
+    val straighten: Float = 0f,
+    /** Locked aspect ratio (width / height in pixels), null = free. */
+    val aspect: Float? = null,
+) {
+    val width get() = right - left
+    val height get() = bottom - top
+}
+
+@Serializable
+data class Adjustments(
+    val exposure: Float = 0f,
+    val brightness: Float = 0f,
+    val light: Float = 0f,
+    val contrast: Float = 0f,
+    val highlights: Float = 0f,
+    val shadows: Float = 0f,
+    val whites: Float = 0f,
+    val blacks: Float = 0f,
+    val temperature: Float = 0f,
+    val tint: Float = 0f,
+    val vibrance: Float = 0f,
+    val saturation: Float = 0f,
+    val texture: Float = 0f,
+    val clarity: Float = 0f,
+    val structure: Float = 0f,
+    val sharpen: Float = 0f,
+    val dehaze: Float = 0f,
+    val fade: Float = 0f,
+    val grain: Float = 0f,
+    val vignette: Float = 0f,
+) {
+    operator fun get(key: AdjustKey): Float = when (key) {
+        AdjustKey.Exposure -> exposure
+        AdjustKey.Brightness -> brightness
+        AdjustKey.Light -> light
+        AdjustKey.Contrast -> contrast
+        AdjustKey.Highlights -> highlights
+        AdjustKey.Shadows -> shadows
+        AdjustKey.Whites -> whites
+        AdjustKey.Blacks -> blacks
+        AdjustKey.Temperature -> temperature
+        AdjustKey.Tint -> tint
+        AdjustKey.Vibrance -> vibrance
+        AdjustKey.Saturation -> saturation
+        AdjustKey.Texture -> texture
+        AdjustKey.Clarity -> clarity
+        AdjustKey.Structure -> structure
+        AdjustKey.Sharpen -> sharpen
+        AdjustKey.Dehaze -> dehaze
+        AdjustKey.Fade -> fade
+        AdjustKey.Grain -> grain
+        AdjustKey.Vignette -> vignette
+    }
+
+    fun with(key: AdjustKey, value: Float): Adjustments = when (key) {
+        AdjustKey.Exposure -> copy(exposure = value)
+        AdjustKey.Brightness -> copy(brightness = value)
+        AdjustKey.Light -> copy(light = value)
+        AdjustKey.Contrast -> copy(contrast = value)
+        AdjustKey.Highlights -> copy(highlights = value)
+        AdjustKey.Shadows -> copy(shadows = value)
+        AdjustKey.Whites -> copy(whites = value)
+        AdjustKey.Blacks -> copy(blacks = value)
+        AdjustKey.Temperature -> copy(temperature = value)
+        AdjustKey.Tint -> copy(tint = value)
+        AdjustKey.Vibrance -> copy(vibrance = value)
+        AdjustKey.Saturation -> copy(saturation = value)
+        AdjustKey.Texture -> copy(texture = value)
+        AdjustKey.Clarity -> copy(clarity = value)
+        AdjustKey.Structure -> copy(structure = value)
+        AdjustKey.Sharpen -> copy(sharpen = value)
+        AdjustKey.Dehaze -> copy(dehaze = value)
+        AdjustKey.Fade -> copy(fade = value)
+        AdjustKey.Grain -> copy(grain = value)
+        AdjustKey.Vignette -> copy(vignette = value)
+    }
+}
+
+enum class AdjustGroup(val label: String) { Light("Ánh sáng"), Color("Màu"), Detail("Chi tiết"), Effect("Hiệu ứng") }
+
+enum class AdjustKey(val label: String, val min: Float, val max: Float, val group: AdjustGroup) {
+    Exposure("Phơi sáng", -1f, 1f, AdjustGroup.Light),
+    Brightness("Độ sáng", -1f, 1f, AdjustGroup.Light),
+    Light("Ánh sáng", -1f, 1f, AdjustGroup.Light),
+    Contrast("Tương phản", -1f, 1f, AdjustGroup.Light),
+    Highlights("Vùng sáng", -1f, 1f, AdjustGroup.Light),
+    Shadows("Vùng tối", -1f, 1f, AdjustGroup.Light),
+    Whites("Trắng", -1f, 1f, AdjustGroup.Light),
+    Blacks("Đen", -1f, 1f, AdjustGroup.Light),
+    Temperature("Nhiệt độ", -1f, 1f, AdjustGroup.Color),
+    Tint("Sắc thái", -1f, 1f, AdjustGroup.Color),
+    Vibrance("Độ rực", -1f, 1f, AdjustGroup.Color),
+    Saturation("Bão hoà", -1f, 1f, AdjustGroup.Color),
+    Texture("Kết cấu", -1f, 1f, AdjustGroup.Detail),
+    Clarity("Rõ nét", -1f, 1f, AdjustGroup.Detail),
+    Structure("Cấu trúc", -1f, 1f, AdjustGroup.Detail),
+    Sharpen("Làm nét", 0f, 1f, AdjustGroup.Detail),
+    Dehaze("Khử sương", -1f, 1f, AdjustGroup.Detail),
+    Fade("Phai màu", 0f, 1f, AdjustGroup.Effect),
+    Grain("Hạt", 0f, 1f, AdjustGroup.Effect),
+    Vignette("Viền tối", -1f, 1f, AdjustGroup.Effect),
+}
+
+@Serializable
+data class CurvePoint(val x: Float, val y: Float)
+
+@Serializable
+data class CurvesState(
+    val master: List<CurvePoint> = IDENTITY,
+    val red: List<CurvePoint> = IDENTITY,
+    val green: List<CurvePoint> = IDENTITY,
+    val blue: List<CurvePoint> = IDENTITY,
+) {
+    val isIdentity get() = master == IDENTITY && red == IDENTITY && green == IDENTITY && blue == IDENTITY
+
+    operator fun get(channel: CurveChannel) = when (channel) {
+        CurveChannel.Master -> master
+        CurveChannel.Red -> red
+        CurveChannel.Green -> green
+        CurveChannel.Blue -> blue
+    }
+
+    fun with(channel: CurveChannel, points: List<CurvePoint>) = when (channel) {
+        CurveChannel.Master -> copy(master = points)
+        CurveChannel.Red -> copy(red = points)
+        CurveChannel.Green -> copy(green = points)
+        CurveChannel.Blue -> copy(blue = points)
+    }
+
+    companion object {
+        val IDENTITY = listOf(CurvePoint(0f, 0f), CurvePoint(1f, 1f))
+    }
+}
+
+enum class CurveChannel(val label: String) { Master("RGB"), Red("R"), Green("G"), Blue("B") }
+
+/** Eight hue bands; each value is -1..1. */
+@Serializable
+data class HslState(
+    val hue: List<Float> = ZERO,
+    val saturation: List<Float> = ZERO,
+    val luminance: List<Float> = ZERO,
+) {
+    val isIdentity get() = hue.all { it == 0f } && saturation.all { it == 0f } && luminance.all { it == 0f }
+
+    companion object {
+        val ZERO = List(HslBand.entries.size) { 0f }
+    }
+}
+
+enum class HslBand(val label: String, val color: Long) {
+    Red("Đỏ", 0xFFE53935),
+    Orange("Cam", 0xFFFB8C00),
+    Yellow("Vàng", 0xFFFDD835),
+    Green("Lục", 0xFF43A047),
+    Aqua("Ngọc", 0xFF00ACC1),
+    Blue("Lam", 0xFF1E88E5),
+    Purple("Tím", 0xFF8E24AA),
+    Magenta("Hồng", 0xFFD81B60),
+}
+
+@Serializable
+data class FilterState(val id: String = "none", val intensity: Float = 1f)
+
+/**
+ * Split toning: tint shadows and highlights separately. Hues are 0..1 around the colour
+ * wheel, amounts 0..1, balance -1..1 moves the shadow/highlight boundary.
+ */
+@Serializable
+data class SplitTone(
+    val shadowHue: Float = 0.6f,
+    val shadowAmount: Float = 0f,
+    val highlightHue: Float = 0.1f,
+    val highlightAmount: Float = 0f,
+    val balance: Float = 0f,
+) {
+    val isIdentity get() = shadowAmount == 0f && highlightAmount == 0f
+}

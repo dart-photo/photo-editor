@@ -1,0 +1,254 @@
+package app.lumen.editor.engine
+
+internal object Shaders {
+
+    const val VERTEX = """#version 300 es
+layout(location = 0) in vec2 aPos;
+out vec2 vUv;
+void main() {
+    vUv = aPos * 0.5 + 0.5;
+    gl_Position = vec4(aPos, 0.0, 1.0);
+}
+"""
+
+    /**
+     * One "develop" pass: geometry (crop / quarter turns / flip / straighten) then
+     * dehaze -> texture/clarity/structure -> sharpen -> exposure & white balance (linear) ->
+     * levels -> brightness -> light -> contrast -> shadows/highlights -> HSL ->
+     * vibrance/saturation -> split toning -> curves -> look LUT -> fade -> grain -> vignette.
+     */
+    const val DEVELOP = """#version 300 es
+precision highp float;
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform sampler2D uSrc;
+uniform sampler2D uCurve;
+uniform sampler2D uLut;
+
+uniform bool uOffscreen;
+uniform vec2 uSrcSize;
+uniform vec2 uCanvasSize;
+uniform vec2 uCropMin;
+uniform vec2 uCropSize;
+uniform float uAngle;
+uniform int uTurns;
+uniform bool uFlip;
+uniform bool uFlipV;
+uniform float uShort;
+
+uniform float uExposure;
+uniform float uBrightness;
+uniform float uContrast;
+uniform float uHighlights;
+uniform float uShadows;
+uniform float uWhites;
+uniform float uBlacks;
+uniform float uTemperature;
+uniform float uTint;
+uniform float uVibrance;
+uniform float uSaturation;
+uniform float uFade;
+uniform float uSharpen;
+uniform float uVignette;
+uniform float uLight;
+uniform float uDehaze;
+uniform float uTexture;
+uniform float uClarity;
+uniform float uStructure;
+uniform float uGrain;
+
+uniform bool uUseSplit;
+uniform vec2 uSplitHue;
+uniform vec2 uSplitAmount;
+uniform float uSplitBalance;
+
+uniform bool uUseHsl;
+uniform float uHslHue[8];
+uniform float uHslSat[8];
+uniform float uHslLum[8];
+
+uniform bool uUseCurve;
+uniform bool uUseLut;
+uniform float uLutMix;
+
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+const float HUE_CENTERS[8] = float[8](0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 275.0, 320.0);
+const float LUT_N = 33.0;
+
+vec2 canvasToSrc(vec2 p) {
+    vec2 c = uCanvasSize * 0.5;
+    float s = sin(-uAngle);
+    float k = cos(-uAngle);
+    vec2 d = p - c;
+    vec2 q = vec2(k * d.x - s * d.y, s * d.x + k * d.y) + c;
+    if (uFlip) q.x = uCanvasSize.x - q.x;
+    if (uFlipV) q.y = uCanvasSize.y - q.y;
+    vec2 sp;
+    if (uTurns == 0) sp = q;
+    else if (uTurns == 1) sp = vec2(q.y, uSrcSize.y - q.x);
+    else if (uTurns == 2) sp = uSrcSize - q;
+    else sp = vec2(uSrcSize.x - q.y, q.x);
+    return sp / uSrcSize;
+}
+
+vec3 rgb2hsv(vec3 c) {
+    vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+    vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+    vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+    float d = q.x - min(q.w, q.y);
+    float e = 1.0e-10;
+    return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+vec3 hsv2rgb(vec3 c) {
+    vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+    vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+
+vec3 applyHsl(vec3 c) {
+    vec3 h = rgb2hsv(c);
+    float hue = h.x * 360.0;
+    float chroma = smoothstep(0.02, 0.2, h.y);
+    float dh = 0.0, ds = 0.0, dl = 0.0, wsum = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float dist = abs(hue - HUE_CENTERS[i]);
+        dist = min(dist, 360.0 - dist);
+        float w = 1.0 - smoothstep(0.0, 45.0, dist);
+        dh += w * uHslHue[i];
+        ds += w * uHslSat[i];
+        dl += w * uHslLum[i];
+        wsum += w;
+    }
+    float norm = chroma / max(wsum, 1.0);
+    h.x = fract(h.x + dh * norm * 30.0 / 360.0);
+    h.y = clamp(h.y * (1.0 + ds * norm), 0.0, 1.0);
+    h.z = clamp(h.z * (1.0 + dl * norm * 0.5), 0.0, 1.0);
+    return hsv2rgb(h);
+}
+
+vec3 sampleLut(vec3 c) {
+    float b = c.b * (LUT_N - 1.0);
+    float b0 = floor(b);
+    float b1 = min(b0 + 1.0, LUT_N - 1.0);
+    float f = b - b0;
+    float x = c.r * (LUT_N - 1.0) + 0.5;
+    float y = (c.g * (LUT_N - 1.0) + 0.5) / LUT_N;
+    vec3 s0 = texture(uLut, vec2((b0 * LUT_N + x) / (LUT_N * LUT_N), y)).rgb;
+    vec3 s1 = texture(uLut, vec2((b1 * LUT_N + x) / (LUT_N * LUT_N), y)).rgb;
+    return mix(s0, s1, f);
+}
+
+// Mip level whose texel covers roughly [fraction] of the short side: a cheap blur that
+// looks the same in the preview and in the full-resolution export.
+float lodFor(float fraction) {
+    return max(log2(fraction * uShort), 0.0);
+}
+
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+void main() {
+    // o: output coordinate, origin top-left.
+    vec2 o = vec2(vUv.x, uOffscreen ? vUv.y : 1.0 - vUv.y);
+    vec2 uv = canvasToSrc((uCropMin + o * uCropSize) * uCanvasSize);
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+
+    vec3 c = textureLod(uSrc, uv, 0.0).rgb;
+
+    if (uTexture != 0.0 || uClarity != 0.0 || uStructure != 0.0 || uDehaze != 0.0) {
+        vec3 fine = textureLod(uSrc, uv, lodFor(0.004)).rgb;
+        vec3 mid = textureLod(uSrc, uv, lodFor(0.02)).rgb;
+        vec3 coarse = textureLod(uSrc, uv, lodFor(0.08)).rgb;
+        if (uDehaze > 0.0) {
+            // Haze estimate from the blurred dark channel; airlight assumed white.
+            float haze = 0.85 * uDehaze * min(coarse.r, min(coarse.g, coarse.b));
+            c = clamp((c - haze) / max(1.0 - haze, 0.25), 0.0, 1.0);
+        } else if (uDehaze < 0.0) {
+            c = mix(c, vec3(0.82), -uDehaze * 0.5);
+        }
+        float l0 = dot(c, LUMA);
+        float dFine = l0 - dot(fine, LUMA);
+        float dMid = l0 - dot(mid, LUMA);
+        float dCoarse = l0 - dot(coarse, LUMA);
+        // Soft-limit the coarse band so strong edges do not grow halos.
+        dCoarse = dCoarse / (1.0 + 4.0 * abs(dCoarse));
+        float midtone = 1.0 - abs(2.0 * l0 - 1.0) * 0.6;
+        c = clamp(c + dFine * uTexture * 1.6 + dMid * uClarity * midtone + dCoarse * uStructure * 1.2, 0.0, 1.0);
+    }
+
+    if (uSharpen > 0.0) {
+        vec2 px = 1.0 / uSrcSize;
+        vec3 blur = (textureLod(uSrc, uv + vec2(px.x, 0.0), 0.0).rgb + textureLod(uSrc, uv - vec2(px.x, 0.0), 0.0).rgb +
+                     textureLod(uSrc, uv + vec2(0.0, px.y), 0.0).rgb + textureLod(uSrc, uv - vec2(0.0, px.y), 0.0).rgb) * 0.25;
+        c = clamp(c + (c - blur) * uSharpen * 1.5, 0.0, 1.0);
+    }
+
+    vec3 lin = pow(c, vec3(2.2));
+    lin *= exp2(uExposure * 2.0);
+    lin *= vec3(1.0 + 0.15 * uTemperature, 1.0 - 0.12 * uTint, 1.0 - 0.15 * uTemperature);
+    c = clamp(pow(max(lin, vec3(0.0)), vec3(1.0 / 2.2)), 0.0, 1.0);
+
+    float bl = -0.15 * uBlacks;
+    float wl = 1.0 - 0.15 * uWhites;
+    c = clamp((c - bl) / (wl - bl), 0.0, 1.0);
+    c = pow(c, vec3(exp2(-uBrightness)));
+    // Light: lifts shadows and midtones while protecting highlights (and the reverse).
+    if (uLight > 0.0) c = 1.0 - pow(1.0 - c, vec3(1.0 + 1.5 * uLight));
+    else if (uLight < 0.0) c = pow(c, vec3(1.0 - uLight));
+    c = clamp((c - 0.5) * (1.0 + uContrast) + 0.5, 0.0, 1.0);
+
+    float L = dot(c, LUMA);
+    c += uShadows * 0.35 * (1.0 - smoothstep(0.0, 0.5, L));
+    c += uHighlights * 0.35 * smoothstep(0.5, 1.0, L);
+    c = clamp(c, 0.0, 1.0);
+
+    if (uUseHsl) c = applyHsl(c);
+
+    L = dot(c, LUMA);
+    float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+    c = mix(vec3(L), c, 1.0 + uVibrance * (1.0 - sat));
+    c = clamp(mix(vec3(L), c, 1.0 + uSaturation), 0.0, 1.0);
+
+    if (uUseSplit) {
+        float sl = dot(c, LUMA);
+        float pivot = 0.5 + 0.3 * uSplitBalance;
+        float ws = 1.0 - smoothstep(0.0, pivot + 0.15, sl);
+        float wh = smoothstep(pivot - 0.15, 1.0, sl);
+        vec3 sc = hsv2rgb(vec3(uSplitHue.x, 1.0, 1.0));
+        vec3 hc = hsv2rgb(vec3(uSplitHue.y, 1.0, 1.0));
+        c += (sc - dot(sc, LUMA)) * ws * uSplitAmount.x * 0.3 + (hc - dot(hc, LUMA)) * wh * uSplitAmount.y * 0.3;
+        c = clamp(c, 0.0, 1.0);
+    }
+
+    if (uUseCurve) {
+        vec3 t = c * (255.0 / 256.0) + 0.5 / 256.0;
+        c = vec3(texture(uCurve, vec2(t.r, 0.5)).r, texture(uCurve, vec2(t.g, 0.5)).g, texture(uCurve, vec2(t.b, 0.5)).b);
+    }
+
+    if (uUseLut) c = mix(c, sampleLut(c), uLutMix);
+
+    c = c * (1.0 - 0.2 * uFade) + 0.15 * uFade;
+
+    if (uGrain > 0.0) {
+        // Grain cells are sized against the short side of the output, so the pattern
+        // is the same in the preview and in the export.
+        vec2 outPx = uCropSize * uCanvasSize;
+        vec2 cell = floor(o * outPx / min(outPx.x, outPx.y) * 700.0);
+        float n = hash(cell) + hash(cell + 17.0) - 1.0;
+        float gl = dot(c, LUMA);
+        c += n * uGrain * 0.2 * (1.0 - 0.6 * abs(2.0 * gl - 1.0));
+    }
+
+    float r = length(o - 0.5) * 1.414;
+    c *= 1.0 - uVignette * smoothstep(0.35, 1.0, r);
+
+    fragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}
+"""
+}

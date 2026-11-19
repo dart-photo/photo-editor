@@ -1,0 +1,305 @@
+package app.lumen.editor.ui.collage
+
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import app.lumen.editor.collage.CollageLayout
+import app.lumen.editor.data.ExportOptions
+import app.lumen.editor.ui.common.ExportDialog
+import app.lumen.editor.ui.common.SizeOption
+import app.lumen.editor.collage.CollageRenderer
+import app.lumen.editor.collage.CollageTemplates
+import app.lumen.editor.collage.Divider
+import app.lumen.editor.model.Axis
+import app.lumen.editor.model.CollageState
+import app.lumen.editor.ui.editor.LabeledSlider
+import kotlinx.coroutines.launch
+import kotlin.math.hypot
+
+private enum class CollageTool(val label: String) { Layout("Bố cục"), Ratio("Tỉ lệ"), Border("Viền"), Photo("Ảnh") }
+
+private val RATIOS = listOf(1 to 1, 4 to 5, 3 to 4, 9 to 16, 16 to 9, 3 to 2)
+private val EXPORT_SIZES = listOf(SizeOption("2000", 2000), SizeOption("3000", 3000), SizeOption("4000", 4000), SizeOption("6000", 6000))
+private val BACKGROUNDS = listOf(0xFFFFFFFF, 0xFF000000, 0xFFF5EFE6, 0xFF2B2B2B, 0xFFE8D5C4, 0xFFC9D6DF)
+
+@Composable
+fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var tool by remember { mutableStateOf(CollageTool.Layout) }
+    var busy by remember { mutableStateOf(false) }
+    var askExport by remember { mutableStateOf(false) }
+    val state = vm.state
+
+    val replacePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val slot = vm.selected
+        if (uri != null && slot != null) vm.replace(slot, uri)
+    }
+
+    fun close() {
+        if (busy) return
+        busy = true
+        scope.launch {
+            runCatching { vm.saveThumbnail() }
+            busy = false
+            onClose()
+        }
+    }
+
+    fun export(options: ExportOptions) {
+        if (busy || state == null) return
+        busy = true
+        scope.launch {
+            try {
+                val out = vm.export(context, options)
+                Toast.makeText(context, "Đã lưu vào Ảnh › Lumen (${out.width}×${out.height})", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "Lưu thất bại: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    BackHandler { close() }
+
+    if (askExport) {
+        ExportDialog(EXPORT_SIZES, defaultSize = 1, onDismiss = { askExport = false }) { options ->
+            askExport = false
+            export(options)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFF121214)).safeDrawingPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = ::close) { Text("‹ Xong") }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = vm::undo, enabled = vm.canUndo) { Text("↶", style = MaterialTheme.typography.headlineSmall) }
+            TextButton(onClick = vm::redo, enabled = vm.canRedo) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
+            TextButton(onClick = { askExport = true }, enabled = !busy && state != null) { Text("Lưu ảnh") }
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+            if (state == null) {
+                CircularProgressIndicator()
+            } else {
+                CollageCanvas(state, vm, Modifier.aspectRatio(state.aspect))
+                if (busy) CircularProgressIndicator()
+            }
+        }
+
+        if (state != null) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                when (tool) {
+                    CollageTool.Layout -> LayoutPicker(state, vm)
+                    CollageTool.Ratio -> LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+                        items(RATIOS) { (w, h) ->
+                            FilterChip(
+                                selected = state.aspectW == w && state.aspectH == h,
+                                onClick = { vm.applyStep { it.copy(aspectW = w, aspectH = h) } },
+                                label = { Text("$w:$h") },
+                            )
+                        }
+                    }
+                    CollageTool.Border -> Column {
+                        LabeledSlider("Khoảng cách", state.spacing / 0.05f, 0f..1f,
+                            onChange = { v -> vm.update { it.copy(spacing = v * 0.05f) } }, onCommit = vm::commit)
+                        LabeledSlider("Bo góc", state.cornerRadius / 0.08f, 0f..1f,
+                            onChange = { v -> vm.update { it.copy(cornerRadius = v * 0.08f) } }, onCommit = vm::commit)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp, 8.dp)) {
+                            BACKGROUNDS.forEach { c ->
+                                Box(
+                                    Modifier.size(28.dp).background(Color(c), CircleShape)
+                                        .border(if (state.background == c) 2.dp else 1.dp, if (state.background == c) Color(0xFFF4B860) else Color.Gray, CircleShape)
+                                        .clickable { vm.applyStep { it.copy(background = c) } },
+                                )
+                            }
+                        }
+                    }
+                    CollageTool.Photo -> Column(Modifier.padding(horizontal = 16.dp)) {
+                        Text(
+                            if (vm.selected == null) "Chạm vào một ô để chọn. Kéo/chụm để chỉnh ảnh trong ô, kéo chấm tròn để đổi kích thước ô."
+                            else "Ô ${vm.selected!! + 1} đang chọn.",
+                            color = Color.White.copy(alpha = 0.7f),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                            OutlinedButton(
+                                enabled = vm.selected != null,
+                                onClick = { replacePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                            ) { Text("Thay ảnh") }
+                            OutlinedButton(
+                                enabled = vm.selected != null,
+                                onClick = {
+                                    val s = vm.selected ?: return@OutlinedButton
+                                    vm.swap(s, (s + 1) % state.images.size)
+                                    vm.selected = (s + 1) % state.images.size
+                                },
+                            ) { Text("Đổi chỗ với ô kế") }
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            CollageTool.entries.forEach { t ->
+                Text(
+                    t.label,
+                    color = if (t == tool) Color(0xFFF4B860) else Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.clickable { tool = t }.padding(horizontal = 18.dp, vertical = 14.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Preview + gestures. One gesture handler decides on touch-down: near a divider handle →
+ * resize cells; otherwise → select the cell under the finger and pan/zoom its photo.
+ */
+@Composable
+private fun CollageCanvas(state: CollageState, vm: CollageViewModel, modifier: Modifier) {
+    val current by rememberUpdatedState(state)
+    val handleRadius = with(LocalDensity.current) { 10.dp.toPx() }
+    val hitRadius = with(LocalDensity.current) { 28.dp.toPx() }
+    val accent = Color(0xFFF4B860)
+
+    Canvas(
+        modifier = modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val w = size.width.toFloat()
+                val h = size.height.toFloat()
+                val s = current
+                val layout = CollageLayout.compute(s.root)
+                val divider = layout.dividers.minByOrNull { distanceToHandle(it, down.position, w, h) }
+                    ?.takeIf { distanceToHandle(it, down.position, w, h) < hitRadius }
+
+                if (divider != null) {
+                    var moved = false
+                    drag(down.id) { change ->
+                        val d = change.position - change.previousPosition
+                        val delta = if (divider.axis == Axis.Row) d.x / w else d.y / h
+                        // Re-resolve the divider from the latest tree so repeated moves accumulate.
+                        val live = CollageLayout.compute(vm.state?.root ?: return@drag).dividers
+                            .firstOrNull { it.path == divider.path && it.index == divider.index } ?: return@drag
+                        vm.moveDivider(live, delta)
+                        moved = true
+                        change.consume()
+                    }
+                    if (moved) vm.commit()
+                    return@awaitEachGesture
+                }
+
+                val rects = CollageRenderer.cellRects(s, w, h)
+                val slot = rects.firstOrNull { (_, r) -> r.contains(down.position.x, down.position.y) }?.first
+                vm.selected = slot
+                if (slot == null) return@awaitEachGesture
+                val rect = rects.first { it.first == slot }.second
+                var moved = false
+                while (true) {
+                    val event = awaitPointerEvent()
+                    if (event.changes.none { it.pressed }) break
+                    val zoom = event.calculateZoom()
+                    val pan = event.calculatePan()
+                    if (zoom != 1f || pan != Offset.Zero) {
+                        vm.transformSlot(slot, pan.x, pan.y, zoom, rect.width(), rect.height())
+                        moved = true
+                    }
+                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                }
+                if (moved) vm.commit()
+            }
+        },
+    ) {
+        drawIntoCanvas { CollageRenderer.draw(it.nativeCanvas, size.width, size.height, state, vm.bitmaps, vm.selected) }
+        CollageLayout.compute(state.root).dividers.forEach { d ->
+            val c = Offset((d.x0 + d.x1) / 2f * size.width, (d.y0 + d.y1) / 2f * size.height)
+            drawCircle(Color.White, handleRadius, c)
+            drawCircle(accent, handleRadius, c, style = Stroke(2.dp.toPx()))
+        }
+    }
+}
+
+private fun distanceToHandle(d: Divider, p: Offset, w: Float, h: Float): Float {
+    val cx = (d.x0 + d.x1) / 2f * w
+    val cy = (d.y0 + d.y1) / 2f * h
+    return hypot(cx - p.x, cy - p.y)
+}
+
+@Composable
+private fun LayoutPicker(state: CollageState, vm: CollageViewModel) {
+    val templates = remember(state.images.size) { CollageTemplates.forCount(state.images.size) }
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+        items(templates) { t ->
+            val selected = t.id == state.templateId
+            Canvas(
+                Modifier.size(56.dp)
+                    .border(if (selected) 2.dp else 1.dp, if (selected) Color(0xFFF4B860) else Color.Gray)
+                    .clickable { vm.setTemplate(t) }
+                    .padding(4.dp),
+            ) {
+                val gap = 2.dp.toPx()
+                CollageLayout.compute(t.root).cells.forEach { c ->
+                    drawRect(
+                        Color.White.copy(alpha = 0.75f),
+                        topLeft = Offset(c.left * size.width + gap / 2, c.top * size.height + gap / 2),
+                        size = androidx.compose.ui.geometry.Size(c.width * size.width - gap, c.height * size.height - gap),
+                    )
+                }
+            }
+        }
+    }
+}
