@@ -102,12 +102,46 @@ const float HUE_CENTERS[8] = float[8](0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 275.
 const float LUT_N = 33.0;
 
 // >>> lens block (batch 7 task 2): its uniforms and these three functions only.
+// Same formulas as Geometry.lensMap / unstretchY (keep in sync); values arrive already repaired by LensUniforms.
+uniform vec2 uLensK;        // k1, k2
+uniform float uLensAspect;  // source width / height
+uniform float uLensVig;     // lens vignetting compensation
+uniform vec3 uStretchBand;  // top, bottom, amount
+uniform float uStretchH;    // output height factor = 1 + amount * (bottom - top)
+
+float lensF(float r) {
+    float r2 = r * r;
+    return 1.0 + 0.3 * uLensK.x * r2 + 0.15 * uLensK.y * r2 * r2;
+}
+
 // Source uv after canvas mapping -> source uv to sample (radial lens correction).
-vec2 lensSrc(vec2 uv) { return uv; }
+vec2 lensSrc(vec2 uv) {
+    if (uLensK.x == 0.0 && uLensK.y == 0.0) return uv;
+    vec2 d = vec2((uv.x - 0.5) * uLensAspect, uv.y - 0.5);
+    float corner = 0.5 * sqrt(uLensAspect * uLensAspect + 1.0);
+    float r = min(length(d) / corner, 1.0);
+    float s = max(lensF(1.0), 1.0);
+    return vec2(0.5) + (uv - vec2(0.5)) * (lensF(r) / s);
+}
 // Final (stretched) output coordinate -> unstretched output coordinate.
-vec2 stretchOut(vec2 o) { return o; }
+vec2 stretchOut(vec2 o) {
+    if (uStretchBand.z == 0.0) return o;
+    float t = uStretchBand.x;
+    float b = uStretchBand.y;
+    float a = uStretchBand.z;
+    float yy = o.y * uStretchH;
+    float e = t + (b - t) * (1.0 + a);
+    float y = yy < t ? yy : (yy < e ? t + (yy - t) / (1.0 + a) : b + (yy - e));
+    return vec2(o.x, y);
+}
 // Lens vignetting compensation at source uv.
-vec3 lensTone(vec3 c, vec2 uv) { return c; }
+vec3 lensTone(vec3 c, vec2 uv) {
+    if (uLensVig == 0.0) return c;
+    vec2 d = vec2((uv.x - 0.5) * uLensAspect, uv.y - 0.5);
+    float corner = 0.5 * sqrt(uLensAspect * uLensAspect + 1.0);
+    float r = length(d) / corner;
+    return clamp(c * (1.0 + 0.8 * uLensVig * r * r), 0.0, 1.0);
+}
 // <<< lens block
 
 vec2 canvasToSrc(vec2 p) {

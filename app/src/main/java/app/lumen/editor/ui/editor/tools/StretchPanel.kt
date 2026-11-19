@@ -1,10 +1,41 @@
 package app.lumen.editor.ui.editor.tools
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.lumen.editor.model.CropState
 import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.editor.EditorViewModel
+import app.lumen.editor.ui.editor.LabeledSlider
 
 /** Stretch amount and reset; the band itself is dragged in [StretchOverlay]. */
 @Composable
 fun StretchPanel(state: EditState, vm: EditorViewModel) {
+    // Fixed height: stretching changes the photo's height, so the panel must not resize with it.
+    Column(
+        Modifier.height(270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("Kéo hai đường để chọn vùng cần kéo dài.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        LabeledSlider("Kéo dài", state.crop.stretchAmount, 0f..1f, { v -> vm.update { it.copy(crop = it.crop.copy(stretchAmount = v)) } }, vm::commit, reset = 0f)
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(onClick = {
+                val d = CropState()
+                vm.applyStep { it.copy(crop = it.crop.copy(stretchTop = d.stretchTop, stretchBottom = d.stretchBottom, stretchAmount = 0f)) }
+            }) { Text("Đặt lại") }
+        }
+    }
 }
