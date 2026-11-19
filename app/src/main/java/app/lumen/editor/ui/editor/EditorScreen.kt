@@ -1,9 +1,12 @@
 package app.lumen.editor.ui.editor
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -37,12 +41,26 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.lumen.editor.data.ExportOptions
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.engine.Geometry
+import app.lumen.editor.engine.LayerRenderer
 import app.lumen.editor.engine.PreviewView
+import app.lumen.editor.ui.editor.tools.AdjustPanel
+import app.lumen.editor.ui.editor.tools.ColorPanel
+import app.lumen.editor.ui.editor.tools.CropPanel
+import app.lumen.editor.ui.editor.tools.CurvesPanel
+import app.lumen.editor.ui.editor.tools.FilterPanel
+import app.lumen.editor.ui.editor.tools.LayerOverlay
+import app.lumen.editor.ui.editor.tools.LayersPanel
+import app.lumen.editor.ui.editor.tools.LocalOverlay
+import app.lumen.editor.ui.editor.tools.LocalPanel
+import app.lumen.editor.ui.editor.tools.SelectivePanel
 import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
 import kotlinx.coroutines.launch
 
-private enum class Tool(val label: String) { Crop("Cắt"), Adjust("Chỉnh"), Curves("Đường cong"), Hsl("Màu"), Filter("Bộ lọc") }
+private enum class Tool(val label: String) {
+    Crop("Cắt"), Adjust("Chỉnh"), Curves("Đường cong"), Color("Màu"), Selective("Màu chọn"),
+    Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"),
+}
 
 private const val THUMB_SIDE = 360
 
@@ -57,6 +75,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
     var comparing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var askExport by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    var localSelected by remember { mutableStateOf<Int?>(null) }
+    var layerSelected by remember { mutableStateOf<String?>(null) }
 
     val state = vm.state
     val preview = vm.preview
@@ -76,12 +97,19 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
     }
     LaunchedEffect(preview) { preview?.let(previewView::setImage) }
 
+    /** Overlay layers are drawn on the rendered bitmap so preview and export agree. */
+    fun withLayers(bitmap: Bitmap): Bitmap {
+        if (state.layers.isEmpty()) return bitmap
+        LayerRenderer.draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), state.layers) { vm.layerBitmap(it) }
+        return bitmap
+    }
+
     fun close() {
         if (busy) return
         if (preview == null) { onClose(); return }
         busy = true
         scope.launch {
-            runCatching { vm.saveThumbnail(previewView.render(null, THUMB_SIDE)) }
+            runCatching { vm.saveThumbnail(withLayers(previewView.render(null, THUMB_SIDE))) }
             busy = false
             onClose()
         }
@@ -93,9 +121,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
         scope.launch {
             try {
                 val full = vm.loadFullRes(previewView.renderer.maxTextureSize.coerceAtMost(8192))
-                val out = previewView.render(full, options.maxSide)
+                val out = withLayers(previewView.render(full, options.maxSide))
                 ImageIO.saveToGallery(context, out, "lumen_${System.currentTimeMillis()}", options.format, options.quality)
-                vm.saveThumbnail(previewView.render(null, THUMB_SIDE))
+                vm.saveThumbnail(withLayers(previewView.render(null, THUMB_SIDE)))
                 Toast.makeText(context, "Đã lưu vào Ảnh › Lumen (${out.width}×${out.height})", Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
                 Toast.makeText(context, "Lưu thất bại: ${e.message}", Toast.LENGTH_LONG).show()
@@ -122,7 +150,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                 update = { v -> v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop) },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (tool != Tool.Crop) {
+            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && !picking) {
                 // Press and hold to compare with the original.
                 Box(
                     Modifier.fillMaxSize().pointerInput(Unit) {
@@ -143,6 +171,12 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            if (preview != null) {
+                LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
+                if (tool == Tool.Local || (tool == Tool.Selective && picking)) {
+                    LocalOverlay(state, vm, preview, picking, onPicked = { picking = false }, selected = localSelected, onSelect = { localSelected = it }, modifier = Modifier.fillMaxSize())
+                }
+            }
             if (preview == null || busy) CircularProgressIndicator()
             vm.error?.let { Text(it, color = Color.White) }
         }
@@ -151,12 +185,15 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             Tool.Crop -> CropPanel(state, preview?.let { Geometry.canvasSize(it.width, it.height, state.crop) }, vm)
             Tool.Adjust -> AdjustPanel(state, vm)
             Tool.Curves -> CurvesPanel(state, vm)
-            Tool.Hsl -> HslPanel(state, vm)
+            Tool.Color -> ColorPanel(state, vm)
+            Tool.Selective -> SelectivePanel(state, vm, onPick = { picking = it })
+            Tool.Local -> LocalPanel(state, vm, localSelected, onSelect = { localSelected = it })
             Tool.Filter -> FilterPanel(state, vm)
+            Tool.Layers -> LayersPanel(state, vm, layerSelected, onSelect = { layerSelected = it })
         }
 
-        Row(Modifier.fillMaxWidth()) {
-            Tool.entries.forEach { t -> ToolTab(t.label, t == tool, Modifier.weight(1f)) { tool = t } }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            Tool.entries.forEach { t -> ToolTab(t.label, t == tool, Modifier.padding(horizontal = 14.dp)) { tool = t } }
         }
     }
 

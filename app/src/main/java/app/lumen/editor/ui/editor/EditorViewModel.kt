@@ -71,6 +71,9 @@ class EditorViewModel(private val store: DraftStore, private val draftId: String
         state = history.current
     }
 
+    /** Decoded bitmap for an image layer; filled in by the layers track. */
+    fun layerBitmap(path: String): Bitmap? = null
+
     suspend fun loadFullRes(maxSide: Int): Bitmap = ImageIO.decode(draft!!.sources.first(), maxSide)
 
     suspend fun saveThumbnail(bitmap: Bitmap) = store.saveThumbnail(draftId, bitmap)

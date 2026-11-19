@@ -1,0 +1,55 @@
+package app.lumen.editor.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Overlay on the finished image. Positions are normalised in the OUTPUT (cropped) image. */
+@Serializable
+sealed class Layer {
+    abstract val id: String
+    abstract val cx: Float
+    abstract val cy: Float
+    abstract val scale: Float
+    abstract val rotation: Float
+    abstract val opacity: Float
+}
+
+@Serializable
+@SerialName("text")
+data class TextLayer(
+    override val id: String,
+    val text: String,
+    val color: Long = 0xFFFFFFFF,
+    /** sans | serif | mono */
+    val font: String = "sans",
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    /** 0 left, 1 centre, 2 right. */
+    val align: Int = 1,
+    val strokeColor: Long = 0xFF000000,
+    /** Fraction of the font size, 0..0.2. */
+    val strokeWidth: Float = 0f,
+    val shadow: Float = 0f,
+    /** ARGB, 0 = none. */
+    val background: Long = 0,
+    override val cx: Float = 0.5f,
+    override val cy: Float = 0.5f,
+    /** Font size as a fraction of the output short side, 0.02..0.5. */
+    override val scale: Float = 0.08f,
+    override val rotation: Float = 0f,
+    override val opacity: Float = 1f,
+) : Layer()
+
+@Serializable
+@SerialName("image")
+data class ImageLayer(
+    override val id: String,
+    val source: String,
+    val flipH: Boolean = false,
+    override val cx: Float = 0.5f,
+    override val cy: Float = 0.5f,
+    /** Width as a fraction of the output width, 0.05..3. */
+    override val scale: Float = 0.4f,
+    override val rotation: Float = 0f,
+    override val opacity: Float = 1f,
+) : Layer()

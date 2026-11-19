@@ -14,6 +14,9 @@ data class EditState(
     val hsl: HslState = HslState(),
     val filter: FilterState = FilterState(),
     val splitTone: SplitTone = SplitTone(),
+    val selective: SelectiveColor = SelectiveColor(),
+    val localPoints: List<LocalPoint> = emptyList(),
+    val layers: List<Layer> = emptyList(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -210,4 +213,35 @@ data class SplitTone(
     val balance: Float = 0f,
 ) {
     val isIdentity get() = shadowAmount == 0f && highlightAmount == 0f
+}
+
+/** Picks one colour on the photo and shifts hue, saturation and brightness of similar colours. */
+@Serializable
+data class SelectiveColor(
+    val active: Boolean = false,
+    /** Picked hue, 0..1. */
+    val hue: Float = 0f,
+    /** Half-width of the affected hue band, 0.05..0.5. */
+    val range: Float = 0.15f,
+    /** -1..1 maps to -60..+60 degrees. */
+    val hueShift: Float = 0f,
+    val saturation: Float = 0f,
+    val luminance: Float = 0f,
+)
+
+/** One local adjustment spot. Position is normalised in the SOURCE image so it survives crop changes. */
+@Serializable
+data class LocalPoint(
+    val x: Float,
+    val y: Float,
+    /** Fraction of the source short side, 0.05..1. */
+    val radius: Float = 0.25f,
+    val exposure: Float = 0f,
+    val contrast: Float = 0f,
+    val saturation: Float = 0f,
+    val temperature: Float = 0f,
+) {
+    companion object {
+        const val MAX = 8
+    }
 }
