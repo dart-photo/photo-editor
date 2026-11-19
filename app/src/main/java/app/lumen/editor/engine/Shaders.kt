@@ -236,8 +236,8 @@ vec2 outToSrc(vec2 p) {
     return clamp(canvasToSrc((uCropMin + p * uCropSize) * uCanvasSize), vec2(0.0), vec2(1.0));
 }
 
-// Art effects. outPx = output size in pixels; edge = screen-space luma gradient (computed by the caller outside any branch).
-vec3 artEffect(vec3 c, vec2 o, vec2 outPx, float edge) {
+// Art effects. outPx = output size in pixels.
+vec3 artEffect(vec3 c, vec2 o, vec2 outPx) {
     float outShort = min(outPx.x, outPx.y);
     float L = dot(c, LUMA);
     if (uEffect == 1) {
@@ -250,9 +250,11 @@ vec3 artEffect(vec3 c, vec2 o, vec2 outPx, float edge) {
         vec2 p = o * outPx;
         vec2 rp = vec2(CS * p.x + CS * p.y, -CS * p.x + CS * p.y) / cell;
         float d = length(fract(rp) - vec2(0.5));
-        float r = 0.6 * sqrt(clamp(1.0 - L, 0.0, 1.0));
-        float ink = 1.0 - smoothstep(r - 0.1, r + 0.1, d);
-        return mix(mix(c, vec3(1.0), 0.6), vec3(0.05), ink);
+        // Colour halftone: dots carry the photo's own colour, so saturated (low-luma) areas stay
+        // colourful instead of turning almost black; dot size still grows with darkness.
+        float r = 0.08 + 0.46 * sqrt(clamp(1.0 - L, 0.0, 1.0));
+        float ink = 1.0 - smoothstep(r - 0.06, r + 0.06, d);
+        return mix(vec3(0.96, 0.95, 0.92), c * 0.92, ink);
     } else if (uEffect == 3) {
         float sh = uEffectAmount * 0.02;
         vec3 base = regrade(textureLod(uSrc, outToSrc(o), 0.0).rgb);
@@ -266,8 +268,15 @@ vec3 artEffect(vec3 c, vec2 o, vec2 outPx, float edge) {
         float lv = mix(2.0, 8.0, uEffectAmount);
         return floor(c * (lv - 1.0) + 0.5) / (lv - 1.0);
     } else if (uEffect == 5) {
-        // Gradient is per screen pixel, so scale by resolution to keep the line weight equal in preview and export.
-        float ink = clamp(edge * (outShort / 1000.0) * mix(8.0, 30.0, uEffectAmount), 0.0, 1.0);
+        // Edges from a slightly blurred source, sampled at a fixed fraction of the short side:
+        // grain and texture noise are ignored, and lines look the same in preview and export.
+        vec2 d = vec2(0.0015 * outShort) / outPx;
+        float lod = lodFor(0.0015);
+        float lx = dot(regrade(textureLod(uSrc, outToSrc(o + vec2(d.x, 0.0)), lod).rgb), LUMA)
+                 - dot(regrade(textureLod(uSrc, outToSrc(o - vec2(d.x, 0.0)), lod).rgb), LUMA);
+        float ly = dot(regrade(textureLod(uSrc, outToSrc(o + vec2(0.0, d.y)), lod).rgb), LUMA)
+                 - dot(regrade(textureLod(uSrc, outToSrc(o - vec2(0.0, d.y)), lod).rgb), LUMA);
+        float ink = smoothstep(0.03, mix(0.3, 0.08, uEffectAmount), abs(lx) + abs(ly));
         return mix(vec3(0.96), vec3(0.08), ink);
     } else if (uEffect == 6) {
         float cell = max(mix(0.005, 0.04, uEffectAmount) * outShort, 1.0);
@@ -380,12 +389,9 @@ void main() {
 
     c = c * (1.0 - 0.2 * uFade) + 0.15 * uFade;
 
-    // Derivatives must run outside any branch; only the sketch effect reads them.
-    float lumaNow = dot(c, LUMA);
-    float edgeMag = length(vec2(dFdx(lumaNow), dFdy(lumaNow)));
     if (uEffect != 0) {
         vec2 effPx = uCropSize * uCanvasSize;
-        c = mix(c, clamp(artEffect(c, o, effPx, edgeMag), 0.0, 1.0), uEffectMix);
+        c = mix(c, clamp(artEffect(c, o, effPx), 0.0, 1.0), uEffectMix);
     }
 
     if (uGrain > 0.0) {
