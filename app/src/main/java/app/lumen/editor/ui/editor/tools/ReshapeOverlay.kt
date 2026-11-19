@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke as DrawStroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import app.lumen.editor.engine.Geometry
 import app.lumen.editor.engine.WarpField
@@ -110,7 +111,8 @@ fun ReshapeOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, selec
     Canvas(modifier.then(gestures)) {
         val b = box(size.width, size.height)
         val st = currentState
-        st.warp.reshapes.forEachIndexed { i, r ->
+        // Regions can reach past the photo; keep their outlines on it.
+        clipRect(b.left, b.top, b.left + b.width, b.top + b.height) { st.warp.reshapes.forEachIndexed { i, r ->
             val isSel = i == currentSelected
             val path = Path()
             for (k in 0..OUTLINE_STEPS) {
@@ -127,6 +129,6 @@ fun ReshapeOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, selec
                 val (cx, cy) = Geometry.sourceToOutput(r.cx, r.cy, preview.width, preview.height, st.crop)
                 if (cx.isFinite() && cy.isFinite()) drawCircle(SELECTED_COLOR, radius = 6f, center = Offset(b.left + cx * b.width, b.top + cy * b.height))
             }
-        }
+        } }
     }
 }

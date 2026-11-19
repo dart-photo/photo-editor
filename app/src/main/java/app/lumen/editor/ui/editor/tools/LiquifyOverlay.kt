@@ -25,6 +25,7 @@ import kotlin.math.abs
 import kotlin.math.min
 
 private const val MAX_POINTS = 600
+private const val HOLD_MS = 80L
 
 @Composable
 fun LiquifyOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: WarpStroke, modifier: Modifier) {
@@ -51,8 +52,14 @@ fun LiquifyOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush
             path.add(at(down.position))
             live = path.toList()
             var cancelled = false
-            do {
-                val event = awaitPointerEvent()
+            // Bloat and pinch keep growing while the finger rests: re-stamp the last point every HOLD_MS.
+            val grows = currentBrush.mode == "bloat" || currentBrush.mode == "pinch"
+            while (true) {
+                val event = if (grows) withTimeoutOrNull(HOLD_MS) { awaitPointerEvent() } else awaitPointerEvent()
+                if (event == null) {
+                    if (path.size < MAX_POINTS) path.add(path.last())
+                    continue
+                }
                 // A second finger means pinch/pan intent, not warping.
                 if (event.changes.size >= 2) { cancelled = true; break }
                 for (c in event.changes) {
@@ -63,7 +70,8 @@ fun LiquifyOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush
                     c.consume()
                 }
                 live = path.toList()
-            } while (event.changes.any { it.pressed })
+                if (event.changes.none { it.pressed }) break
+            }
             live = emptyList()
             if (cancelled) return@awaitEachGesture
             val st = currentState

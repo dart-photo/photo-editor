@@ -4,7 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,8 +23,9 @@ fun ReshapePanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect
     val list = state.warp.reshapes
     // The index can go stale after an undo; treat it as "nothing selected".
     val index = selected?.takeIf { it in list.indices }
+    // Fixed height: selecting or deleting a region must not resize the photo under the finger.
     Column(
-        Modifier.heightIn(max = 270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        Modifier.height(270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (index == null) {

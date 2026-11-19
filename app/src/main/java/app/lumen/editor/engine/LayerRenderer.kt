@@ -29,6 +29,13 @@ import kotlin.math.min
 
 /** Draws overlay layers onto a finished image; shared by preview and export. */
 object LayerRenderer {
+    private const val MASK_MAX = 1024f
+
+    // Mask bitmaps by shape and size; the preview redraws every frame, so do not rebuild them each time.
+    private val maskCache = object : LinkedHashMap<String, Bitmap>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 8
+    }
+
     /** Text block laid out at a given output size, in pixels. */
     private class TextBlock(val layout: StaticLayout, val paint: TextPaint, val textSize: Float, val width: Float, val pad: Float)
 
@@ -279,10 +286,10 @@ object LayerRenderer {
             val alpha = (layer.opacity * 255f).toInt()
             val half = if (layer.mask != "none") maskHalfExtent(layer, width, height, image) else null
             val feather = layer.maskFeather * (half?.let { 2f * min(it.first, it.second) } ?: 0f)
+            val margin = 2f * feather + 1f
             // Content is drawn in isolation so DST_IN can cut it to the mask without touching the photo underneath.
             val maskLayer = if (half != null) {
-                val m = 2f * feather + 1f
-                canvas.saveLayer(-half.first - m, -half.second - m, half.first + m, half.second + m, null)
+                canvas.saveLayer(-half.first - margin, -half.second - margin, half.first + margin, half.second + margin, null)
             } else {
                 -1
             }
@@ -308,7 +315,7 @@ object LayerRenderer {
             }
             canvas.restoreToCount(inner)
             if (half != null) {
-                drawMask(canvas, layer.mask, half.first, half.second, feather)
+                drawMask(canvas, layer.mask, half.first, half.second, feather, margin)
                 canvas.restoreToCount(maskLayer)
             }
             canvas.restoreToCount(saved)
@@ -329,22 +336,41 @@ object LayerRenderer {
         is PaintLayer -> null
     }
 
-    private fun drawMask(canvas: Canvas, mask: String, hw: Float, hh: Float, feather: Float) {
+    /**
+     * Cuts the isolated layer to its mask. DST_IN only touches pixels under what is drawn, so the mask is a
+     * bitmap covering the whole saveLayer area (transparent outside the shape) rather than a bare path.
+     */
+    private fun drawMask(canvas: Canvas, mask: String, hw: Float, hh: Float, feather: Float, margin: Float) {
         val o = LayerMask.outline(mask) ?: return
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.FILL
-            color = Color.BLACK
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-            if (feather > 0f) maskFilter = BlurMaskFilter(feather, BlurMaskFilter.Blur.NORMAL)
+        val fullW = 2f * (hw + margin)
+        val fullH = 2f * (hh + margin)
+        if (!(fullW > 0f && fullH > 0f)) return
+        // Rendered at most MASK_MAX px and scaled up: an export-size layer would otherwise need a huge bitmap.
+        val k = min(1f, MASK_MAX / max(fullW, fullH))
+        val bw = max(1, ceil(fullW * k).toInt())
+        val bh = max(1, ceil(fullH * k).toInt())
+        val key = "$mask|$bw|$bh|${(hw * k).toInt()}|${(hh * k).toInt()}|${(feather * k * 4f).toInt()}"
+        val bmp = synchronized(maskCache) {
+            maskCache.getOrPut(key) {
+                val b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ALPHA_8)
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    color = Color.BLACK
+                    if (feather > 0f) maskFilter = BlurMaskFilter(feather * k, BlurMaskFilter.Blur.NORMAL)
+                }
+                val path = Path()
+                for (i in 0 until o.size / 2) {
+                    val x = (o[i * 2] * 2f * hw + hw + margin) * k
+                    val y = (o[i * 2 + 1] * 2f * hh + hh + margin) * k
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                Canvas(b).drawPath(path, paint)
+                b
+            }
         }
-        val path = Path()
-        for (i in 0 until o.size / 2) {
-            val x = o[i * 2] * 2f * hw
-            val y = o[i * 2 + 1] * 2f * hh
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-        }
-        path.close()
-        canvas.drawPath(path, paint)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+        canvas.drawBitmap(bmp, null, RectF(-hw - margin, -hh - margin, hw + margin, hh + margin), paint)
     }
 
     fun measure(layer: Layer, width: Float, height: Float, image: (String) -> Bitmap?): LayerMath.Extent {

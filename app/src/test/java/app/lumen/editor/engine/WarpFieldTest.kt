@@ -28,6 +28,14 @@ class WarpFieldTest {
         assertEquals(0f, oy(f, 0.98f, 0.98f), 0f)
     }
 
+    @Test fun longPushCarriesContentAlongTheDrag() {
+        val s = WarpStroke(radius = 0.1f, strength = 1f, points = listOf(0.3f, 0.5f, 0.7f, 0.5f))
+        val f = WarpField.build(WarpState(strokes = listOf(s)), 1f)
+        // The pixel where the finger stopped shows content from far back along the drag.
+        assertTrue(ox(f, 0.7f, 0.5f) < -0.25f)
+        assertEquals(0f, oy(f, 0.7f, 0.5f), 1e-3f)
+    }
+
     @Test fun restoreWithFullStrengthClearsOffsets() {
         val push = horizontal()
         val f = WarpField.build(WarpState(strokes = listOf(push, push.copy(mode = "restore"))), 1f)
