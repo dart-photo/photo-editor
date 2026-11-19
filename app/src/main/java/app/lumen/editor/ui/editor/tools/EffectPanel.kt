@@ -1,14 +1,58 @@
 package app.lumen.editor.ui.editor.tools
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.lumen.editor.engine.Effects
 import app.lumen.editor.model.EditState
+import app.lumen.editor.model.EffectState
 import app.lumen.editor.ui.editor.EditorViewModel
+import app.lumen.editor.ui.editor.LabeledSlider
 
 @Composable
 fun EffectPanel(state: EditState, vm: EditorViewModel) {
-    Text("Sắp có", modifier = Modifier.padding(16.dp))
+    val fx = Effects.clamp(state.effect)
+    val current = Effects.byId(fx.id)
+    // Capped height and scrollable so the preview above never shrinks.
+    Column(
+        Modifier.fillMaxWidth().heightIn(max = 270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        LazyRow(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(Effects.all, key = { it.id }) { e ->
+                FilterChip(
+                    selected = e.id == current.id,
+                    // Picking a new effect starts from full strength and a middle amount.
+                    onClick = { vm.applyStep { it.copy(effect = EffectState(e.id)) } },
+                    label = { Text(e.name) },
+                )
+            }
+        }
+        if (current.id != "none") {
+            LabeledSlider(
+                "Cường độ", fx.intensity, 0f..1f,
+                { v -> vm.update { it.copy(effect = it.effect.copy(intensity = v)) } }, vm::commit, reset = 1f,
+            )
+            current.amountLabel?.let { label ->
+                LabeledSlider(
+                    label, fx.amount, 0f..1f,
+                    { v -> vm.update { it.copy(effect = it.effect.copy(amount = v)) } }, vm::commit, reset = 0.5f,
+                )
+            }
+        }
+    }
 }

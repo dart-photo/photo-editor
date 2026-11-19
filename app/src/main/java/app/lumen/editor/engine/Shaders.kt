@@ -15,7 +15,7 @@ void main() {
      * One "develop" pass: geometry (crop / quarter turns / flip / straighten) then
      * dehaze -> texture/clarity/structure -> sharpen -> exposure & white balance (linear) ->
      * levels -> brightness -> light -> contrast -> shadows/highlights -> local points -> HSL ->
-     * selective colour -> vibrance/saturation -> split toning -> curves -> look LUT -> fade -> grain -> vignette.
+     * selective colour -> vibrance/saturation -> split toning -> curves -> look LUT -> fade -> art effect -> grain -> vignette.
      */
     const val DEVELOP = """#version 300 es
 precision highp float;
@@ -89,6 +89,10 @@ uniform vec4 uLocalA[8];
 uniform bool uUseCurve;
 uniform bool uUseLut;
 uniform float uLutMix;
+
+uniform int uEffect;
+uniform float uEffectMix;
+uniform float uEffectAmount;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float HUE_CENTERS[8] = float[8](0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 275.0, 320.0);
@@ -219,6 +223,62 @@ float hash(vec2 p) {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// Colour steps that a re-sampled pixel must still go through (effects that read uSrc elsewhere).
+vec3 regrade(vec3 s) {
+    s = tone(s);
+    s = clamp((s - 0.5) * (1.0 + uContrast) + 0.5, 0.0, 1.0);
+    float l = dot(s, LUMA);
+    return clamp(mix(vec3(l), s, 1.0 + uSaturation), 0.0, 1.0);
+}
+
+// Source UV for an output coordinate; clamped so shifted samples never read outside the image.
+vec2 outToSrc(vec2 p) {
+    return clamp(canvasToSrc((uCropMin + p * uCropSize) * uCanvasSize), vec2(0.0), vec2(1.0));
+}
+
+// Art effects. outPx = output size in pixels; edge = screen-space luma gradient (computed by the caller outside any branch).
+vec3 artEffect(vec3 c, vec2 o, vec2 outPx, float edge) {
+    float outShort = min(outPx.x, outPx.y);
+    float L = dot(c, LUMA);
+    if (uEffect == 1) {
+        vec3 dark = hsv2rgb(vec3(uEffectAmount, 0.7, 0.25));
+        vec3 light = hsv2rgb(vec3(fract(uEffectAmount + 0.5), 0.35, 1.0));
+        return mix(dark, light, L);
+    } else if (uEffect == 2) {
+        float cell = max(mix(0.004, 0.02, uEffectAmount) * outShort, 2.0);
+        const float CS = 0.70710678;
+        vec2 p = o * outPx;
+        vec2 rp = vec2(CS * p.x + CS * p.y, -CS * p.x + CS * p.y) / cell;
+        float d = length(fract(rp) - vec2(0.5));
+        float r = 0.6 * sqrt(clamp(1.0 - L, 0.0, 1.0));
+        float ink = 1.0 - smoothstep(r - 0.1, r + 0.1, d);
+        return mix(mix(c, vec3(1.0), 0.6), vec3(0.05), ink);
+    } else if (uEffect == 3) {
+        float sh = uEffectAmount * 0.02;
+        vec3 base = regrade(textureLod(uSrc, outToSrc(o), 0.0).rgb);
+        float rr = regrade(textureLod(uSrc, outToSrc(o + vec2(sh, 0.0)), 0.0).rgb).r;
+        float bb = regrade(textureLod(uSrc, outToSrc(o - vec2(sh, 0.0)), 0.0).rgb).b;
+        vec3 g = vec3(c.r + (rr - base.r), c.g, c.b + (bb - base.b));
+        float row = floor(o.y * 120.0);
+        g *= 1.0 - 0.12 * hash(vec2(row, 3.0)) * uEffectAmount;
+        return clamp(g, 0.0, 1.0);
+    } else if (uEffect == 4) {
+        float lv = mix(2.0, 8.0, uEffectAmount);
+        return floor(c * (lv - 1.0) + 0.5) / (lv - 1.0);
+    } else if (uEffect == 5) {
+        // Gradient is per screen pixel, so scale by resolution to keep the line weight equal in preview and export.
+        float ink = clamp(edge * (outShort / 1000.0) * mix(8.0, 30.0, uEffectAmount), 0.0, 1.0);
+        return mix(vec3(0.96), vec3(0.08), ink);
+    } else if (uEffect == 6) {
+        float cell = max(mix(0.005, 0.04, uEffectAmount) * outShort, 1.0);
+        vec2 centre = (floor(o * outPx / cell) + 0.5) * cell / outPx;
+        return regrade(textureLod(uSrc, outToSrc(min(centre, vec2(1.0))), lodFor(cell / outShort)).rgb);
+    } else if (uEffect == 7) {
+        return regrade(textureLod(uSrc, outToSrc(vec2(min(o.x, 1.0 - o.x), o.y)), 0.0).rgb);
+    }
+    return c;
+}
+
 void main() {
     // o: output coordinate, origin top-left.
     vec2 o = vec2(vUv.x, uOffscreen ? vUv.y : 1.0 - vUv.y);
@@ -319,6 +379,14 @@ void main() {
     if (uUseLut) c = mix(c, sampleLut(c), uLutMix);
 
     c = c * (1.0 - 0.2 * uFade) + 0.15 * uFade;
+
+    // Derivatives must run outside any branch; only the sketch effect reads them.
+    float lumaNow = dot(c, LUMA);
+    float edgeMag = length(vec2(dFdx(lumaNow), dFdy(lumaNow)));
+    if (uEffect != 0) {
+        vec2 effPx = uCropSize * uCanvasSize;
+        c = mix(c, clamp(artEffect(c, o, effPx, edgeMag), 0.0, 1.0), uEffectMix);
+    }
 
     if (uGrain > 0.0) {
         // Grain cells are sized against the short side of the output, so the pattern
