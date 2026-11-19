@@ -61,10 +61,18 @@ fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage:
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
     var drafts by remember { mutableStateOf<List<Draft>>(emptyList()) }
-    var toDelete by remember { mutableStateOf<Draft?>(null) }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pendingDelete by remember { mutableStateOf<Set<String>?>(null) }
+    var storageBytes by remember { mutableStateOf(0L) }
+    var damaged by remember { mutableStateOf<List<String>>(emptyList()) }
     var importing by remember { mutableStateOf(false) }
 
-    LaunchedEffect(refresh) { drafts = store.list() }
+    LaunchedEffect(Unit) { store.cleanOrphanSources() }
+    LaunchedEffect(refresh) {
+        drafts = store.list()
+        damaged = store.damaged()
+        storageBytes = store.storageBytes()
+    }
 
     val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -116,7 +124,48 @@ fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage:
                 Text("Ghép ảnh")
             }
         }
-        Text("Bản nháp", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        if (selected.isEmpty()) {
+            Text("Bản nháp", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${drafts.size} bản nháp · ${formatMb(storageBytes)}",
+                    color = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = {
+                    scope.launch {
+                        val freed = store.cleanOrphanSources()
+                        Toast.makeText(context, "Đã giải phóng ${formatMb(freed)}", Toast.LENGTH_SHORT).show()
+                        refresh++
+                    }
+                }) { Text("Dọn bộ nhớ") }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Đã chọn ${selected.size}", style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.weight(1f))
+                if (selected.size == 1) {
+                    TextButton(onClick = {
+                        val id = selected.first()
+                        scope.launch {
+                            if (store.duplicate(id) == null) {
+                                Toast.makeText(context, "Không nhân bản được bản nháp", Toast.LENGTH_SHORT).show()
+                            }
+                            selected = emptySet()
+                            refresh++
+                        }
+                    }) { Text("Nhân bản") }
+                }
+                TextButton(onClick = { pendingDelete = selected }) { Text("Xoá") }
+                TextButton(onClick = { selected = emptySet() }) { Text("Huỷ") }
+            }
+        }
+        if (damaged.isNotEmpty()) {
+            Text(
+                "${damaged.size} bản nháp bị hỏng và đã được giữ lại dưới dạng tệp .bad.",
+                color = Color(0xFFFFB74D),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         if (drafts.isEmpty()) {
             Text("Chưa có bản nháp. Mọi thay đổi được tự lưu.", color = Color.White.copy(alpha = 0.5f), modifier = Modifier.padding(top = 8.dp))
         }
@@ -138,12 +187,26 @@ fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage:
                         .aspectRatio(1f)
                         .background(Color(0xFF26262A))
                         .combinedClickable(
-                            onClick = { if (d.kind == DraftKind.Edit) onOpenEditor(d.id) else onOpenCollage(d.id) },
-                            onLongClick = { toDelete = d },
+                            onClick = {
+                                when {
+                                    selected.isNotEmpty() -> selected = if (d.id in selected) selected - d.id else selected + d.id
+                                    d.kind == DraftKind.Edit -> onOpenEditor(d.id)
+                                    else -> onOpenCollage(d.id)
+                                }
+                            },
+                            onLongClick = { selected = selected + d.id },
                         ),
                     contentAlignment = Alignment.BottomStart,
                 ) {
                     thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                    if (d.id in selected) {
+                        Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.25f)))
+                        Text(
+                            "✓",
+                            color = Color.White,
+                            modifier = Modifier.align(Alignment.TopEnd).background(MaterialTheme.colorScheme.primary).padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                     Text(
                         if (d.kind == DraftKind.Edit) "Chỉnh" else "Ghép",
                         color = Color.White,
@@ -155,21 +218,24 @@ fun HomeScreen(store: DraftStore, onOpenEditor: (String) -> Unit, onOpenCollage:
         }
     }
 
-    toDelete?.let { d ->
+    pendingDelete?.let { ids ->
         AlertDialog(
-            onDismissRequest = { toDelete = null },
+            onDismissRequest = { pendingDelete = null },
             title = { Text("Xoá bản nháp?") },
-            text = { Text("Bản nháp và bản sao ảnh trong app sẽ bị xoá. Ảnh gốc trong thư viện và ảnh đã lưu không bị ảnh hưởng.") },
+            text = { Text("Xoá ${ids.size} bản nháp? Ảnh gốc trong thư viện và ảnh đã lưu không bị ảnh hưởng.") },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
-                        store.delete(d)
-                        toDelete = null
+                        store.deleteAll(ids)
+                        pendingDelete = null
+                        selected = emptySet()
                         refresh++
                     }
                 }) { Text("Xoá") }
             },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Huỷ") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Huỷ") } },
         )
     }
 }
+
+private fun formatMb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576.0)
