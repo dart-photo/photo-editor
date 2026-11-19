@@ -239,6 +239,12 @@ class EditRenderer {
         GLES30.glUniform1i(loc("uUseLut"), if (s.filter.id == "none") 0 else 1)
         GLES30.glUniform1f(loc("uLutMix"), s.filter.intensity)
 
+        // Clamp here too: a draft from a newer build may hold an unknown id or NaN strength.
+        val fx = Effects.clamp(s.effect)
+        GLES30.glUniform1i(loc("uEffect"), Effects.byId(fx.id).code)
+        GLES30.glUniform1f(loc("uEffectMix"), fx.intensity)
+        GLES30.glUniform1f(loc("uEffectAmount"), fx.amount)
+
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glEnableVertexAttribArray(0)
         GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, quad)
