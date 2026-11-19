@@ -7,9 +7,12 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import app.lumen.editor.model.FrameState
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
@@ -17,6 +20,9 @@ import kotlin.math.min
 object FrameRenderer {
     private const val BLUR_LONG_SIDE = 64
     private const val BLUR_DIM = 0x26000000    // 15% black
+    private const val EDGE_LONG_SIDE = 128
+    private const val EDGE_STRIP_PX = 2
+    private const val MAX_MIRROR_TILES = 64    // per axis; beyond it the flat colour underneath shows, to bound draw calls
     private const val SHADOW_COLOR = 0x59000000    // 35% black
 
     fun apply(image: Bitmap, frame: FrameState): Bitmap {
@@ -81,7 +87,69 @@ object FrameRenderer {
                 // Never recycle the input; the intermediates are ours.
                 for (b in listOf(cur, small, mid, tiny)) if (b !== image && !b.isRecycled) b.recycle()
             }
+            "mirror" -> drawMirror(canvas, paint, image, f, lay)
+            "edge" -> drawEdge(canvas, paint, image, w, h, lay)
             else -> canvas.drawColor(f.color.toInt())
         }
+    }
+
+    /** Tiles the photo outward with alternating flips; the canvas does the flipping so no extra bitmap is allocated. */
+    private fun drawMirror(canvas: Canvas, paint: Paint, image: Bitmap, f: FrameState, lay: FrameMath.Layout) {
+        canvas.drawColor(f.color.toInt())
+        val iw = lay.imageW
+        val ih = lay.imageH
+        val dest = RectF(lay.left.toFloat(), lay.top.toFloat(), (lay.left + iw).toFloat(), (lay.top + ih).toFloat())
+        val minI = max(floor(-lay.left.toDouble() / iw).toInt(), -MAX_MIRROR_TILES)
+        val maxI = min(ceil((lay.canvasW - lay.left).toDouble() / iw).toInt(), MAX_MIRROR_TILES)
+        val minJ = max(floor(-lay.top.toDouble() / ih).toInt(), -MAX_MIRROR_TILES)
+        val maxJ = min(ceil((lay.canvasH - lay.top).toDouble() / ih).toInt(), MAX_MIRROR_TILES)
+        for (j in minJ until maxJ) for (i in minI until maxI) {
+            val sc = canvas.save()
+            // Tile (i, j) is the photo shifted by whole sizes; odd tiles are flipped about their own centre.
+            canvas.translate(i * iw.toFloat(), j * ih.toFloat())
+            canvas.scale(if (i % 2 != 0) -1f else 1f, if (j % 2 != 0) -1f else 1f, dest.centerX(), dest.centerY())
+            canvas.drawBitmap(image, null, dest, paint)
+            canvas.restoreToCount(sc)
+        }
+    }
+
+    /** Stretches the outermost pixels outward on a small bitmap, blurs it by down/up scaling, then draws it full size. */
+    private fun drawEdge(canvas: Canvas, paint: Paint, image: Bitmap, w: Float, h: Float, lay: FrameMath.Layout) {
+        var cur = image
+        while (max(cur.width, cur.height) > EDGE_LONG_SIDE * 2) {
+            val next = Bitmap.createScaledBitmap(cur, max(1, cur.width / 2), max(1, cur.height / 2), true)
+            if (cur !== image) cur.recycle()
+            cur = next
+        }
+        val k = EDGE_LONG_SIDE.toFloat() / max(lay.canvasW, lay.canvasH).coerceAtLeast(1)
+        val sw = max(1, (lay.canvasW * k).toInt())
+        val sh = max(1, (lay.canvasH * k).toInt())
+        val small = Bitmap.createBitmap(sw, sh, Bitmap.Config.ARGB_8888)
+        val sc = Canvas(small)
+        val l = lay.left * k
+        val t = lay.top * k
+        val r = (lay.left + lay.imageW) * k
+        val b = (lay.top + lay.imageH) * k
+        val cw = cur.width
+        val ch = cur.height
+        val tx = min(EDGE_STRIP_PX, cw)
+        val ty = min(EDGE_STRIP_PX, ch)
+        val p = Paint(Paint.FILTER_BITMAP_FLAG)
+        fun strip(src: Rect, dst: RectF) { if (dst.width() > 0f && dst.height() > 0f) sc.drawBitmap(cur, src, dst, p) }
+        strip(Rect(0, 0, cw, ch), RectF(l, t, r, b))
+        strip(Rect(0, 0, tx, ch), RectF(0f, t, l, b))
+        strip(Rect(cw - tx, 0, cw, ch), RectF(r, t, sw.toFloat(), b))
+        strip(Rect(0, 0, cw, ty), RectF(l, 0f, r, t))
+        strip(Rect(0, ch - ty, cw, ch), RectF(l, b, r, sh.toFloat()))
+        strip(Rect(0, 0, tx, ty), RectF(0f, 0f, l, t))
+        strip(Rect(cw - tx, 0, cw, ty), RectF(r, 0f, sw.toFloat(), t))
+        strip(Rect(0, ch - ty, tx, ch), RectF(0f, b, l, sh.toFloat()))
+        strip(Rect(cw - tx, ch - ty, cw, ch), RectF(r, b, sw.toFloat(), sh.toFloat()))
+        val quarter = Bitmap.createScaledBitmap(small, max(1, sw / 4), max(1, sh / 4), true)
+        val mid = Bitmap.createScaledBitmap(quarter, quarter.width * 2, quarter.height * 2, true)
+        val big = Bitmap.createScaledBitmap(mid, mid.width * 2, mid.height * 2, true)
+        canvas.drawBitmap(big, null, RectF(0f, 0f, w, h), paint)
+        // Never recycle the input; the intermediates are ours.
+        for (bm in listOf(cur, small, quarter, mid, big)) if (bm !== image && !bm.isRecycled) bm.recycle()
     }
 }
