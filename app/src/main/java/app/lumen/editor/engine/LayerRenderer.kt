@@ -277,6 +277,16 @@ object LayerRenderer {
             canvas.translate(layer.cx * width, layer.cy * height)
             canvas.rotate(layer.rotation)
             val alpha = (layer.opacity * 255f).toInt()
+            val half = if (layer.mask != "none") maskHalfExtent(layer, width, height, image) else null
+            val feather = layer.maskFeather * (half?.let { 2f * min(it.first, it.second) } ?: 0f)
+            // Content is drawn in isolation so DST_IN can cut it to the mask without touching the photo underneath.
+            val maskLayer = if (half != null) {
+                val m = 2f * feather + 1f
+                canvas.saveLayer(-half.first - m, -half.second - m, half.first + m, half.second + m, null)
+            } else {
+                -1
+            }
+            val inner = canvas.save()
             when (layer) {
                 is TextLayer -> block(layer, width, height)?.let { b ->
                     val h = b.layout.height.toFloat()
@@ -296,8 +306,45 @@ object LayerRenderer {
                 is PaintLayer -> Unit // handled above
                 is ShapeLayer -> drawShape(canvas, layer, width, height)
             }
+            canvas.restoreToCount(inner)
+            if (half != null) {
+                drawMask(canvas, layer.mask, half.first, half.second, feather)
+                canvas.restoreToCount(maskLayer)
+            }
             canvas.restoreToCount(saved)
         }
+    }
+
+    /** Half size (px) of the layer's own box in its rotated frame; null when a mask does not apply. */
+    private fun maskHalfExtent(layer: Layer, width: Float, height: Float, image: (String) -> Bitmap?): Pair<Float, Float>? = when (layer) {
+        is TextLayer -> if (layer.tile) null else block(layer, width, height)?.let { (it.width / 2f + it.pad) to (it.layout.height / 2f + it.pad) }
+        is ImageLayer -> image(layer.source)?.let { bmp ->
+            val w = layer.scale * width
+            (w / 2f) to (w * bmp.height / bmp.width / 2f)
+        }
+        is ShapeLayer -> {
+            val w = layer.scale * width
+            (w / 2f) to (w / layer.aspect / 2f)
+        }
+        is PaintLayer -> null
+    }
+
+    private fun drawMask(canvas: Canvas, mask: String, hw: Float, hh: Float, feather: Float) {
+        val o = LayerMask.outline(mask) ?: return
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.BLACK
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+            if (feather > 0f) maskFilter = BlurMaskFilter(feather, BlurMaskFilter.Blur.NORMAL)
+        }
+        val path = Path()
+        for (i in 0 until o.size / 2) {
+            val x = o[i * 2] * 2f * hw
+            val y = o[i * 2 + 1] * 2f * hh
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        canvas.drawPath(path, paint)
     }
 
     fun measure(layer: Layer, width: Float, height: Float, image: (String) -> Bitmap?): LayerMath.Extent {
