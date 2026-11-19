@@ -342,7 +342,62 @@ vec3 artEffect(vec3 c, vec2 o, vec2 outPx) {
 
 // >>> region block (batch 8 task 1): its uniforms (texture unit 5 allowed) and regionFx only.
 // c: toned colour; uv: source uv (after warp); o: unstretched output coordinate.
-vec3 regionFx(vec3 c, vec2 uv, vec2 o) { return c; }
+uniform int uRegionN;
+uniform int uRegionKind[4];     // 0 radial, 1 linear, 2 brush
+uniform vec4 uRegionGeo[4];     // radial: centre xy + radii zw (short sides); linear: start xy + end zw (source uv)
+uniform vec4 uRegionP[4];       // rotation (radians), feather, invert (0/1), unused
+uniform vec4 uRegionA[4];       // exposure, contrast, highlights, shadows
+uniform vec4 uRegionB[4];       // saturation, temperature, tint, clarity
+uniform sampler2D uRegionMask;  // unit 5: brush masks, channel i = region i (source uv)
+
+// Same formula as RegionMask.weight (keep in sync).
+float regionWeight(int i, vec2 uv) {
+    vec4 g = uRegionGeo[i];
+    vec2 sc = uSrcSize / uShort;
+    float w;
+    if (uRegionKind[i] == 2) {
+        w = texture(uRegionMask, uv)[i];
+    } else if (uRegionKind[i] == 1) {
+        vec2 a = (uv - g.xy) * sc;
+        vec2 d = (g.zw - g.xy) * sc;
+        float len = max(length(d), 0.01);
+        float t = dot(a, d) / (len * len);
+        w = 1.0 - smoothstep(0.0, 1.0, t);
+    } else {
+        vec2 d = (uv - g.xy) * sc;
+        float ca = cos(uRegionP[i].x);
+        float sa = sin(uRegionP[i].x);
+        vec2 l = vec2(ca * d.x + sa * d.y, -sa * d.x + ca * d.y) / max(g.zw, vec2(0.02));
+        w = 1.0 - smoothstep(1.0, 1.0 + max(uRegionP[i].y, 0.01), length(l));
+    }
+    return uRegionP[i].z > 0.5 ? 1.0 - w : w;
+}
+
+vec3 regionFx(vec3 c, vec2 uv, vec2 o) {
+    if (uRegionN <= 0) return c;
+    for (int i = 0; i < 4; i++) {
+        if (i >= uRegionN) break;
+        float w = regionWeight(i, uv);
+        if (w <= 0.0005) continue;
+        vec4 a = uRegionA[i];
+        vec4 b = uRegionB[i];
+        if (b.w != 0.0) {
+            // Local contrast against the blurred, toned neighbourhood (same idea as the clarity band of the detail block).
+            float dMid = dot(c, LUMA) - dot(tone(textureLod(uSrc, uv, lodFor(0.02)).rgb), LUMA);
+            float midtone = 1.0 - abs(2.0 * dot(c, LUMA) - 1.0) * 0.6;
+            c = clamp(c + dMid * b.w * w * midtone * 1.5, 0.0, 1.0);
+        }
+        c = clamp(c * exp2(a.x * w), 0.0, 1.0);
+        c = clamp((c - 0.5) * (1.0 + a.y * w) + 0.5, 0.0, 1.0);
+        float l = dot(c, LUMA);
+        c += a.w * 0.35 * w * (1.0 - smoothstep(0.0, 0.5, l)) + a.z * 0.35 * w * smoothstep(0.5, 1.0, l);
+        c = clamp(c, 0.0, 1.0);
+        l = dot(c, LUMA);
+        c = clamp(mix(vec3(l), c, 1.0 + b.x * w), 0.0, 1.0);
+        c = clamp(c * vec3(1.0 + 0.15 * b.y * w, 1.0 - 0.12 * b.z * w, 1.0 - 0.15 * b.y * w), 0.0, 1.0);
+    }
+    return c;
+}
 // <<< region block
 
 // >>> wheel block (batch 8 task 2): its uniforms and wheelFx only.
