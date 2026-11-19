@@ -34,6 +34,36 @@ class PresetStoreTest {
         assertTrue(PresetStore(dir).list().isEmpty())
     }
 
+    @Test fun exportThenImportRoundTrips() {
+        val a = PresetStore(tmp.newFolder())
+        val p = a.save("Ấm", EditState(adjust = Adjustments(exposure = 0.4f), filter = FilterState("film", 0.5f)))
+        val b = PresetStore(tmp.newFolder())
+        val q = b.importJson(a.exportJson(p)).getOrThrow()
+        assertTrue(q.id != p.id)
+        assertEquals(p.copy(id = q.id), q)
+        assertEquals(listOf(q), b.list())
+    }
+
+    @Test fun importRejectsBadInput() {
+        val s = PresetStore(tmp.newFolder())
+        val bad = listOf(
+            "", "{", "{\"name\":\"x\"}", "{\"lumenPreset\":2,\"name\":\"x\"}", "[1]",
+            "{\"lumenPreset\":1,\"name\":\"" + "a".repeat(MAX_IMPORT_BYTES) + "\"}",
+        )
+        bad.forEach { assertTrue("should fail: ${it.take(30)}", s.importJson(it).isFailure) }
+        assertTrue(s.list().isEmpty())
+    }
+
+    @Test fun importDropsUnknownUserLutAndRenamesDuplicates() {
+        val s = PresetStore(tmp.newFolder())
+        val text = "{\"lumenPreset\":1,\"name\":\"Ấm\",\"filter\":{\"id\":\"user:abc\",\"intensity\":0.7}}"
+        val first = s.importJson(text).getOrThrow()
+        assertEquals("none", first.filter.id)
+        assertEquals("Ấm", first.name)
+        assertEquals("Ấm (2)", s.importJson(text).getOrThrow().name)
+        assertEquals("user:abc", s.importJson(text) { true }.getOrThrow().filter.id)
+    }
+
     @Test fun favouritesToggle() {
         val s = PresetStore(tmp.newFolder())
         assertEquals(setOf("film"), s.toggleFavourite("film"))

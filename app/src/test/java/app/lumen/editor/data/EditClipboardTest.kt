@@ -1,0 +1,55 @@
+package app.lumen.editor.data
+
+import app.lumen.editor.model.Adjustments
+import app.lumen.editor.model.CropState
+import app.lumen.editor.model.EditState
+import app.lumen.editor.model.FilterState
+import app.lumen.editor.model.MosaicState
+import app.lumen.editor.model.TextLayer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class EditClipboardTest {
+    @Before @After fun reset() = EditClipboard.clear()
+
+    @Test fun pasteBeforeCopyIsNoOp() {
+        val target = EditState(adjust = Adjustments(exposure = 0.3f))
+        assertFalse(EditClipboard.hasContent)
+        assertEquals(target, EditClipboard.paste(target))
+    }
+
+    @Test fun pasteTakesColourGroupsAndKeepsTargetGeometryLayersMosaic() {
+        val src = EditState(
+            adjust = Adjustments(exposure = 0.5f), filter = FilterState("film", 0.4f),
+            crop = CropState(quarterTurns = 3),
+        )
+        EditClipboard.copy(src)
+        assertTrue(EditClipboard.hasContent)
+        val target = EditState(
+            crop = CropState(quarterTurns = 1),
+            layers = listOf(TextLayer(id = "t", text = "x")),
+            mosaic = MosaicState(style = "blur"),
+        )
+        val out = EditClipboard.paste(target)
+        assertEquals(0.5f, out.adjust.exposure)
+        assertEquals(src.curves, out.curves)
+        assertEquals(src.hsl, out.hsl)
+        assertEquals(src.splitTone, out.splitTone)
+        assertEquals(src.selective, out.selective)
+        assertEquals("film", out.filter.id)
+        assertEquals(target.crop, out.crop)
+        assertEquals(target.localPoints, out.localPoints)
+        assertEquals(target.layers, out.layers)
+        assertEquals(target.mosaic, out.mosaic)
+    }
+
+    @Test fun clearEmptiesClipboard() {
+        EditClipboard.copy(EditState())
+        EditClipboard.clear()
+        assertFalse(EditClipboard.hasContent)
+    }
+}
