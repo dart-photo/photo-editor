@@ -68,6 +68,7 @@ class EditRenderer {
         uploadedCurves = null
         uploadedLook = null
         maxTextureSize = GlUtil.maxTextureSize()
+        RegionUniforms.onContextCreated()
     }
 
     fun drawToScreen(viewW: Int, viewH: Int) {
@@ -266,6 +267,8 @@ class EditRenderer {
         // Each binder owns its own uniforms (declared in its marked block of Shaders.DEVELOP).
         LensUniforms.bind(::loc, s, srcW, srcH)
         LightUniforms.bind(::loc, s, srcW, srcH)
+        RegionUniforms.bind(::loc, s, srcW, srcH)
+        WheelUniforms.bind(::loc, s)
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glEnableVertexAttribArray(0)

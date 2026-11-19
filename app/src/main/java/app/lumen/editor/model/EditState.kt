@@ -23,6 +23,7 @@ data class EditState(
     val warp: WarpState = WarpState(),
     val clone: CloneState = CloneState(),
     val light: LightState = LightState(),
+    val regions: List<MaskedRegion> = emptyList(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -240,6 +241,9 @@ data class SplitTone(
     val highlightHue: Float = 0.1f,
     val highlightAmount: Float = 0f,
     val balance: Float = 0f,
+    /** Third wheel (01 §1.5): tint for the midtones; handled by the shader's wheel block, not by isIdentity. */
+    val midHue: Float = 0.08f,
+    val midAmount: Float = 0f,
 ) {
     val isIdentity get() = shadowAmount == 0f && highlightAmount == 0f
 }
@@ -385,3 +389,34 @@ data class SpotLight(val x: Float, val y: Float, val radius: Float = 0.2f, val e
 /** Procedural light leak or lens flare ("none" = off) anchored at (x, y). */
 @Serializable
 data class LeakLight(val id: String = "none", val intensity: Float = 0.6f, val x: Float = 0.85f, val y: Float = 0.15f)
+
+/**
+ * Local mask (01 §1.7): colour adjustments limited to a radial, linear or brushed area. Positions in SOURCE uv.
+ * radial: ellipse at (x, y) with radii rx, ry (fractions of the source short side) and [rotation] degrees; full inside, fading over [feather].
+ * linear: full effect at (x, y), fading to none at (x2, y2).
+ * brush: painted [strokes] (Stroke.points in SOURCE uv, width a fraction of the source short side).
+ */
+@Serializable
+data class MaskedRegion(
+    val kind: String = "radial",
+    val x: Float = 0.5f,
+    val y: Float = 0.5f,
+    val x2: Float = 0.5f,
+    val y2: Float = 0.8f,
+    val rx: Float = 0.25f,
+    val ry: Float = 0.25f,
+    val rotation: Float = 0f,
+    val feather: Float = 0.5f,
+    val invert: Boolean = false,
+    val strokes: List<Stroke> = emptyList(),
+    val exposure: Float = 0f,
+    val contrast: Float = 0f,
+    val highlights: Float = 0f,
+    val shadows: Float = 0f,
+    val saturation: Float = 0f,
+    val temperature: Float = 0f,
+    val tint: Float = 0f,
+    val clarity: Float = 0f,
+) {
+    companion object { const val MAX = 4 }
+}

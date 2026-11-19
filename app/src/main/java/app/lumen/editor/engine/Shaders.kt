@@ -340,6 +340,15 @@ vec3 artEffect(vec3 c, vec2 o, vec2 outPx) {
     return c;
 }
 
+// >>> region block (batch 8 task 1): its uniforms (texture unit 5 allowed) and regionFx only.
+// c: toned colour; uv: source uv (after warp); o: unstretched output coordinate.
+vec3 regionFx(vec3 c, vec2 uv, vec2 o) { return c; }
+// <<< region block
+
+// >>> wheel block (batch 8 task 2): its uniforms and wheelFx only.
+vec3 wheelFx(vec3 c) { return c; }
+// <<< wheel block
+
 // >>> light block (batch 7 task 1): its uniforms and lightFx only.
 // c: graded colour; o: unstretched output coordinate; uv: source uv.
 uniform bool uLightOn;
@@ -545,6 +554,7 @@ void main() {
     }
 
     if (uLocalCount > 0) c = applyLocal(c, uv);
+    c = regionFx(c, uv, o);
 
     if (uUseHsl) c = applyHsl(c);
     if (uSelActive) c = applySelective(c);
@@ -564,6 +574,7 @@ void main() {
         c += (sc - dot(sc, LUMA)) * ws * uSplitAmount.x * 0.3 + (hc - dot(hc, LUMA)) * wh * uSplitAmount.y * 0.3;
         c = clamp(c, 0.0, 1.0);
     }
+    c = wheelFx(c);
 
     if (uUseCurve) {
         vec3 t = c * (255.0 / 256.0) + 0.5 / 256.0;
