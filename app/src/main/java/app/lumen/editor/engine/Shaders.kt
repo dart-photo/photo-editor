@@ -25,6 +25,11 @@ out vec4 fragColor;
 uniform sampler2D uSrc;
 uniform sampler2D uCurve;
 uniform sampler2D uLut;
+uniform sampler2D uMask;
+
+uniform bool uUseMosaic;
+uniform int uMosaicStyle;
+uniform float uMosaicSize;
 
 uniform bool uOffscreen;
 uniform vec2 uSrcSize;
@@ -251,6 +256,23 @@ void main() {
         vec3 blur = (textureLod(uSrc, uv + vec2(px.x, 0.0), 0.0).rgb + textureLod(uSrc, uv - vec2(px.x, 0.0), 0.0).rgb +
                      textureLod(uSrc, uv + vec2(0.0, px.y), 0.0).rgb + textureLod(uSrc, uv - vec2(0.0, px.y), 0.0).rgb) * 0.25;
         c = clamp(c + (c - blur) * uSharpen * 1.5, 0.0, 1.0);
+    }
+
+    // Cover-up brush: runs after the detail passes (they would re-add the hidden detail) and before every colour step.
+    if (uUseMosaic) {
+        float m = texture(uMask, uv).r;
+        if (m > 0.0) {
+            vec3 cover;
+            if (uMosaicStyle == 0) {
+                // Square cells in source pixels: cell count per axis = size in px / cell px.
+                vec2 cells = max(uSrcSize / max(uMosaicSize * uShort, 1.0), vec2(1.0));
+                vec2 cellIdx = min(floor(uv * cells), cells - vec2(1.0));
+                cover = textureLod(uSrc, (cellIdx + 0.5) / cells, 0.0).rgb;
+            } else {
+                cover = textureLod(uSrc, uv, lodFor(uMosaicSize)).rgb;
+            }
+            c = mix(c, cover, smoothstep(0.35, 0.65, m));
+        }
     }
 
     c = tone(c);
