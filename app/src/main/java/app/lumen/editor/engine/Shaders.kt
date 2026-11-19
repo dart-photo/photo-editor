@@ -36,6 +36,9 @@ uniform int uTurns;
 uniform bool uFlip;
 uniform bool uFlipV;
 uniform float uShort;
+uniform vec2 uPersp;
+uniform float uVigRound;
+uniform float uVigFeather;
 
 uniform float uExposure;
 uniform float uBrightness;
@@ -88,6 +91,12 @@ const float LUT_N = 33.0;
 
 vec2 canvasToSrc(vec2 p) {
     vec2 c = uCanvasSize * 0.5;
+    // Perspective first (same order as Geometry.outputToSource); d stays >= 0.3 inside the canvas.
+    if (uPersp != vec2(0.0)) {
+        vec2 n = (p - c) / c;
+        float pd = max(1.0 + 0.35 * (uPersp.x * n.x + uPersp.y * n.y), 0.05);
+        p = n / pd * c + c;
+    }
     float s = sin(-uAngle);
     float k = cos(-uAngle);
     vec2 d = p - c;
@@ -188,6 +197,19 @@ float lodFor(float fraction) {
     return max(log2(fraction * uShort), 0.0);
 }
 
+// Exposure, white balance, levels and brightness; shared by the pixel and the blurred
+// sample that weights shadows/highlights, so both see the same tonal base.
+vec3 tone(vec3 c) {
+    vec3 lin = pow(c, vec3(2.2));
+    lin *= exp2(uExposure * 2.0);
+    lin *= vec3(1.0 + 0.15 * uTemperature, 1.0 - 0.12 * uTint, 1.0 - 0.15 * uTemperature);
+    c = clamp(pow(max(lin, vec3(0.0)), vec3(1.0 / 2.2)), 0.0, 1.0);
+    float bl = -0.15 * uBlacks;
+    float wl = 1.0 - 0.15 * uWhites;
+    c = clamp((c - bl) / (wl - bl), 0.0, 1.0);
+    return pow(c, vec3(exp2(-uBrightness)));
+}
+
 float hash(vec2 p) {
     return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
@@ -231,24 +253,20 @@ void main() {
         c = clamp(c + (c - blur) * uSharpen * 1.5, 0.0, 1.0);
     }
 
-    vec3 lin = pow(c, vec3(2.2));
-    lin *= exp2(uExposure * 2.0);
-    lin *= vec3(1.0 + 0.15 * uTemperature, 1.0 - 0.12 * uTint, 1.0 - 0.15 * uTemperature);
-    c = clamp(pow(max(lin, vec3(0.0)), vec3(1.0 / 2.2)), 0.0, 1.0);
-
-    float bl = -0.15 * uBlacks;
-    float wl = 1.0 - 0.15 * uWhites;
-    c = clamp((c - bl) / (wl - bl), 0.0, 1.0);
-    c = pow(c, vec3(exp2(-uBrightness)));
+    c = tone(c);
     // Light: lifts shadows and midtones while protecting highlights (and the reverse).
     if (uLight > 0.0) c = 1.0 - pow(1.0 - c, vec3(1.0 + 1.5 * uLight));
     else if (uLight < 0.0) c = pow(c, vec3(1.0 - uLight));
     c = clamp((c - 0.5) * (1.0 + uContrast) + 0.5, 0.0, 1.0);
 
     float L = dot(c, LUMA);
-    c += uShadows * 0.35 * (1.0 - smoothstep(0.0, 0.5, L));
-    c += uHighlights * 0.35 * smoothstep(0.5, 1.0, L);
-    c = clamp(c, 0.0, 1.0);
+    if (uShadows != 0.0 || uHighlights != 0.0) {
+        // Local weighting: use the blurred, toned neighbourhood so large dark/bright areas drive the masks.
+        float Lw = dot(tone(textureLod(uSrc, uv, lodFor(0.04)).rgb), LUMA);
+        c += uShadows * 0.35 * (1.0 - smoothstep(0.0, 0.5, Lw));
+        c += uHighlights * 0.35 * smoothstep(0.5, 1.0, Lw);
+        c = clamp(c, 0.0, 1.0);
+    }
 
     if (uLocalCount > 0) c = applyLocal(c, uv);
 
@@ -290,8 +308,16 @@ void main() {
         c += n * uGrain * 0.2 * (1.0 - 0.6 * abs(2.0 * gl - 1.0));
     }
 
-    float r = length(o - 0.5) * 1.414;
-    c *= 1.0 - uVignette * smoothstep(0.35, 1.0, r);
+    // Vignette shape: roundness -1 rectangle, 0 ellipse following the frame, 1 true circle.
+    vec2 vp = (o - 0.5) * 2.0;
+    vec2 vOut = uCropSize * uCanvasSize;
+    float vAspect = vOut.x / vOut.y;
+    vec2 vq = vAspect >= 1.0 ? vec2(vp.x * vAspect, vp.y) : vec2(vp.x, vp.y / vAspect);
+    float rEllipse = length(vp) * 0.707; // equals the old length(o - 0.5) * 1.414
+    float rRect = max(abs(vp.x), abs(vp.y));
+    float rCircle = length(vq) / 1.414;
+    float r = uVigRound < 0.0 ? mix(rEllipse, rRect, -uVigRound) : mix(rEllipse, rCircle, uVigRound);
+    c *= 1.0 - uVignette * smoothstep(0.35 - 0.25 * uVigFeather, 1.0, r);
 
     fragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
