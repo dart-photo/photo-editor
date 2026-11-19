@@ -39,6 +39,9 @@ class EditRenderer {
     private var srcH = 0
     private var uploadedCurves: CurvesState? = null
     private var uploadedLook: String? = null
+    private var maskTex = 0
+    private var uploadedMosaic: List<app.lumen.editor.model.Stroke>? = null
+    private var uploadedMaskAspect = 0f
 
     fun setBitmap(b: Bitmap) {
         bitmap = b
@@ -52,6 +55,9 @@ class EditRenderer {
         srcTex = GlUtil.newTexture(mipmap = true)
         curveTex = GlUtil.newTexture(linear = false)
         lutTex = GlUtil.newTexture()
+        maskTex = GlUtil.newTexture()
+        uploadedMosaic = null
+        uploadedMaskAspect = 0f
         uploadedVersion = -1
         uploadedCurves = null
         uploadedLook = null
@@ -141,6 +147,16 @@ class EditRenderer {
             uploadedLook = s.filter.id
         }
 
+        val mosaic = MosaicMask.clamp(s.mosaic)
+        val useMosaic = s.mosaic.strokes.isNotEmpty()
+        val maskAspect = srcW.toFloat() / srcH.coerceAtLeast(1)
+        // Reference compare like the curve/LUT uploads; the aspect matters because the mask is stamped round in image space.
+        if (useMosaic && (s.mosaic.strokes !== uploadedMosaic || maskAspect != uploadedMaskAspect)) {
+            uploadMask(MosaicMask.rasterize(s.mosaic.strokes, maskAspect))
+            uploadedMosaic = s.mosaic.strokes
+            uploadedMaskAspect = maskAspect
+        }
+
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, srcTex)
         GLES30.glUniform1i(loc("uSrc"), 0)
@@ -150,6 +166,12 @@ class EditRenderer {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lutTex)
         GLES30.glUniform1i(loc("uLut"), 2)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, maskTex)
+        GLES30.glUniform1i(loc("uMask"), 3)
+        GLES30.glUniform1i(loc("uUseMosaic"), if (useMosaic) 1 else 0)
+        GLES30.glUniform1i(loc("uMosaicStyle"), if (mosaic.style == "blur") 1 else 0)
+        GLES30.glUniform1f(loc("uMosaicSize"), mosaic.size)
 
         setGeometry(s.crop, offscreen)
 
@@ -222,6 +244,19 @@ class EditRenderer {
         GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 0, quad)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisableVertexAttribArray(0)
+    }
+
+    private fun uploadMask(mask: ByteArray) {
+        val buf = ByteBuffer.allocateDirect(mask.size).order(ByteOrder.nativeOrder())
+        buf.put(mask)
+        buf.position(0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, maskTex)
+        // Single-channel rows are not 4-byte aligned in general; the default alignment would shear the mask.
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, MosaicMask.SIZE, MosaicMask.SIZE, 0,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, buf,
+        )
     }
 
     private fun setGeometry(crop: CropState, offscreen: Boolean) {
