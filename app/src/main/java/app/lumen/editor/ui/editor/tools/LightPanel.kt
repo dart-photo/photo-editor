@@ -114,7 +114,7 @@ fun LightPanel(state: EditState, vm: EditorViewModel, target: String?, onTarget:
                 LabeledSlider(
                     "Hướng", a.angle, -180f..180f,
                     { v -> vm.update { s -> s.copy(light = s.light.copy(ambient = s.light.ambient.copy(angle = v))) } },
-                    vm::commit, reset = 45f,
+                    vm::commit, reset = 45f, scale = 1f, unit = "°",
                 )
             }
             "spots" -> {

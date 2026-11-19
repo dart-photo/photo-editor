@@ -52,6 +52,9 @@ fun LabeledSlider(
     onChange: (Float) -> Unit,
     onCommit: () -> Unit,
     reset: Float = 0f,
+    // Shown value = value × scale; angles pass scale 1 and unit "°".
+    scale: Float = 100f,
+    unit: String = "",
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -61,7 +64,7 @@ fun LabeledSlider(
                 modifier = Modifier.clickable { onChange(reset); onCommit() },
             )
             Spacer(Modifier.weight(1f))
-            Text((value * 100).roundToInt().toString(), style = MaterialTheme.typography.bodySmall)
+            Text((value * scale).roundToInt().toString() + unit, style = MaterialTheme.typography.bodySmall)
         }
         Slider(
             value = value,

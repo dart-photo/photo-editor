@@ -38,7 +38,7 @@ fun ReshapePanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect
             LabeledSlider("Thu / Phóng", r.amount, -1f..1f, { v -> set { it.copy(amount = v) } }, vm::commit, reset = 0f)
             LabeledSlider("Rộng", r.rx, 0.03f..0.5f, { v -> set { it.copy(rx = v) } }, vm::commit, reset = 0.15f)
             LabeledSlider("Cao", r.ry, 0.03f..0.5f, { v -> set { it.copy(ry = v) } }, vm::commit, reset = 0.25f)
-            LabeledSlider("Xoay", r.rotation, -180f..180f, { v -> set { it.copy(rotation = v) } }, vm::commit, reset = 0f)
+            LabeledSlider("Xoay", r.rotation, -180f..180f, { v -> set { it.copy(rotation = v) } }, vm::commit, reset = 0f, scale = 1f, unit = "°")
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

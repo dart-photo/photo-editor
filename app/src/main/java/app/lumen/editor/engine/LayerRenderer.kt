@@ -32,8 +32,8 @@ object LayerRenderer {
     private const val MASK_MAX = 1024f
 
     // Mask bitmaps by shape and size; the preview redraws every frame, so do not rebuild them each time.
-    private val maskCache = object : LinkedHashMap<String, Bitmap>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 8
+    private val maskCache = object : LinkedHashMap<String, Bitmap>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 4
     }
 
     /** Text block laid out at a given output size, in pixels. */
@@ -352,7 +352,8 @@ object LayerRenderer {
         val key = "$mask|$bw|$bh|${(hw * k).toInt()}|${(hh * k).toInt()}|${(feather * k * 4f).toInt()}"
         val bmp = synchronized(maskCache) {
             maskCache.getOrPut(key) {
-                val b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ALPHA_8)
+                // ARGB, not ALPHA_8: the software canvas (export, thumbnails) ignored DST_IN for an A8 bitmap.
+                val b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.FILL
                     color = Color.BLACK
