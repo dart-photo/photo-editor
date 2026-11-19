@@ -174,6 +174,8 @@ class EditRenderer {
         GLES30.glUniform1f(loc("uClarity"), a.clarity)
         GLES30.glUniform1f(loc("uStructure"), a.structure)
         GLES30.glUniform1f(loc("uGrain"), a.grain)
+        GLES30.glUniform1f(loc("uVigRound"), a.vignetteRoundness)
+        GLES30.glUniform1f(loc("uVigFeather"), a.vignetteFeather)
 
         val t = s.splitTone
         GLES30.glUniform1i(loc("uUseSplit"), if (t.isIdentity) 0 else 1)
@@ -229,6 +231,7 @@ class EditRenderer {
         GLES30.glUniform2f(loc("uCanvasSize"), canvas.width, canvas.height)
         GLES30.glUniform2f(loc("uCropMin"), crop.left, crop.top)
         GLES30.glUniform2f(loc("uCropSize"), crop.width, crop.height)
+        GLES30.glUniform2f(loc("uPersp"), crop.perspectiveH, crop.perspectiveV)
         GLES30.glUniform1f(loc("uAngle"), Math.toRadians(crop.straighten.toDouble()).toFloat())
         GLES30.glUniform1i(loc("uTurns"), ((crop.quarterTurns % 4) + 4) % 4)
         GLES30.glUniform1i(loc("uFlip"), if (crop.flipH) 1 else 0)

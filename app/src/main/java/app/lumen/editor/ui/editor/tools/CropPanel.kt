@@ -41,6 +41,7 @@ import app.lumen.editor.model.AdjustKey
 import app.lumen.editor.model.CurveChannel
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.HslBand
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
@@ -91,7 +92,7 @@ fun CropPanel(state: EditState, canvas: Geometry.Size?, vm: EditorViewModel) {
             }) { Text("Xoay 90°") }
             OutlinedButton(onClick = { vm.applyStep { s -> s.copy(crop = s.crop.copy(flipH = !s.crop.flipH)) } }) { Text("Lật ngang") }
             OutlinedButton(onClick = { vm.applyStep { s -> s.copy(crop = s.crop.copy(flipV = !s.crop.flipV)) } }) { Text("Lật dọc") }
-            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(crop = s.crop.copy(left = 0f, top = 0f, right = 1f, bottom = 1f, aspect = null, straighten = 0f)) } }) { Text("Đặt lại") }
+            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(crop = s.crop.copy(left = 0f, top = 0f, right = 1f, bottom = 1f, aspect = null, straighten = 0f, perspectiveH = 0f, perspectiveV = 0f)) } }) { Text("Đặt lại") }
         }
         LabeledSlider(
             label = "Chỉnh thẳng",
@@ -100,10 +101,37 @@ fun CropPanel(state: EditState, canvas: Geometry.Size?, vm: EditorViewModel) {
             onChange = { v ->
                 val c = canvas ?: return@LabeledSlider
                 val deg = v * 45f
-                val (w, h) = Geometry.straightenCrop(c, deg)
+                val (w, h) = safeCrop(c, deg, crop.perspectiveH, crop.perspectiveV)
                 vm.update { s -> s.copy(crop = s.crop.copy(straighten = deg, aspect = null, left = (1 - w) / 2, right = (1 + w) / 2, top = (1 - h) / 2, bottom = (1 + h) / 2)) }
             },
             onCommit = vm::commit,
         )
+        LabeledSlider(
+            label = "Phối cảnh ngang",
+            value = crop.perspectiveH,
+            range = -1f..1f,
+            onChange = { v -> setPerspective(vm, canvas, crop.straighten, v, crop.perspectiveV) },
+            onCommit = vm::commit,
+        )
+        LabeledSlider(
+            label = "Phối cảnh dọc",
+            value = crop.perspectiveV,
+            range = -1f..1f,
+            onChange = { v -> setPerspective(vm, canvas, crop.straighten, crop.perspectiveH, v) },
+            onCommit = vm::commit,
+        )
     }
+}
+
+/** Largest centred crop without black corners: straighten fit, shrunk by the perspective factor. */
+private fun safeCrop(canvas: Geometry.Size, straighten: Float, h: Float, v: Float): Pair<Float, Float> {
+    val (w, hh) = Geometry.straightenCrop(canvas, straighten)
+    val f = 1f / (1f + 0.35f * (abs(h) + abs(v)))
+    return w * f to hh * f
+}
+
+private fun setPerspective(vm: EditorViewModel, canvas: Geometry.Size?, straighten: Float, h: Float, v: Float) {
+    val c = canvas ?: return
+    val (w, hh) = safeCrop(c, straighten, h, v)
+    vm.update { s -> s.copy(crop = s.crop.copy(perspectiveH = h, perspectiveV = v, aspect = null, left = (1 - w) / 2, right = (1 + w) / 2, top = (1 - hh) / 2, bottom = (1 + hh) / 2)) }
 }
