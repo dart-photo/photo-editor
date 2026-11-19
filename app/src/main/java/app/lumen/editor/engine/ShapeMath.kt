@@ -62,7 +62,8 @@ object ShapeMath {
         "heart" -> HEART.copyOf()
         "arrow" -> ARROW.copyOf()
         "line" -> LINE.copyOf()
-        else -> RECT.copyOf()
+        // Drafts from a newer build may name a sticker we lack; rect keeps them drawable.
+        else -> (if (shape.startsWith("sticker:")) StickerPack.byId(shape.removePrefix("sticker:"))?.outline?.copyOf() else null) ?: RECT.copyOf()
     }
 
     /** Centres (x, y in 0..1) of a staggered watermark grid covering the output; always contains at least one point. */

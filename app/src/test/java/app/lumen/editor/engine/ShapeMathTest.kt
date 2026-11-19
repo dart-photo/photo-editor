@@ -22,6 +22,10 @@ class ShapeMathTest {
         assertEquals(ShapeMath.outline("rect").toList(), ShapeMath.outline("nope").toList())
     }
 
+    @Test fun stickerIdsResolveThroughOutline() {
+        for (st in StickerPack.all) assertEquals(st.id, st.outline.toList(), ShapeMath.outline("sticker:${st.id}").toList())
+    }
+
     @Test fun starHasTenVertices() = assertEquals(20, ShapeMath.outline("star").size)
 
     @Test fun tilesCoverAndStagger() {

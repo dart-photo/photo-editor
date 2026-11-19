@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.engine.LayerMath
 import app.lumen.editor.engine.ShapeMath
+import app.lumen.editor.engine.StickerPack
+import app.lumen.editor.engine.TextStyles
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.PaintLayer
@@ -67,6 +69,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
     }
     val layer = state.layers.firstOrNull { it.id == selected }
     var shapeRow by remember { mutableStateOf(false) }
+    var stickerRow by remember { mutableStateOf(false) }
 
     fun edit(l: Layer) = vm.update { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
     fun step(l: Layer) = vm.applyStep { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
@@ -86,6 +89,20 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }) { Text("Thêm ảnh") }
             OutlinedButton(onClick = { shapeRow = !shapeRow }) { Text("Thêm hình") }
+            OutlinedButton(onClick = { stickerRow = !stickerRow }) { Text("Sticker") }
+        }
+        if (stickerRow) {
+            // Scrolling chip row stands in for a grid so the capped panel height holds.
+            Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StickerPack.all.forEach { st ->
+                    FilterChip(selected = false, onClick = {
+                        val sh = ShapeLayer(id = UUID.randomUUID().toString(), shape = "sticker:${st.id}", fill = 0xFFFFD54F, strokeColor = 0xFF000000, strokeWidth = 0.004f)
+                        vm.applyStep { it.copy(layers = it.layers + sh) }
+                        onSelect(sh.id)
+                        stickerRow = false
+                    }, label = { Text(st.name) })
+                }
+            }
         }
         if (shapeRow) {
             Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -178,6 +195,17 @@ private fun ShapeControls(layer: ShapeLayer, edit: (Layer) -> Unit, step: (Layer
         }
     }
     Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Màu chuyển", style = MaterialTheme.typography.bodySmall)
+        FilterChip(selected = layer.fill2 == 0L, onClick = { step(layer.copy(fill2 = 0L)) }, label = { Text("Không") })
+        TEXT_COLORS.forEach { c ->
+            Row(
+                Modifier.size(32.dp).background(Color(c), CircleShape)
+                    .border(if (layer.fill2 == c) 3.dp else 1.dp, if (layer.fill2 == c) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
+                    .clickable { step(layer.copy(fill2 = c)) },
+            ) {}
+        }
+    }
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Màu viền", style = MaterialTheme.typography.bodySmall)
         TEXT_COLORS.forEach { c ->
             Row(
@@ -209,6 +237,12 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
         FilterChip(selected = layer.italic, onClick = { step(layer.copy(italic = !layer.italic)) }, label = { Text("Nghiêng") })
         listOf(0 to "Trái", 1 to "Giữa", 2 to "Phải").forEach { (a, name) ->
             FilterChip(selected = layer.align == a, onClick = { step(layer.copy(align = a)) }, label = { Text(name) })
+        }
+    }
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Kiểu mẫu", style = MaterialTheme.typography.bodySmall)
+        TextStyles.all.forEach { st ->
+            FilterChip(selected = false, onClick = { step(st.apply(layer)) }, label = { Text(st.name) })
         }
     }
     Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
