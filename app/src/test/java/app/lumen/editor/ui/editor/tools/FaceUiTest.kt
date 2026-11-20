@@ -45,6 +45,11 @@ class FaceUiTest {
         assertEquals(mk, autoBeauty(FaceEdit(index = 1, makeup = mk), 0f).makeup)
     }
 
+    @Test fun autoBeautyKeepsHairline() {
+        assertEquals(0.6f, autoBeauty(FaceEdit(index = 1, hairline = 0.6f), 0.7f).hairline, 0f)
+        assertEquals(-0.3f, autoBeauty(FaceEdit(index = 1, hairline = -0.3f), 0f).hairline, 0f)
+    }
+
     @Test fun applyToAllKeepsEachTargetsMakeup() {
         val a = Makeup(lips = MakeupItem(amount = 0.2f))
         val b = Makeup(blush = MakeupItem(amount = 0.9f))

@@ -25,6 +25,8 @@ internal fun autoBeauty(e: FaceEdit, level: Float): FaceEdit {
         teeth = 0.3f * l,
         slim = 0.25f * l,
         eyeSize = 0.2f * l,
+        // Hairline is a manual reshape, not part of the auto beauty look.
+        hairline = e.hairline,
         // Makeup has its own tool; the auto beauty slider must not wipe it.
         makeup = e.makeup,
     )
