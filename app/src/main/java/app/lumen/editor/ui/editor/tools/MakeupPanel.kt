@@ -34,6 +34,8 @@ import app.lumen.editor.model.MakeupState
 import app.lumen.editor.model.MakeupStroke
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 @Composable
 private fun ChipRow(content: @Composable RowScope.() -> Unit) {
@@ -47,14 +49,15 @@ private fun ChipRow(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 private fun Swatch(argb: Long, selected: Boolean, index: Int, onClick: () -> Unit) {
+    val desc = stringResource(R.string.tb_makeup_color_n, index + 1)
     Box(
         Modifier
             .size(32.dp)
             .clip(CircleShape)
             .background(Color(argb.toInt()))
-            .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.35f), CircleShape)
-            .clickable(onClickLabel = "Chọn màu", onClick = onClick)
-            .semantics { contentDescription = "Màu ${index + 1}" },
+            .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
+            .clickable(onClickLabel = stringResource(R.string.tb_pick_color), onClick = onClick)
+            .semantics { contentDescription = desc },
     )
 }
 
@@ -80,12 +83,13 @@ fun MakeupPanel(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (faces == null) {
+            val findingDesc = stringResource(R.string.tb_makeup_finding_faces)
             ChipRow {
-                OutlinedButton(onClick = { vm.detectFaces() }, enabled = !busy) { Text("Tìm khuôn mặt") }
-                if (busy) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = "Đang tìm khuôn mặt" }, strokeWidth = 2.dp)
+                OutlinedButton(onClick = { vm.detectFaces() }, enabled = !busy) { Text(stringResource(R.string.tb_makeup_find_faces)) }
+                if (busy) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = findingDesc }, strokeWidth = 2.dp)
             }
             Text(
-                "Cần tìm khuôn mặt để trang điểm; cọ vẫn dùng được. Chạy trên máy, không gửi ảnh đi đâu.",
+                stringResource(R.string.tb_makeup_need_faces),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
@@ -110,7 +114,7 @@ fun MakeupPanel(
                 FilterChip(
                     selected = i == sel,
                     onClick = { onUi(ui.copy(mole = null)); onSelect(i) },
-                    label = { Text(if (f.tooSmall) "Mặt ${i + 1} (quá nhỏ)" else "Mặt ${i + 1}") },
+                    label = { Text(stringResource(if (f.tooSmall) R.string.tb_makeup_face_small_n else R.string.tb_makeup_face_n, i + 1)) },
                 )
             }
             if (faces.size > 1) {
@@ -123,7 +127,7 @@ fun MakeupPanel(
                         }
                     },
                     enabled = !tooSmall,
-                ) { Text("Áp cho tất cả") }
+                ) { Text(stringResource(R.string.tb_makeup_apply_all)) }
             }
         }
 
@@ -133,7 +137,7 @@ fun MakeupPanel(
                 FilterChip(
                     selected = ui.group == g,
                     onClick = { onUi(ui.copy(group = g, slot = 0, picking = false)) },
-                    label = { Text(g.label) },
+                    label = { Text(stringResource(g.label)) },
                 )
             }
         }
@@ -144,7 +148,7 @@ fun MakeupPanel(
             return@Column
         }
         if (tooSmall) {
-            Text("Mặt quá nhỏ", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            Text(stringResource(R.string.tb_makeup_face_too_small), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             return@Column
         }
 
@@ -155,18 +159,18 @@ fun MakeupPanel(
                         FilterChip(
                             selected = mk.look == look.id,
                             onClick = { step { applyLook(it, look.id, if (it.look.isNotEmpty() && it.lookLevel > 0f) it.lookLevel else 0.8f) } },
-                            label = { Text(look.label) },
+                            label = { Text(stringResource(look.label)) },
                         )
                     }
                 }
                 if (mk.look.isNotEmpty()) {
-                    LabeledSlider("Mức độ", mk.lookLevel, 0f..1f, { v -> edit { applyLook(it, it.look, v) } }, vm::commit, reset = 0.8f)
+                    LabeledSlider(stringResource(R.string.tb_makeup_level), mk.lookLevel, 0f..1f, { v -> edit { applyLook(it, it.look, v) } }, vm::commit, reset = 0.8f)
                 }
                 ChipRow {
                     OutlinedButton(
                         onClick = { step { clearItems(it) } },
                         enabled = mk.look.isNotEmpty() || mk.items().any { it.amount > 0f },
-                    ) { Text("Bỏ trang điểm") }
+                    ) { Text(stringResource(R.string.tb_makeup_remove)) }
                 }
             }
 
@@ -197,7 +201,7 @@ private fun ItemGroup(
                 FilterChip(
                     selected = item.style == id || (item.style.isEmpty() && id == g.styles.first().first),
                     onClick = { step { pickStyle(it, g, id) } },
-                    label = { Text(label) },
+                    label = { Text(stringResource(label)) },
                 )
             }
         }
@@ -205,7 +209,7 @@ private fun ItemGroup(
     if (g.slots.isNotEmpty()) {
         ChipRow {
             g.slots.forEachIndexed { i, label ->
-                FilterChip(selected = slot == i, onClick = { onUi(ui.copy(slot = i)) }, label = { Text(label) })
+                FilterChip(selected = slot == i, onClick = { onUi(ui.copy(slot = i)) }, label = { Text(stringResource(label)) })
             }
         }
     }
@@ -213,10 +217,10 @@ private fun ItemGroup(
         val current = slotColor(item, slot, g.colors)
         ChipRow {
             g.colors.forEachIndexed { i, c -> Swatch(c, selected = c == current, index = i) { step { pickColor(it, g, slot, c) } } }
-            FilterChip(selected = ui.picking, onClick = { onUi(ui.copy(picking = !ui.picking)) }, label = { Text("Hút màu") })
+            FilterChip(selected = ui.picking, onClick = { onUi(ui.copy(picking = !ui.picking)) }, label = { Text(stringResource(R.string.tb_makeup_eyedropper)) })
         }
         if (ui.picking) {
-            Text("Chạm vào ảnh để lấy màu.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            Text(stringResource(R.string.tb_makeup_pick_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
         }
     }
     if (g.finishes.isNotEmpty()) {
@@ -225,13 +229,13 @@ private fun ItemGroup(
                 FilterChip(
                     selected = item.finish == id || (item.finish.isEmpty() && id == g.finishes.first().first),
                     onClick = { step { pickFinish(it, g, id) } },
-                    label = { Text(label) },
+                    label = { Text(stringResource(label)) },
                 )
             }
         }
     }
-    LabeledSlider("Đậm nhạt", item.amount, 0f..1f, { v -> edit { setAmount(it, g, v) } }, vm::commit, reset = 0.6f)
-    ChipRow { OutlinedButton(onClick = { step { setAmount(it, g, 0f) } }, enabled = item.amount > 0f) { Text("Bỏ") } }
+    LabeledSlider(stringResource(R.string.tb_strength), item.amount, 0f..1f, { v -> edit { setAmount(it, g, v) } }, vm::commit, reset = 0.6f)
+    ChipRow { OutlinedButton(onClick = { step { setAmount(it, g, 0f) } }, enabled = item.amount > 0f) { Text(stringResource(R.string.tb_makeup_off)) } }
 }
 
 /** Add, pick, resize and delete moles / freckles; moving is a drag on the photo. */
@@ -246,8 +250,8 @@ private fun MoleGroup(
 ) {
     val idx = ui.mole?.takeIf { it in mk.moles.indices }
     ChipRow {
-        OutlinedButton(onClick = { val n = mk.moles.size; step { addMole(it, "mole") }; onUi(ui.copy(mole = n)) }) { Text("Thêm nốt ruồi") }
-        OutlinedButton(onClick = { val n = mk.moles.size; step { addMole(it, "freckles") }; onUi(ui.copy(mole = n)) }) { Text("Thêm tàn nhang") }
+        OutlinedButton(onClick = { val n = mk.moles.size; step { addMole(it, "mole") }; onUi(ui.copy(mole = n)) }) { Text(stringResource(R.string.tb_makeup_add_mole)) }
+        OutlinedButton(onClick = { val n = mk.moles.size; step { addMole(it, "freckles") }; onUi(ui.copy(mole = n)) }) { Text(stringResource(R.string.tb_makeup_add_freckles)) }
     }
     if (mk.moles.isNotEmpty()) {
         ChipRow {
@@ -255,18 +259,18 @@ private fun MoleGroup(
                 FilterChip(
                     selected = i == idx,
                     onClick = { onUi(ui.copy(mole = i)) },
-                    label = { Text(if (m.kind == "freckles") "Tàn nhang ${i + 1}" else "Nốt ruồi ${i + 1}") },
+                    label = { Text(stringResource(if (m.kind == "freckles") R.string.tb_makeup_freckles_n else R.string.tb_makeup_mole_n, i + 1)) },
                 )
             }
         }
-        Text("Kéo trên ảnh để dời", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+        Text(stringResource(R.string.tb_makeup_drag_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
     }
     val mole = idx?.let { mk.moles[it] } ?: return
     val i = idx
     val range = if (mole.kind == "freckles") 0.2f..1.6f else 0.01f..0.12f
-    LabeledSlider("Cỡ", mole.size, range, { v -> edit { updateMole(it, i) { m -> m.copy(size = v) } } }, vm::commit, reset = if (mole.kind == "freckles") 0.9f else 0.04f)
-    LabeledSlider("Đậm nhạt", mole.amount, 0f..1f, { v -> edit { updateMole(it, i) { m -> m.copy(amount = v) } } }, vm::commit, reset = 0.8f)
-    ChipRow { OutlinedButton(onClick = { step { removeMole(it, i) }; onUi(ui.copy(mole = null)) }) { Text("Xoá") } }
+    LabeledSlider(stringResource(R.string.tb_size), mole.size, range, { v -> edit { updateMole(it, i) { m -> m.copy(size = v) } } }, vm::commit, reset = if (mole.kind == "freckles") 0.9f else 0.04f)
+    LabeledSlider(stringResource(R.string.tb_strength), mole.amount, 0f..1f, { v -> edit { updateMole(it, i) { m -> m.copy(amount = v) } } }, vm::commit, reset = 0.8f)
+    ChipRow { OutlinedButton(onClick = { step { removeMole(it, i) }; onUi(ui.copy(mole = null)) }) { Text(stringResource(R.string.tb_delete)) } }
 }
 
 /** Makeup pen: type, colour (with eyedropper), size, opacity, softness, glitter, undo last stroke, clear. */
@@ -277,28 +281,28 @@ private fun PenGroup(state: EditState, vm: EditorViewModel, ui: MakeupUi, onUi: 
 
     ChipRow {
         PEN_TYPES.forEach { (id, label) ->
-            FilterChip(selected = pen.pen == id, onClick = { onUi(ui.copy(pen = setPenType(pen, id), picking = false)) }, label = { Text(label) })
+            FilterChip(selected = pen.pen == id, onClick = { onUi(ui.copy(pen = setPenType(pen, id), picking = false)) }, label = { Text(stringResource(label)) })
         }
     }
     val palette = penPalette(pen.pen)
     if (palette.isNotEmpty()) {
         ChipRow {
             palette.forEachIndexed { i, c -> Swatch(c, selected = c == pen.color, index = i) { set { it.copy(color = c) } } }
-            FilterChip(selected = ui.picking, onClick = { onUi(ui.copy(picking = !ui.picking)) }, label = { Text("Hút màu") })
+            FilterChip(selected = ui.picking, onClick = { onUi(ui.copy(picking = !ui.picking)) }, label = { Text(stringResource(R.string.tb_makeup_eyedropper)) })
         }
         if (ui.picking) {
-            Text("Chạm vào ảnh để lấy màu.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            Text(stringResource(R.string.tb_makeup_pick_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
         }
     }
-    LabeledSlider("Cỡ cọ", pen.width, 0.005f..0.15f, { v -> set { it.copy(width = v) } }, {}, reset = 0.03f)
-    LabeledSlider("Độ trong", pen.opacity, 0f..1f, { v -> set { it.copy(opacity = v) } }, {}, reset = 0.6f)
-    LabeledSlider("Độ mềm", pen.softness, 0f..1f, { v -> set { it.copy(softness = v) } }, {}, reset = 0.6f)
+    LabeledSlider(stringResource(R.string.tb_brush_size), pen.width, 0.005f..0.15f, { v -> set { it.copy(width = v) } }, {}, reset = 0.03f)
+    LabeledSlider(stringResource(R.string.tb_opacity), pen.opacity, 0f..1f, { v -> set { it.copy(opacity = v) } }, {}, reset = 0.6f)
+    LabeledSlider(stringResource(R.string.tb_softness), pen.softness, 0f..1f, { v -> set { it.copy(softness = v) } }, {}, reset = 0.6f)
     if (pen.pen != "eraser") {
-        LabeledSlider("Hạt nhũ", pen.grain, 0f..1f, { v -> set { it.copy(grain = v) } }, {})
+        LabeledSlider(stringResource(R.string.tb_makeup_glitter), pen.grain, 0f..1f, { v -> set { it.copy(grain = v) } }, {})
     }
     val strokes = state.makeup.strokes
     ChipRow {
-        OutlinedButton(onClick = { vm.applyStep { s -> s.copy(makeup = removeLastStroke(s.makeup)) } }, enabled = strokes.isNotEmpty()) { Text("Hoàn tác nét") }
-        OutlinedButton(onClick = { vm.applyStep { s -> s.copy(makeup = MakeupState()) } }, enabled = strokes.isNotEmpty()) { Text("Xoá hết") }
+        OutlinedButton(onClick = { vm.applyStep { s -> s.copy(makeup = removeLastStroke(s.makeup)) } }, enabled = strokes.isNotEmpty()) { Text(stringResource(R.string.tb_undo_stroke)) }
+        OutlinedButton(onClick = { vm.applyStep { s -> s.copy(makeup = MakeupState()) } }, enabled = strokes.isNotEmpty()) { Text(stringResource(R.string.tb_clear_all)) }
     }
 }

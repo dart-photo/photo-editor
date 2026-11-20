@@ -29,6 +29,8 @@ import app.lumen.editor.model.RayLight
 import app.lumen.editor.model.SpotLight
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 // Self-designed ray tints: warm white, gold, amber, white, cool, pink.
 private val RAY_COLORS = listOf(0xFFFFF1D6, 0xFFFFD27A, 0xFFFF9E6B, 0xFFFFFFFF, 0xFFBFE3FF, 0xFFFFC2E0)
@@ -59,17 +61,17 @@ fun LightPanel(state: EditState, vm: EditorViewModel, target: String?, onTarget:
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(selected = section == "rays", onClick = { onTarget("rays") }, label = { Text("Tia sáng") })
-            FilterChip(selected = section == "ambient", onClick = { onTarget("ambient") }, label = { Text("Không khí") })
-            FilterChip(selected = section == "spots", onClick = { onTarget("spots") }, label = { Text("Điểm sáng") })
-            FilterChip(selected = section == "leak", onClick = { onTarget("leak") }, label = { Text("Rò sáng") })
+            FilterChip(selected = section == "rays", onClick = { onTarget("rays") }, label = { Text(stringResource(R.string.tb_light_rays)) })
+            FilterChip(selected = section == "ambient", onClick = { onTarget("ambient") }, label = { Text(stringResource(R.string.tb_light_ambient)) })
+            FilterChip(selected = section == "spots", onClick = { onTarget("spots") }, label = { Text(stringResource(R.string.tb_light_spots)) })
+            FilterChip(selected = section == "leak", onClick = { onTarget("leak") }, label = { Text(stringResource(R.string.tb_light_leak)) })
         }
         when (section) {
             "rays" -> {
                 val r = light.rays
-                LabeledSlider("Cường độ", r.intensity, 0f..1f, { v -> rays { it.copy(intensity = v) } }, vm::commit)
-                LabeledSlider("Độ rộng", r.spread, 0f..1f, { v -> rays { it.copy(spread = v) } }, vm::commit, reset = 0.4f)
-                LabeledSlider("Độ dài", r.length, 0.1f..1.5f, { v -> rays { it.copy(length = v) } }, vm::commit, reset = 0.9f)
+                LabeledSlider(stringResource(R.string.tb_intensity), r.intensity, 0f..1f, { v -> rays { it.copy(intensity = v) } }, vm::commit)
+                LabeledSlider(stringResource(R.string.tb_light_spread), r.spread, 0f..1f, { v -> rays { it.copy(spread = v) } }, vm::commit, reset = 0.4f)
+                LabeledSlider(stringResource(R.string.tb_light_length), r.length, 0.1f..1.5f, { v -> rays { it.copy(length = v) } }, vm::commit, reset = 0.9f)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -96,23 +98,23 @@ fun LightPanel(state: EditState, vm: EditorViewModel, target: String?, onTarget:
                     FilterChip(
                         selected = a.id == "none",
                         onClick = { vm.applyStep { s -> s.copy(light = s.light.copy(ambient = s.light.ambient.copy(id = "none"))) } },
-                        label = { Text("Không") },
+                        label = { Text(stringResource(R.string.tb_none)) },
                     )
                     LightFx.AMBIENTS.forEach { p ->
                         FilterChip(
                             selected = a.id == p.id,
                             onClick = { vm.applyStep { s -> s.copy(light = s.light.copy(ambient = s.light.ambient.copy(id = p.id))) } },
-                            label = { Text(p.label) },
+                            label = { Text(p.label) }, // i18n: core Names
                         )
                     }
                 }
                 LabeledSlider(
-                    "Cường độ", a.intensity, 0f..1f,
+                    stringResource(R.string.tb_intensity), a.intensity, 0f..1f,
                     { v -> vm.update { s -> s.copy(light = s.light.copy(ambient = s.light.ambient.copy(intensity = v))) } },
                     vm::commit, reset = 0.5f,
                 )
                 LabeledSlider(
-                    "Hướng", a.angle, -180f..180f,
+                    stringResource(R.string.tb_light_direction), a.angle, -180f..180f,
                     { v -> vm.update { s -> s.copy(light = s.light.copy(ambient = s.light.ambient.copy(angle = v))) } },
                     vm::commit, reset = 45f, scale = 1f, unit = "°",
                 )
@@ -128,20 +130,20 @@ fun LightPanel(state: EditState, vm: EditorViewModel, target: String?, onTarget:
                 }
                 if (idx == null) {
                     Text(
-                        "Chạm vào ảnh để thêm điểm sáng (tối đa ${SpotLight.MAX}).",
+                        stringResource(R.string.tb_light_spots_hint, SpotLight.MAX),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     )
                 } else {
                     val p = light.spots[idx]
-                    LabeledSlider("Phơi sáng", p.exposure, -1f..1f, { v -> edit { it.copy(exposure = v) } }, vm::commit, reset = 0.5f)
-                    LabeledSlider("Ấm / lạnh", p.warmth, -1f..1f, { v -> edit { it.copy(warmth = v) } }, vm::commit)
-                    LabeledSlider("Bán kính", p.radius, 0.03f..0.6f, { v -> edit { it.copy(radius = v) } }, vm::commit, reset = 0.2f)
+                    LabeledSlider(stringResource(R.string.tb_exposure), p.exposure, -1f..1f, { v -> edit { it.copy(exposure = v) } }, vm::commit, reset = 0.5f)
+                    LabeledSlider(stringResource(R.string.tb_light_warmth), p.warmth, -1f..1f, { v -> edit { it.copy(warmth = v) } }, vm::commit)
+                    LabeledSlider(stringResource(R.string.tb_radius), p.radius, 0.03f..0.6f, { v -> edit { it.copy(radius = v) } }, vm::commit, reset = 0.2f)
                     Row(Modifier.padding(horizontal = 16.dp)) {
                         OutlinedButton(onClick = {
                             vm.applyStep { s -> s.copy(light = s.light.copy(spots = s.light.spots.filterIndexed { i, _ -> i != idx })) }
                             onTarget("spots")
-                        }) { Text("Xoá điểm") }
+                        }) { Text(stringResource(R.string.tb_delete_point)) }
                     }
                 }
             }
@@ -154,18 +156,18 @@ fun LightPanel(state: EditState, vm: EditorViewModel, target: String?, onTarget:
                     FilterChip(
                         selected = k.id == "none",
                         onClick = { vm.applyStep { s -> s.copy(light = s.light.copy(leak = s.light.leak.copy(id = "none"))) } },
-                        label = { Text("Không") },
+                        label = { Text(stringResource(R.string.tb_none)) },
                     )
                     LightFx.LEAKS.forEach { p ->
                         FilterChip(
                             selected = k.id == p.id,
                             onClick = { vm.applyStep { s -> s.copy(light = s.light.copy(leak = s.light.leak.copy(id = p.id))) } },
-                            label = { Text(p.label) },
+                            label = { Text(p.label) }, // i18n: core Names
                         )
                     }
                 }
                 LabeledSlider(
-                    "Cường độ", k.intensity, 0f..1f,
+                    stringResource(R.string.tb_intensity), k.intensity, 0f..1f,
                     { v -> vm.update { s -> s.copy(light = s.light.copy(leak = s.light.leak.copy(intensity = v))) } },
                     vm::commit, reset = 0.6f,
                 )
