@@ -23,8 +23,10 @@ object MaskRefine {
      * Order: strokes at mask resolution, grow/shrink, feather, invert. Returns [base] itself when nothing applies.
      * [srcAspect] is unused for the maths: the mask is laid out like the source, so its own pixel grid already has that aspect.
      */
+    /** [photo] = the photo's ARGB pixels on the mask grid (base.width × base.height), needed by "quick" strokes,
+     *  edge smoothing and hair refine; without it those are skipped. */
     @Suppress("UNUSED_PARAMETER")
-    fun compose(base: Mask, state: CutoutState, srcAspect: Float): Mask {
+    fun compose(base: Mask, state: CutoutState, srcAspect: Float, photo: IntArray? = null): Mask {
         val shift = if (state.shift.isNaN()) 0f else state.shift.coerceIn(-1f, 1f)
         val feather = if (state.feather.isNaN()) 0f else state.feather.coerceIn(0f, 1f)
         if (state.strokes.isEmpty() && shift == 0f && feather == 0f && !state.invert) return base

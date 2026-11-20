@@ -90,14 +90,16 @@ class EditorViewModel(
         cutoutBusy = true
         viewModelScope.launch {
             try {
-                val mask = Segmenter.segment(runner, photo, mode)
+                // "auto" (06 §6.1 hasFace): portrait matting when the photo has a face, the salient-subject model otherwise.
+                val used = if (mode == "auto") resolveCutoutMode(photo) else mode
+                val mask = Segmenter.segment(runner, photo, used)
                 if (SegmenterMath.coverage(mask.alpha) < MIN_SUBJECT_COVERAGE) {
                     error = "Không tìm thấy chủ thể"
                     return@launch
                 }
                 val id = withContext(Dispatchers.IO) { store.save(mask) }
                 baseCache = id to mask
-                applyStep { it.copy(cutout = it.cutout.copy(mode = mode, maskId = id, strokes = emptyList())) }
+                applyStep { it.copy(cutout = it.cutout.copy(mode = used, maskId = id, strokes = emptyList())) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -108,6 +110,29 @@ class EditorViewModel(
                 cutoutBusy = false
             }
         }
+    }
+
+    /** "portrait" when [photo] has a face (faces already found for this draft, or a fresh detection), else "subject". */
+    private suspend fun resolveCutoutMode(photo: Bitmap): String {
+        if (!faces.isNullOrEmpty()) return "portrait"
+        val detector = faceDetector ?: return "subject"
+        return runCatching { if (detector.detect(photo).isNotEmpty()) "portrait" else "subject" }.getOrDefault("subject")
+    }
+
+    /**
+     * Cuts the subject out of another picture (06 §6.2 添加抠图): runs the cutout model on [bitmap] ("auto" picks portrait
+     * when it has a face). Null when the model is unavailable or finds nothing.
+     */
+    suspend fun segmentOther(bitmap: Bitmap, mode: String = "auto"): Mask? {
+        val runner = models ?: return null
+        val used = if (mode == "auto") resolveOtherMode(bitmap) else mode
+        val mask = Segmenter.segment(runner, bitmap, used)
+        return mask.takeIf { SegmenterMath.coverage(it.alpha) >= MIN_SUBJECT_COVERAGE }
+    }
+
+    private suspend fun resolveOtherMode(bitmap: Bitmap): String {
+        val detector = faceDetector ?: return "subject"
+        return runCatching { if (detector.detect(bitmap).isNotEmpty()) "portrait" else "subject" }.getOrDefault("subject")
     }
 
     /** Detected faces for state.face.dataId (null = detection has not run), and what the face shader blocks read. */
@@ -521,8 +546,17 @@ class EditorViewModel(
             val base = baseCache?.takeIf { it.first == id }?.second
                 ?: withContext(Dispatchers.IO) { masks?.load(id) }?.also { baseCache = id to it }
             if (base == null) { cutoutMask = null; return@launch }
-            val aspect = preview?.let { it.width.toFloat() / max(1, it.height) } ?: 1f
-            cutoutMask = withContext(Dispatchers.Default) { MaskRefine.compose(base, c, aspect) }
+            val photo = preview
+            val aspect = photo?.let { it.width.toFloat() / max(1, it.height) } ?: 1f
+            cutoutMask = withContext(Dispatchers.Default) {
+                // The photo on the mask grid, only when a step needs it (quick brush, edge smoothing, hair refine).
+                val needsPhoto = c.strokes.any { it.brush == "quick" } || c.edgeSmooth > 0f || c.hairRefine > 0f
+                val px = if (needsPhoto && photo != null) {
+                    val small = Bitmap.createScaledBitmap(photo, base.width, base.height, true)
+                    IntArray(base.width * base.height).also { small.getPixels(it, 0, base.width, 0, 0, base.width, base.height); if (small !== photo) small.recycle() }
+                } else null
+                MaskRefine.compose(base, c, aspect, px)
+            }
         }
     }
 

@@ -434,7 +434,8 @@ data class MaskedRegion(
  */
 @Serializable
 data class CutoutState(
-    /** subject (U²-Netp) | portrait (MODNet); which model produced [maskId]. */
+    /** subject (U²-Netp) | portrait (MODNet); which model produced [maskId]. Strokes may also use brush "quick" (06 §6.2 cọ nhanh:
+     *  grows the mask over similar colour under the stroke, stopping at edges). */
     val mode: String = "subject",
     /** MaskStore id of the AI mask, null until the model has run. */
     val maskId: String? = null,
@@ -456,6 +457,19 @@ data class CutoutState(
     val outlineColor: Long = 0xFFFFFFFF,
     /** Soft drop shadow under the subject, 0..1 (0 = off). */
     val shadow: Float = 0f,
+    /** solid | dashed | glow | double | pencil | dots */
+    val outlineStyle: String = "solid",
+    /** Second outline, outside the first: width 0..1 (0 = off) and colour. */
+    val outline2Width: Float = 0f,
+    val outline2Color: Long = 0xFF222222,
+    /** Shadow offset (fractions of the output short side, + = right / down), softness 0..1 and colour. */
+    val shadowX: Float = 0.01f,
+    val shadowY: Float = 0.015f,
+    val shadowBlur: Float = 0.5f,
+    val shadowColor: Long = 0xFF000000,
+    /** Edge smoothing 0..1 (rounds jagged mask edges) and hair refine 0..1 (edges follow the photo, guided filter). */
+    val edgeSmooth: Float = 0f,
+    val hairRefine: Float = 0f,
 )
 
 /** Background blur (06 §6.5). [amount] 0 = off: the image is identical to having no bokeh at all. */
