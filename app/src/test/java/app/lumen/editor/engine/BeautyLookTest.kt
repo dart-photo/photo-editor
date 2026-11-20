@@ -81,4 +81,10 @@ class BeautyLookTest {
         assertEquals(0.2f, out[0], 0.01f)
         assertEquals(0.1f, out[2], 0.01f)
     }
+
+    @Test fun foundationOnlyEditIsNotIdentity() {
+        val m = app.lumen.editor.model.Makeup(foundation = app.lumen.editor.model.MakeupItem(amount = 0.5f))
+        assertFalse(BeautyLook.isIdentity(listOf(FaceEdit(makeup = m))))
+        assertTrue(BeautyLook.isIdentity(listOf(FaceEdit(makeup = app.lumen.editor.model.Makeup(lips = app.lumen.editor.model.MakeupItem(amount = 1f))))))
+    }
 }

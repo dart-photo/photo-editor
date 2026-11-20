@@ -28,10 +28,11 @@ object BeautyLook {
         mouth = fix(e.mouth, -1f, 1f),
     )
 
-    /** True when no edit changes colour (smooth, even, tone, eyeBright, darkCircles, teeth all 0); reshape does not count. */
+    /** True when no edit changes colour (smooth, even, tone, eyeBright, darkCircles, teeth, foundation all 0); reshape does not count. */
     fun isIdentity(edits: List<FaceEdit>): Boolean = edits.all {
         val e = clamp(it)
-        e.smooth == 0f && e.even == 0f && e.tone == 0f && e.eyeBright == 0f && e.darkCircles == 0f && e.teeth == 0f
+        e.smooth == 0f && e.even == 0f && e.tone == 0f && e.eyeBright == 0f && e.darkCircles == 0f && e.teeth == 0f &&
+            !(e.makeup.foundation.amount > 0f)
     }
 
     /** Edge-preserving weight of the low-pass sample: exp(-(Δluma / 0.08)²), so real edges (eyelashes, hair) are not blurred. */

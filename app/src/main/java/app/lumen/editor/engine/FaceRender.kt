@@ -39,8 +39,10 @@ object FaceMasks {
 
     private fun bakeFace(face: Face, e: FaceEdit, w: Int, h: Int, a: ByteArray, b: ByteArray, toneBest: FloatArray) {
         val n = w * h
-        val smooth = unit(e.smooth)
-        val even = unit(e.even)
+        // Foundation also smooths and evens the skin (04 §4.1), at its own strength.
+        val foundation = unit(e.makeup.foundation.amount)
+        val smooth = max(unit(e.smooth), 0.5f * foundation)
+        val even = max(unit(e.even), 0.6f * foundation)
         val tone = if (e.tone.isNaN()) 0f else e.tone.coerceIn(-1f, 1f)
         val eyeBright = unit(e.eyeBright)
         val dark = unit(e.darkCircles)

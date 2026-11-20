@@ -142,4 +142,12 @@ class FaceMasksTest {
         val (a, _) = FaceMasks.bake(listOf(synthFace()), listOf(FaceEdit(index = 3, smooth = 1f)), w, h)
         assertEquals(0, at(a, 0.35f, 0.55f, 0))
     }
+
+    @Test
+    fun foundationAloneRaisesSmoothAndEvenOnTheCheek() {
+        val m = app.lumen.editor.model.Makeup(foundation = app.lumen.editor.model.MakeupItem(amount = 1f))
+        val (a, _) = FaceMasks.bake(listOf(synthFace()), listOf(FaceEdit(index = 0, makeup = m)), w, h)
+        assertTrue(at(a, 0.35f, 0.55f, 0) in 120..135)
+        assertTrue(at(a, 0.35f, 0.55f, 1) > 140)
+    }
 }
