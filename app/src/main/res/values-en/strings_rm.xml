@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rm_tool">Remove object</string>
+    <string name="rm_hint">Paint over the object, then tap Remove</string>
+    <string name="rm_apply">Remove</string>
+    <string name="rm_redo">Repaint</string>
+    <string name="rm_overlay_desc">Paint over the object to remove; hold to compare with the original</string>
+</resources>

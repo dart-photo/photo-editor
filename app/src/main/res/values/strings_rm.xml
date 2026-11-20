@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rm_tool">Xoá vật thể</string>
+    <string name="rm_hint">Tô lên vật muốn xoá rồi bấm Xoá</string>
+    <string name="rm_apply">Xoá</string>
+    <string name="rm_redo">Tô lại</string>
+    <string name="rm_overlay_desc">Tô lên vật muốn xoá; giữ để so với ảnh gốc</string>
+</resources>

@@ -101,6 +101,8 @@ import app.lumen.editor.ui.editor.tools.RegionOverlay
 import app.lumen.editor.ui.editor.tools.RegionPanel
 import app.lumen.editor.ui.editor.tools.CutoutOverlay
 import app.lumen.editor.ui.editor.tools.CutoutPanel
+import app.lumen.editor.ui.editor.tools.RemoveOverlay
+import app.lumen.editor.ui.editor.tools.RemovePanel
 import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
 import kotlinx.coroutines.delay
@@ -112,7 +114,7 @@ import androidx.compose.ui.res.stringResource
 
 private enum class Tool(@StringRes val labelRes: Int) {
     Crop(R.string.core_tool_crop), Adjust(R.string.core_tool_adjust), Curves(R.string.core_tool_curves), Color(R.string.core_tool_color), Selective(R.string.core_tool_selective),
-    Local(R.string.core_tool_local), Filter(R.string.core_tool_filter), Layers(R.string.core_tool_layers), Paint(R.string.core_tool_paint), Mosaic(R.string.core_tool_mosaic), Effect(R.string.core_tool_effect), Frame(R.string.core_tool_frame), Liquify(R.string.core_tool_liquify), Reshape(R.string.core_tool_reshape), Clone(R.string.core_tool_clone),
+    Local(R.string.core_tool_local), Filter(R.string.core_tool_filter), Layers(R.string.core_tool_layers), Paint(R.string.core_tool_paint), Mosaic(R.string.core_tool_mosaic), Effect(R.string.core_tool_effect), Frame(R.string.core_tool_frame), Liquify(R.string.core_tool_liquify), Reshape(R.string.core_tool_reshape), Clone(R.string.core_tool_clone), Remove(R.string.rm_tool),
     LightFx(R.string.core_tool_lightfx), Lens(R.string.core_tool_lens), Stretch(R.string.core_tool_stretch), Region(R.string.core_tool_region), Cutout(R.string.core_tool_cutout), Bokeh(R.string.core_tool_bokeh), Face(R.string.core_tool_face), Makeup(R.string.core_tool_makeup), Hair(R.string.core_tool_hair), Body(R.string.core_tool_body),
 }
 
@@ -131,6 +133,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     var mosaicBrush by remember { mutableStateOf(Stroke(width = 0.05f)) }
     var warpBrush by remember { mutableStateOf(WarpStroke()) }
     var cloneBrush by remember { mutableStateOf(CloneStroke()) }
+    var removeBrush by remember { mutableStateOf(Stroke(width = 0.05f)) }
+    // Pending (not yet removed) strokes of the remove tool, in source uv.
+    var removeStrokes by remember { mutableStateOf<List<Stroke>>(emptyList()) }
     var reshapeSelected by remember { mutableStateOf<Int?>(null) }
     // "rays", "leak" or "spot:<index>"; null = nothing picked.
     var lightTarget by remember { mutableStateOf<String?>(null) }
@@ -263,7 +268,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && tool != Tool.Liquify && tool != Tool.Reshape && tool != Tool.Clone &&
+            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && tool != Tool.Liquify && tool != Tool.Reshape && tool != Tool.Clone && tool != Tool.Remove &&
                 tool != Tool.LightFx && tool != Tool.Stretch && tool != Tool.Region && tool != Tool.Cutout && tool != Tool.Bokeh && tool != Tool.Face && tool != Tool.Makeup && tool != Tool.Hair && tool != Tool.Body && !picking
             ) {
                 // Press and hold to compare with the original.
@@ -303,6 +308,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 if (tool == Tool.Body) BodyOverlay(state, vm, preview, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Makeup) MakeupOverlay(state, vm, preview, makeupUi, onUi = { makeupUi = it }, selected = faceSelected, onSelect = { faceSelected = it }, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Region) RegionOverlay(state, vm, preview, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, modifier = Modifier.fillMaxSize())
+                if (tool == Tool.Remove) RemoveOverlay(state, vm, preview, removeBrush, removeStrokes, onStrokes = { removeStrokes = it }, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Clone) CloneOverlay(state, vm, preview, cloneBrush, onBrush = { cloneBrush = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Local || (tool == Tool.Selective && picking)) {
                     LocalOverlay(state, vm, preview, picking, onPicked = { picking = false }, selected = localSelected, onSelect = { localSelected = it }, modifier = Modifier.fillMaxSize())
@@ -335,6 +341,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Liquify -> LiquifyPanel(state, vm, warpBrush, onBrush = { warpBrush = it })
             Tool.Reshape -> ReshapePanel(state, vm, reshapeSelected, onSelect = { reshapeSelected = it })
             Tool.Clone -> ClonePanel(state, vm, cloneBrush, onBrush = { cloneBrush = it })
+            Tool.Remove -> RemovePanel(vm, removeBrush, onBrush = { removeBrush = it }, strokes = removeStrokes, onStrokes = { removeStrokes = it })
             Tool.LightFx -> LightPanel(state, vm, lightTarget, onTarget = { lightTarget = it })
             Tool.Lens -> LensPanel(state, vm)
             Tool.Stretch -> StretchPanel(state, vm)
