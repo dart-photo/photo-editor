@@ -32,7 +32,7 @@ import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
 import java.util.UUID
 
-private val GROUPS = listOf("Tự động", "Da", "Mắt & răng", "Dáng mặt", "Che mặt")
+private val GROUPS = listOf("Tự động", "Da", "Mụn & nếp", "Mắt & răng", "Dáng mặt", "Che mặt")
 
 private class FaceSlider(val label: String, val signed: Boolean, val get: (FaceEdit) -> Float, val set: (FaceEdit, Float) -> FaceEdit)
 
@@ -40,6 +40,12 @@ private val SKIN = listOf(
     FaceSlider("Làm mịn", false, { it.smooth }, { e, v -> e.copy(smooth = v) }),
     FaceSlider("Đều màu", false, { it.even }, { e, v -> e.copy(even = v) }),
     FaceSlider("Tông da", true, { it.tone }, { e, v -> e.copy(tone = v) }),
+    FaceSlider("Kết cấu", false, { it.texture }, { e, v -> e.copy(texture = v) }),
+)
+private val LINES = listOf(
+    FaceSlider("Rãnh cười", false, { it.smileLines }, { e, v -> e.copy(smileLines = v) }),
+    FaceSlider("Nếp quanh miệng", false, { it.mouthLines }, { e, v -> e.copy(mouthLines = v) }),
+    FaceSlider("Nếp nhăn", false, { it.wrinkles }, { e, v -> e.copy(wrinkles = v) }),
 )
 private val EYES_TEETH = listOf(
     FaceSlider("Sáng mắt", false, { it.eyeBright }, { e, v -> e.copy(eyeBright = v) }),
@@ -126,7 +132,7 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
         }
 
         // Covering works on any face, even one too small to retouch.
-        if (group == 4) {
+        if (group == 5) {
             CoverGroup(state, vm, faces)
             return@Column
         }
@@ -150,9 +156,37 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
 
         when (group) {
             0 -> LabeledSlider("Mức độ", edit.auto, 0f..1f, { v -> edit { autoBeauty(it, v) } }, vm::commit)
-            1 -> sliders(SKIN)
-            2 -> sliders(EYES_TEETH)
-            3 -> {
+            1 -> {
+                sliders(SKIN)
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SKIN_PRESETS.forEach { p ->
+                        FilterChip(selected = false, onClick = { step { skinPreset(it, p.id) } }, label = { Text(p.label) })
+                    }
+                }
+            }
+            2 -> {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val idle = !vm.blemishBusy
+                    OutlinedButton(onClick = { vm.removeBlemishes("acne") }, enabled = idle) { Text("Xoá mụn tự động") }
+                    OutlinedButton(onClick = { vm.removeBlemishes("mole") }, enabled = idle) { Text("Xoá nốt ruồi") }
+                    if (!idle) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = "Đang tìm nốt" }, strokeWidth = 2.dp)
+                }
+                Text(
+                    "Hoàn tác để giữ lại các nốt.",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                sliders(LINES)
+            }
+            3 -> sliders(EYES_TEETH)
+            4 -> {
                 sliders(SHAPE)
                 Row(Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = {

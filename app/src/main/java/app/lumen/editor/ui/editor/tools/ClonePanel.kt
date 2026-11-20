@@ -26,6 +26,8 @@ fun ClonePanel(state: EditState, vm: EditorViewModel, brush: CloneStroke, onBrus
     val hasStrokes = state.clone.strokes.isNotEmpty()
     val hasSource = brush.points.size >= 2
     val heal = brush.mode == "heal"
+    val conceal = brush.mode == "conceal"
+    val needsSource = cloneNeedsSource(brush.mode)
     Column(
         // Fixed height: the hint line comes and goes, and the photo must not move under the finger.
         Modifier.height(270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
@@ -35,11 +37,12 @@ fun ClonePanel(state: EditState, vm: EditorViewModel, brush: CloneStroke, onBrus
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(selected = !heal, onClick = { onBrush(brush.copy(mode = "clone")) }, label = { Text("Sao chép") })
+            FilterChip(selected = !heal && !conceal, onClick = { onBrush(brush.copy(mode = "clone")) }, label = { Text("Sao chép") })
             FilterChip(selected = heal, onClick = { onBrush(brush.copy(mode = "heal")) }, label = { Text("Vá") })
-            OutlinedButton(onClick = { onBrush(brush.copy(points = emptyList())) }) { Text("Chọn nguồn") }
+            FilterChip(selected = conceal, onClick = { onBrush(brush.copy(mode = "conceal")) }, label = { Text("Che khuyết điểm") })
+            if (needsSource) OutlinedButton(onClick = { onBrush(brush.copy(points = emptyList())) }) { Text("Chọn nguồn") }
         }
-        if (!hasSource) {
+        if (needsSource && !hasSource) {
             Text(
                 "Chạm 'Chọn nguồn' rồi chạm vào vùng mẫu.",
                 style = MaterialTheme.typography.bodySmall,

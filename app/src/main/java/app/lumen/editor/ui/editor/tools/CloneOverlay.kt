@@ -46,7 +46,8 @@ fun CloneOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: 
             fun toSrc(o: Offset) = Geometry.outputToSource(o.x, o.y, preview.width, preview.height, crop)
             val brushNow = currentBrush
 
-            if (brushNow.points.size < 2) {
+            val needsSource = cloneNeedsSource(brushNow.mode)
+            if (needsSource && brushNow.points.size < 2) {
                 // Pick-source mode: a tap sets the source point; drags are ignored.
                 var cancelled = false
                 var last = down.position
@@ -87,11 +88,12 @@ fun CloneOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: 
             }
             if (srcPts.size < 2) return@awaitEachGesture
             // Offset is fixed for the whole stroke: source point minus where the stroke began.
-            val stroke = brushNow.copy(
+            // The concealer has no source: it samples the surroundings.
+            val stroke = if (needsSource) brushNow.copy(
                 dx = brushNow.points[0] - srcPts[0],
                 dy = brushNow.points[1] - srcPts[1],
                 points = srcPts,
-            )
+            ) else brushNow.copy(dx = 0f, dy = 0f, points = srcPts)
             vm.applyStep { it.copy(clone = it.clone.copy(strokes = it.clone.strokes + stroke)) }
         }
     }
@@ -105,7 +107,7 @@ fun CloneOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: 
         val diameter = currentBrush.width * min(preview.width, preview.height) * (b.width / outW.coerceAtLeast(1))
         val r = diameter / 2f
         val line = 2.dp.toPx()
-        val src = currentBrush.points
+        val src = if (cloneNeedsSource(currentBrush.mode)) currentBrush.points else emptyList()
         var srcScreen: Offset? = null
         var srcOut: Offset? = null
         if (src.size >= 2) {
