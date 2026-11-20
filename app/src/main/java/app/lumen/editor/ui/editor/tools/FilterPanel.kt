@@ -9,7 +9,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +47,7 @@ import app.lumen.editor.data.MAX_IMPORT_BYTES
 import app.lumen.editor.data.Preset
 import app.lumen.editor.engine.Looks
 import app.lumen.editor.model.EditState
+import app.lumen.editor.model.MaskedRegion
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +64,7 @@ private data class LookItem(val id: String, val name: String)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FilterPanel(state: EditState, vm: EditorViewModel) {
+fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Unit = {}) {
     val context = LocalContext.current
     val app = context.applicationContext as LumenApp
     val scope = rememberCoroutineScope()
@@ -68,6 +72,9 @@ fun FilterPanel(state: EditState, vm: EditorViewModel) {
     // Bumped after every store change so the lists below re-read from disk.
     var version by remember { mutableIntStateOf(0) }
     var askName by remember { mutableStateOf(false) }
+    // While on, the next picked filter is appended to the stack instead of replacing the main one.
+    var adding by remember { mutableStateOf(false) }
+    var layerSel by remember { mutableStateOf<Int?>(null) }
 
     val favourites = remember(version) { app.presets.favourites() }
     val userLuts = remember(version) { app.luts.list() }
@@ -132,6 +139,24 @@ fun FilterPanel(state: EditState, vm: EditorViewModel) {
     }
 
     val all = Looks.all.map { LookItem(it.id, it.name) } + userLuts.map { LookItem(it.id, it.name) }
+    fun nameOf(id: String) = all.firstOrNull { it.id == id }?.name ?: id
+    fun pick(id: String) {
+        if (adding) {
+            vm.applyStep { s -> s.copy(filter = addStacked(s.filter, id)) }
+            adding = false
+        } else {
+            vm.applyStep { s -> s.copy(filter = setMainFilter(s.filter, id)) }
+        }
+    }
+    fun regionFull() = Toast.makeText(context, "Đã đủ ${MaskedRegion.MAX} vùng", Toast.LENGTH_SHORT).show()
+    // Opens (or creates) a filter-removing region; null kind = brush.
+    fun removeFrom(kind: String, invert: Boolean = false) {
+        val pick = ensureFilterRegion(state.regions, kind, invert)
+        if (pick == null) { regionFull(); return }
+        vm.applyStep { s -> ensureFilterRegion(s.regions, kind, invert)?.let { s.copy(regions = it.regions) } ?: s }
+        if (kind == "brush") onEditRegion(pick.index)
+    }
+    val hasCutout = vm.cutoutMask != null
 
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -147,7 +172,7 @@ fun FilterPanel(state: EditState, vm: EditorViewModel) {
                     Hint("Giữ lâu một bộ lọc để thêm vào Yêu thích")
                 } else {
                     LookRow(shown, state.filter.id, favourites,
-                        onClick = { id -> vm.applyStep { s -> s.copy(filter = s.filter.copy(id = id)) } },
+                        onClick = { id -> pick(id) },
                         onLongClick = { id -> app.presets.toggleFavourite(id); version++ })
                 }
             }
@@ -160,10 +185,10 @@ fun FilterPanel(state: EditState, vm: EditorViewModel) {
                 } else {
                     Spacer(Modifier.height(8.dp))
                     LookRow(userLuts.map { LookItem(it.id, it.name) }, state.filter.id, favourites,
-                        onClick = { id -> vm.applyStep { s -> s.copy(filter = s.filter.copy(id = id)) } },
+                        onClick = { id -> pick(id) },
                         onLongClick = { id ->
                             app.luts.delete(id)
-                            if (state.filter.id == id) vm.applyStep { s -> s.copy(filter = s.filter.copy(id = "none")) }
+                            if (state.filter.id == id) vm.applyStep { s -> s.copy(filter = setMainFilter(s.filter, "none")) }
                             version++
                         })
                 }
@@ -191,6 +216,15 @@ fun FilterPanel(state: EditState, vm: EditorViewModel) {
             LabeledSlider("Cường độ", state.filter.intensity, 0f..1f,
                 onChange = { v -> vm.update { s -> s.copy(filter = s.filter.copy(intensity = v)) } },
                 onCommit = vm::commit, reset = 1f)
+            StackSection(state, ::nameOf, adding, { adding = it }, layerSel, { layerSel = it }, vm)
+            Spacer(Modifier.height(8.dp))
+            Text("Bộ lọc theo vùng", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { removeFrom("brush") }) { Text("Cọ gỡ bộ lọc") }
+                OutlinedButton(onClick = { removeFrom("subject") }, enabled = hasCutout) { Text("Giữ ảnh gốc cho chủ thể") }
+                OutlinedButton(onClick = { removeFrom("subject", invert = true) }, enabled = hasCutout) { Text("Giữ ảnh gốc cho nền") }
+            }
+            if (!hasCutout) Hint("Hãy tách nền trước để giữ ảnh gốc cho chủ thể hoặc nền")
         }
     }
 
@@ -225,6 +259,43 @@ fun FilterPanel(state: EditState, vm: EditorViewModel) {
             },
             dismissButton = { TextButton(onClick = { askName = false }) { Text("Huỷ") } },
         )
+    }
+}
+
+@Composable
+private fun StackSection(
+    state: EditState,
+    nameOf: (String) -> String,
+    adding: Boolean,
+    onAdding: (Boolean) -> Unit,
+    selected: Int?,
+    onSelect: (Int?) -> Unit,
+    vm: EditorViewModel,
+) {
+    val f = state.filter
+    val sel = selected?.takeIf { it in f.stack.indices }
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = { onAdding(!adding) }, enabled = canStack(f) || adding) {
+            Text(if (adding) "Chọn bộ lọc để chồng…" else "Thêm bộ lọc chồng")
+        }
+        if (!canStack(f)) Text("Đã đủ ${MAX_STACKED + 1} bộ lọc", style = MaterialTheme.typography.bodySmall)
+    }
+    if (f.stack.isEmpty()) return
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = false, onClick = {}, label = { Text(nameOf(f.id)) })
+        f.stack.forEachIndexed { i, l ->
+            FilterChip(selected = i == sel, onClick = { onSelect(if (i == sel) null else i) }, label = { Text("+ ${nameOf(l.id)}") })
+        }
+    }
+    if (sel != null) {
+        LabeledSlider("Cường độ ${nameOf(f.stack[sel].id)}", f.stack[sel].intensity, 0f..1f,
+            onChange = { v -> vm.update { s -> s.copy(filter = setStackedIntensity(s.filter, sel, v)) } },
+            onCommit = vm::commit, reset = 1f)
+        TextButton(onClick = {
+            vm.applyStep { s -> s.copy(filter = removeStacked(s.filter, sel)) }
+            onSelect(null)
+        }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Gỡ") }
     }
 }
 
