@@ -48,6 +48,8 @@ import app.lumen.editor.model.FaceState
 import kotlin.math.max
 import kotlin.math.roundToInt
 import java.util.UUID
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
 
 /**
  * Live state vs. committed state: sliders update [state] continuously (preview only);
@@ -83,7 +85,7 @@ class EditorViewModel(
         val store = masks
         val photo = preview
         if (runner == null || store == null || photo == null) {
-            error = "Chưa dùng được tính năng tách nền"
+            error = Strings.t(R.string.core_err_cutout_unavailable)
             return
         }
         if (cutoutBusy) return
@@ -94,7 +96,7 @@ class EditorViewModel(
                 val used = if (mode == "auto") resolveCutoutMode(photo) else mode
                 val mask = Segmenter.segment(runner, photo, used)
                 if (SegmenterMath.coverage(mask.alpha) < MIN_SUBJECT_COVERAGE) {
-                    error = "Không tìm thấy chủ thể"
+                    error = Strings.t(R.string.core_err_no_subject)
                     return@launch
                 }
                 val id = withContext(Dispatchers.IO) { store.save(mask) }
@@ -103,9 +105,9 @@ class EditorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = "Tách nền thất bại: ${e.message ?: "lỗi không rõ"}"
+                error = Strings.t(R.string.core_err_cutout_failed, e.message ?: Strings.t(R.string.core_err_unknown))
             } catch (e: OutOfMemoryError) {
-                error = "Tách nền thất bại: không đủ bộ nhớ"
+                error = Strings.t(R.string.core_err_cutout_oom)
             } finally {
                 cutoutBusy = false
             }
@@ -146,7 +148,7 @@ class EditorViewModel(
         val store = faceStore
         val photo = preview
         if (detector == null || store == null || photo == null) {
-            error = "Chưa dùng được tính năng khuôn mặt"
+            error = Strings.t(R.string.core_err_face_unavailable)
             return
         }
         if (faceBusy) return
@@ -155,7 +157,7 @@ class EditorViewModel(
             try {
                 val found = detector.detect(photo)
                 if (found.isEmpty()) {
-                    error = "Không tìm thấy khuôn mặt"
+                    error = Strings.t(R.string.core_err_no_face)
                     return@launch
                 }
                 val id = withContext(Dispatchers.IO) { store.save(found) }
@@ -164,9 +166,9 @@ class EditorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = "Tìm khuôn mặt thất bại: ${e.message ?: "lỗi không rõ"}"
+                error = Strings.t(R.string.core_err_face_failed, e.message ?: Strings.t(R.string.core_err_unknown))
             } catch (e: OutOfMemoryError) {
-                error = "Tìm khuôn mặt thất bại: không đủ bộ nhớ"
+                error = Strings.t(R.string.core_err_face_oom)
             } finally {
                 faceBusy = false
             }
@@ -227,7 +229,7 @@ class EditorViewModel(
         val photo = preview
         val list = faces
         if (photo == null || list.isNullOrEmpty()) {
-            error = "Hãy tìm khuôn mặt trước"
+            error = Strings.t(R.string.core_err_find_face_first)
             return
         }
         if (blemishBusy) return
@@ -241,15 +243,15 @@ class EditorViewModel(
                     app.lumen.editor.engine.BlemishMath.detect(px, photo.width, photo.height, list, kind, existing)
                 }
                 if (found.isEmpty()) {
-                    error = if (kind == "mole") "Không thấy nốt ruồi nào" else "Không thấy nốt mụn nào"
+                    error = Strings.t(if (kind == "mole") R.string.core_err_no_mole else R.string.core_err_no_blemish)
                     return@launch
                 }
                 applyStep { it.copy(clone = it.clone.copy(strokes = it.clone.strokes + found)) }
-                error = "Đã xoá ${found.size} " + if (kind == "mole") "nốt ruồi" else "nốt mụn"
+                error = Strings.t(if (kind == "mole") R.string.core_blemish_removed_mole else R.string.core_blemish_removed_blemish, found.size)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = "Xoá tự động thất bại: ${e.message ?: "lỗi không rõ"}"
+                error = Strings.t(R.string.core_err_autoremove_failed, e.message ?: Strings.t(R.string.core_err_unknown))
             } finally {
                 blemishBusy = false
             }
@@ -266,7 +268,7 @@ class EditorViewModel(
         val store = masks
         val photo = preview
         if (detector == null || store == null || photo == null) {
-            error = "Chưa dùng được tính năng dáng người"
+            error = Strings.t(R.string.core_err_body_unavailable)
             return
         }
         if (bodyBusy) return
@@ -275,7 +277,7 @@ class EditorViewModel(
             try {
                 val found = detector.detect(photo)
                 if (found == null) {
-                    error = "Không tìm thấy người"
+                    error = Strings.t(R.string.core_err_no_person)
                     return@launch
                 }
                 val (pose, mask) = found
@@ -285,9 +287,9 @@ class EditorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = "Tìm dáng người thất bại: ${e.message ?: "lỗi không rõ"}"
+                error = Strings.t(R.string.core_err_body_failed, e.message ?: Strings.t(R.string.core_err_unknown))
             } catch (e: OutOfMemoryError) {
-                error = "Tìm dáng người thất bại: không đủ bộ nhớ"
+                error = Strings.t(R.string.core_err_body_oom)
             } finally {
                 bodyBusy = false
             }
@@ -327,7 +329,7 @@ class EditorViewModel(
         val store = masks
         val photo = preview
         if (seg == null || store == null || photo == null) {
-            error = "Chưa dùng được tính năng tóc"
+            error = Strings.t(R.string.core_err_hair_unavailable)
             return
         }
         if (hairBusy) return
@@ -336,7 +338,7 @@ class EditorViewModel(
             try {
                 val mask = seg.segment(photo)
                 if (SegmenterMath.coverage(mask.alpha) < MIN_HAIR_COVERAGE) {
-                    error = "Không tìm thấy tóc"
+                    error = Strings.t(R.string.core_err_no_hair)
                     return@launch
                 }
                 val id = withContext(Dispatchers.IO) { store.save(mask) }
@@ -345,9 +347,9 @@ class EditorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = "Tìm tóc thất bại: ${e.message ?: "lỗi không rõ"}"
+                error = Strings.t(R.string.core_err_hair_failed, e.message ?: Strings.t(R.string.core_err_unknown))
             } catch (e: OutOfMemoryError) {
-                error = "Tìm tóc thất bại: không đủ bộ nhớ"
+                error = Strings.t(R.string.core_err_hair_oom)
             } finally {
                 hairBusy = false
             }
@@ -440,7 +442,7 @@ class EditorViewModel(
         val store = masks
         val photo = preview
         if (runner == null || store == null || photo == null) {
-            error = "Chưa dùng được tính năng xoá phông"
+            error = Strings.t(R.string.core_err_bokeh_unavailable)
             return
         }
         if (bokehBusy) return
@@ -450,7 +452,7 @@ class EditorViewModel(
                 val subject = Segmenter.segment(runner, photo, "subject")
                     .takeIf { SegmenterMath.coverage(it.alpha) >= MIN_SUBJECT_COVERAGE }
                 if (mode == "classic" && subject == null) {
-                    error = "Không tìm thấy chủ thể"
+                    error = Strings.t(R.string.core_err_no_subject)
                     return@launch
                 }
                 val depth = if (mode == "dslr") DepthEstimator.estimate(runner, photo) else null
@@ -466,9 +468,9 @@ class EditorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = "Xoá phông thất bại: ${e.message ?: "lỗi không rõ"}"
+                error = Strings.t(R.string.core_err_bokeh_failed, e.message ?: Strings.t(R.string.core_err_unknown))
             } catch (e: OutOfMemoryError) {
-                error = "Xoá phông thất bại: không đủ bộ nhớ"
+                error = Strings.t(R.string.core_err_bokeh_oom)
             } finally {
                 bokehBusy = false
             }
@@ -569,14 +571,14 @@ class EditorViewModel(
         viewModelScope.launch {
             val d = store.load(draftId)
             if (d == null) {
-                error = "Không tìm thấy bản nháp"
+                error = Strings.t(R.string.core_err_draft_missing)
                 return@launch
             }
             draft = d
             history = History(d.edit ?: EditState())
             state = history.current
             original = runCatching { ImageIO.decode(d.sources.first(), PREVIEW_MAX_SIDE) }
-                .onFailure { error = "Không đọc được ảnh: ${it.message}" }
+                .onFailure { error = Strings.t(R.string.core_err_image_read, it.message ?: "") }
                 .getOrNull()
             preview = original
             refreshPreview()

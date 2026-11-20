@@ -8,10 +8,15 @@ import kotlin.math.acos
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
+import app.lumen.editor.R
+import androidx.annotation.StringRes
+import app.lumen.editor.ui.i18n.Strings
 
 /** Built-in vector stickers: closed polygons in the unit box, drawn by the shape pipeline. All outlines are original designs. */
 object StickerPack {
-    class Sticker(val id: String, val name: String, val outline: FloatArray)
+    class Sticker(val id: String, @StringRes val nameRes: Int, val outline: FloatArray) {
+        val name: String get() = Strings.t(nameRes)
+    }
 
     // Builds a flat x,y array and clamps into the unit box so a rounding slip never leaves the layer's frame.
     private fun poly(vararg pts: Float): FloatArray = FloatArray(pts.size) { pts[it].coerceIn(-0.5f, 0.5f) }
@@ -137,18 +142,18 @@ object StickerPack {
     }
 
     val all: List<Sticker> = listOf(
-        Sticker("bubble", "Khung thoại", BUBBLE),
-        Sticker("badge", "Huy hiệu", BADGE),
-        Sticker("ribbon", "Ruy băng", RIBBON),
-        Sticker("flower", "Hoa", FLOWER),
-        Sticker("cloud", "Mây", CLOUD),
-        Sticker("bolt", "Tia sét", BOLT),
-        Sticker("check", "Dấu tích", CHECK),
-        Sticker("cross", "Dấu nhân", CROSS),
-        Sticker("crown", "Vương miện", CROWN),
-        Sticker("moon", "Trăng", MOON),
-        Sticker("sun", "Mặt trời", SUN),
-        Sticker("drop", "Giọt nước", DROP),
+        Sticker("bubble", R.string.core_sticker_bubble, BUBBLE),
+        Sticker("badge", R.string.core_sticker_badge, BADGE),
+        Sticker("ribbon", R.string.core_sticker_ribbon, RIBBON),
+        Sticker("flower", R.string.core_sticker_flower, FLOWER),
+        Sticker("cloud", R.string.core_sticker_cloud, CLOUD),
+        Sticker("bolt", R.string.core_sticker_bolt, BOLT),
+        Sticker("check", R.string.core_sticker_check, CHECK),
+        Sticker("cross", R.string.core_sticker_cross, CROSS),
+        Sticker("crown", R.string.core_sticker_crown, CROWN),
+        Sticker("moon", R.string.core_sticker_moon, MOON),
+        Sticker("sun", R.string.core_sticker_sun, SUN),
+        Sticker("drop", R.string.core_sticker_drop, DROP),
     )
 
     fun byId(id: String): Sticker? = all.firstOrNull { it.id == id }

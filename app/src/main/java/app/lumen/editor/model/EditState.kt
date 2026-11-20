@@ -1,6 +1,9 @@
 package app.lumen.editor.model
 
 import kotlinx.serialization.Serializable
+import app.lumen.editor.R
+import androidx.annotation.StringRes
+import app.lumen.editor.ui.i18n.Strings
 
 /**
  * The whole, non-destructive description of one edited photo.
@@ -148,31 +151,38 @@ data class Adjustments(
     }
 }
 
-enum class AdjustGroup(val label: String) { Light("Ánh sáng"), Color("Màu"), Detail("Chi tiết"), Effect("Hiệu ứng") }
+enum class AdjustGroup(@StringRes val labelRes: Int) {
+    Light(R.string.core_adjgroup_light), Color(R.string.core_adjgroup_color), Detail(R.string.core_adjgroup_detail), Effect(R.string.core_adjgroup_effect);
 
-enum class AdjustKey(val label: String, val min: Float, val max: Float, val group: AdjustGroup) {
-    Exposure("Phơi sáng", -1f, 1f, AdjustGroup.Light),
-    Brightness("Độ sáng", -1f, 1f, AdjustGroup.Light),
-    Light("Ánh sáng", -1f, 1f, AdjustGroup.Light),
-    Contrast("Tương phản", -1f, 1f, AdjustGroup.Light),
-    Highlights("Vùng sáng", -1f, 1f, AdjustGroup.Light),
-    Shadows("Vùng tối", -1f, 1f, AdjustGroup.Light),
-    Whites("Trắng", -1f, 1f, AdjustGroup.Light),
-    Blacks("Đen", -1f, 1f, AdjustGroup.Light),
-    Temperature("Nhiệt độ", -1f, 1f, AdjustGroup.Color),
-    Tint("Sắc thái", -1f, 1f, AdjustGroup.Color),
-    Vibrance("Độ rực", -1f, 1f, AdjustGroup.Color),
-    Saturation("Bão hoà", -1f, 1f, AdjustGroup.Color),
-    Texture("Kết cấu", -1f, 1f, AdjustGroup.Detail),
-    Clarity("Rõ nét", -1f, 1f, AdjustGroup.Detail),
-    Structure("Cấu trúc", -1f, 1f, AdjustGroup.Detail),
-    Sharpen("Làm nét", 0f, 1f, AdjustGroup.Detail),
-    Dehaze("Khử sương", -1f, 1f, AdjustGroup.Detail),
-    Fade("Phai màu", 0f, 1f, AdjustGroup.Effect),
-    Grain("Hạt", 0f, 1f, AdjustGroup.Effect),
-    Vignette("Viền tối", -1f, 1f, AdjustGroup.Effect),
-    VignetteRoundness("Độ tròn viền", -1f, 1f, AdjustGroup.Effect),
-    VignetteFeather("Độ mềm viền", -1f, 1f, AdjustGroup.Effect),
+    val label: String get() = Strings.t(labelRes)
+}
+
+enum class AdjustKey(@StringRes val labelRes: Int, val min: Float, val max: Float, val group: AdjustGroup) {
+    Exposure(R.string.core_adjust_exposure, -1f, 1f, AdjustGroup.Light),
+    Brightness(R.string.core_adjust_brightness, -1f, 1f, AdjustGroup.Light),
+    Light(R.string.core_adjust_light, -1f, 1f, AdjustGroup.Light),
+    Contrast(R.string.core_adjust_contrast, -1f, 1f, AdjustGroup.Light),
+    Highlights(R.string.core_adjust_highlights, -1f, 1f, AdjustGroup.Light),
+    Shadows(R.string.core_adjust_shadows, -1f, 1f, AdjustGroup.Light),
+    Whites(R.string.core_adjust_whites, -1f, 1f, AdjustGroup.Light),
+    Blacks(R.string.core_adjust_blacks, -1f, 1f, AdjustGroup.Light),
+    Temperature(R.string.core_adjust_temperature, -1f, 1f, AdjustGroup.Color),
+    Tint(R.string.core_adjust_tint, -1f, 1f, AdjustGroup.Color),
+    Vibrance(R.string.core_adjust_vibrance, -1f, 1f, AdjustGroup.Color),
+    Saturation(R.string.core_adjust_saturation, -1f, 1f, AdjustGroup.Color),
+    Texture(R.string.core_adjust_texture, -1f, 1f, AdjustGroup.Detail),
+    Clarity(R.string.core_adjust_clarity, -1f, 1f, AdjustGroup.Detail),
+    Structure(R.string.core_adjust_structure, -1f, 1f, AdjustGroup.Detail),
+    Sharpen(R.string.core_adjust_sharpen, 0f, 1f, AdjustGroup.Detail),
+    Dehaze(R.string.core_adjust_dehaze, -1f, 1f, AdjustGroup.Detail),
+    Fade(R.string.core_adjust_fade, 0f, 1f, AdjustGroup.Effect),
+    Grain(R.string.core_adjust_grain, 0f, 1f, AdjustGroup.Effect),
+    Vignette(R.string.core_adjust_vignette, -1f, 1f, AdjustGroup.Effect),
+    VignetteRoundness(R.string.core_adjust_vignetteroundness, -1f, 1f, AdjustGroup.Effect),
+    VignetteFeather(R.string.core_adjust_vignettefeather, -1f, 1f, AdjustGroup.Effect),
+    ;
+
+    val label: String get() = Strings.t(labelRes)
 }
 
 @Serializable
@@ -222,15 +232,18 @@ data class HslState(
     }
 }
 
-enum class HslBand(val label: String, val color: Long) {
-    Red("Đỏ", 0xFFE53935),
-    Orange("Cam", 0xFFFB8C00),
-    Yellow("Vàng", 0xFFFDD835),
-    Green("Lục", 0xFF43A047),
-    Aqua("Ngọc", 0xFF00ACC1),
-    Blue("Lam", 0xFF1E88E5),
-    Purple("Tím", 0xFF8E24AA),
-    Magenta("Hồng", 0xFFD81B60),
+enum class HslBand(@StringRes val labelRes: Int, val color: Long) {
+    Red(R.string.core_hsl_red, 0xFFE53935),
+    Orange(R.string.core_hsl_orange, 0xFFFB8C00),
+    Yellow(R.string.core_hsl_yellow, 0xFFFDD835),
+    Green(R.string.core_hsl_green, 0xFF43A047),
+    Aqua(R.string.core_hsl_aqua, 0xFF00ACC1),
+    Blue(R.string.core_hsl_blue, 0xFF1E88E5),
+    Purple(R.string.core_hsl_purple, 0xFF8E24AA),
+    Magenta(R.string.core_hsl_magenta, 0xFFD81B60),
+    ;
+
+    val label: String get() = Strings.t(labelRes)
 }
 
 @Serializable

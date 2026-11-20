@@ -22,9 +22,12 @@ import androidx.compose.ui.unit.dp
 import app.lumen.editor.data.ExportFormat
 import app.lumen.editor.data.ExportOptions
 import kotlin.math.roundToInt
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 /** One selectable output size: [maxSide] is the long side in pixels. */
-data class SizeOption(val label: String, val maxSide: Int)
+data class SizeOption(val label: String, val maxSide: Int, @StringRes val labelRes: Int? = null)
 
 /** Asks for format, size and quality before saving. */
 @Composable
@@ -36,30 +39,30 @@ fun ExportDialog(sizes: List<SizeOption>, defaults: ExportOptions, onDismiss: ()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Lưu ảnh") },
+        title = { Text(stringResource(R.string.core_export_title)) },
         text = {
             Column {
-                Text("Định dạng", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.core_export_format), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExportFormat.entries.forEach { f ->
                         FilterChip(selected = f == format, onClick = { format = f }, label = { Text(f.label) })
                     }
                 }
-                Text("Kích thước (cạnh dài)", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp))
+                Text(stringResource(R.string.core_export_size), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     sizes.forEachIndexed { i, s ->
-                        FilterChip(selected = i == sizeIndex, onClick = { sizeIndex = i }, label = { Text(s.label) })
+                        FilterChip(selected = i == sizeIndex, onClick = { sizeIndex = i }, label = { Text(s.labelRes?.let { stringResource(it) } ?: s.label) })
                     }
                 }
                 if (format.lossy) {
-                    Text("Chất lượng ${quality.roundToInt()}", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp))
+                    Text(stringResource(R.string.core_export_quality, quality.roundToInt()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp))
                     Slider(value = quality, onValueChange = { quality = it }, valueRange = 70f..100f)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onExport(ExportOptions(format, quality.roundToInt(), sizes[sizeIndex].maxSide)) }) { Text("Lưu") }
+            TextButton(onClick = { onExport(ExportOptions(format, quality.roundToInt(), sizes[sizeIndex].maxSide)) }) { Text(stringResource(R.string.core_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Huỷ") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.core_cancel)) } },
     )
 }

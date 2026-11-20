@@ -5,6 +5,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
+import app.lumen.editor.R
+import androidx.annotation.StringRes
+import app.lumen.editor.ui.i18n.Strings
 
 /**
  * Filter presets ("looks") defined as colour functions and baked into a 3D LUT.
@@ -15,21 +18,24 @@ import kotlin.math.roundToInt
 object Looks {
     const val N = 33
 
-    class Look(val id: String, val name: String, val transform: (FloatArray) -> Unit)
+    class Look(val id: String, @StringRes val nameRes: Int, val transform: (FloatArray) -> Unit) {
+        /** Display name in the current UI language; panels may use [nameRes] with stringResource instead. */
+        val name: String get() = Strings.t(nameRes)
+    }
 
     val all: List<Look> = listOf(
-        Look("none", "Gốc") {},
-        Look("warm", "Nắng") { c ->
+        Look("none", R.string.core_look_none) {},
+        Look("warm", R.string.core_look_warm) { c ->
             c[0] = c[0] * 1.06f + 0.015f
             c[2] = c[2] * 0.90f
             saturate(c, 1.08f)
         },
-        Look("cool", "Sương") { c ->
+        Look("cool", R.string.core_look_cool) { c ->
             c[0] *= 0.92f
             c[2] = c[2] * 1.05f + 0.02f
             lift(c, 0.03f)
         },
-        Look("film", "Phim") { c ->
+        Look("film", R.string.core_look_film) { c ->
             val l = luma(c)
             lift(c, 0.06f)
             c[0] += 0.05f * l - 0.01f * (1 - l)
@@ -37,26 +43,26 @@ object Looks {
             c[2] += -0.03f * l + 0.04f * (1 - l)
             saturate(c, 0.9f)
         },
-        Look("vivid", "Rực") { c ->
+        Look("vivid", R.string.core_look_vivid) { c ->
             contrast(c, 1.12f)
             saturate(c, 1.35f)
         },
-        Look("matte", "Lì") { c ->
+        Look("matte", R.string.core_look_matte) { c ->
             contrast(c, 0.88f)
             lift(c, 0.08f)
             saturate(c, 0.92f)
         },
-        Look("vintage", "Xưa") { c ->
+        Look("vintage", R.string.core_look_vintage) { c ->
             val l = luma(c)
             mix(c, floatArrayOf(l * 1.07f + 0.03f, l * 0.95f + 0.02f, l * 0.78f), 0.35f)
             lift(c, 0.05f)
         },
-        Look("mono", "Đen trắng") { c ->
+        Look("mono", R.string.core_look_mono) { c ->
             val l = luma(c)
             c[0] = l; c[1] = l; c[2] = l
             contrast(c, 1.1f)
         },
-        Look("noir", "Noir") { c ->
+        Look("noir", R.string.core_look_noir) { c ->
             val l = luma(c)
             c[0] = l; c[1] = l; c[2] = l
             contrast(c, 1.45f)

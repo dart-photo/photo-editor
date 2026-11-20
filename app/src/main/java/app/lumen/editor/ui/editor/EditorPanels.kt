@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -49,20 +48,28 @@ import app.lumen.editor.model.CurveChannel
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.HslBand
 import kotlin.math.roundToInt
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 /** Spoken text for TalkBack; kept pure so it can be unit-tested. */
 object A11yLabels {
-    /** "Phơi sáng, 25" / "Hướng, 45 độ" / "Tương phản, âm 30". */
-    fun slider(label: String, shown: Int, unit: String): String {
-        // Screen readers say "-30" as "trừ 30"; "âm" is the natural Vietnamese reading.
-        val number = if (shown < 0) "âm ${-shown}" else shown.toString()
-        val spokenUnit = when (unit) {
-            "" -> ""
-            "°" -> " độ"
-            else -> " $unit"
+    /**
+     * Format resource for the spoken slider value, filled with (label, |shown|) plus the unit for [R.string.core_a11y_slider_unit]
+     * and [R.string.core_a11y_slider_neg_unit]. Screen readers say "-30" badly, so negatives are spelled out ("âm 30" / "minus 30").
+     */
+    @StringRes
+    fun sliderRes(shown: Int, unit: String): Int {
+        val neg = shown < 0
+        return when (unit) {
+            "" -> if (neg) R.string.core_a11y_slider_neg else R.string.core_a11y_slider
+            "°" -> if (neg) R.string.core_a11y_slider_neg_deg else R.string.core_a11y_slider_deg
+            else -> if (neg) R.string.core_a11y_slider_neg_unit else R.string.core_a11y_slider_unit
         }
-        return "$label, $number$spokenUnit"
     }
+
+    /** Whether [sliderRes] for [unit] takes the unit as its third argument. */
+    fun takesUnit(unit: String): Boolean = unit != "" && unit != "°"
 }
 
 /** Labelled slider; double-tap the label to reset to [reset]. */
@@ -80,12 +87,17 @@ fun LabeledSlider(
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         val shown = (value * scale).roundToInt()
+        val resetLabel = stringResource(R.string.core_reset)
+        val spoken = stringResource(
+            A11yLabels.sliderRes(shown, unit),
+            *(if (A11yLabels.takesUnit(unit)) arrayOf<Any>(label, kotlin.math.abs(shown), unit) else arrayOf<Any>(label, kotlin.math.abs(shown))),
+        )
         // Min height, not fixed: with a large font the label may wrap and must not be clipped.
         Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 label,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f).clickable(onClickLabel = "Đặt lại") { onChange(reset); onCommit() },
+                modifier = Modifier.weight(1f).clickable(onClickLabel = resetLabel) { onChange(reset); onCommit() },
             )
             Text(shown.toString() + unit, style = MaterialTheme.typography.bodySmall, softWrap = false, maxLines = 1)
         }
@@ -94,7 +106,7 @@ fun LabeledSlider(
             onValueChange = onChange,
             valueRange = range,
             onValueChangeFinished = onCommit,
-            modifier = Modifier.height(32.dp).semantics { contentDescription = A11yLabels.slider(label, shown, unit) },
+            modifier = Modifier.height(32.dp).semantics { contentDescription = spoken },
         )
     }
 }
@@ -103,7 +115,7 @@ fun LabeledSlider(
 fun ToolTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Text(
         label,
-        color = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.labelLarge,
         textAlign = TextAlign.Center,
         maxLines = 1,

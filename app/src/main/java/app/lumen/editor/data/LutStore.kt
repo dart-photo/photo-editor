@@ -2,6 +2,8 @@ package app.lumen.editor.data
 
 import java.io.File
 import java.util.UUID
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
 
 /** User-imported .cube files kept in app-private storage, one file per LUT. */
 class LutStore(private val dir: File) {
@@ -26,7 +28,7 @@ class LutStore(private val dir: File) {
         tmp.writeText("# lumen-name: ${clean.replace('\n', ' ')}\n$text")
         if (!tmp.renameTo(file)) {
             tmp.delete()
-            return Result.failure(IllegalStateException("không lưu được file"))
+            return Result.failure(IllegalStateException(Strings.t(R.string.core_lut_save_failed)))
         }
         return Result.success(Entry("$PREFIX${file.name}", clean))
     }

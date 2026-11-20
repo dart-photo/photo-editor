@@ -83,11 +83,12 @@ class FrameMathTest {
     }
 
     @Test fun sizePresetsAreSane() {
-        val labels = FrameMath.SIZE_PRESETS.map { it.label }
-        assertEquals(labels.size, labels.toSet().size)
+        val ids = FrameMath.SIZE_PRESETS.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        assertEquals(FrameMath.SIZE_PRESETS.size, FrameMath.SIZE_PRESETS.map { it.labelRes }.toSet().size)
         assertTrue(FrameMath.SIZE_PRESETS.all { it.w >= 0 && it.h >= 0 })
-        assertTrue("Gốc" in labels)
-        assertTrue(FrameMath.SIZE_PRESETS.first { it.label == "Gốc" }.let { it.w == 0 && it.h == 0 })
+        assertTrue("original" in ids)
+        assertTrue(FrameMath.SIZE_PRESETS.first { it.id == "original" }.let { it.w == 0 && it.h == 0 })
     }
 
     @Test fun mirrorReflectsIntoRange() {

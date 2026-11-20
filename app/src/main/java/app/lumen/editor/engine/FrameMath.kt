@@ -5,6 +5,9 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import app.lumen.editor.R
+import androidx.annotation.StringRes
+import app.lumen.editor.ui.i18n.Strings
 
 /** Pure geometry for the single-photo frame: canvas size and where the image sits on it. */
 object FrameMath {
@@ -12,22 +15,24 @@ object FrameMath {
 
     private val BACKGROUNDS = setOf("color", "gradient", "blur", "mirror", "edge")
 
-    data class SizePreset(val label: String, val w: Int, val h: Int)
+    data class SizePreset(val id: String, @StringRes val labelRes: Int, val w: Int, val h: Int) {
+        val label: String get() = Strings.t(labelRes)
+    }
 
     // 0:0 means "same as the image"; pixel sizes only matter through their ratio.
     val SIZE_PRESETS: List<SizePreset> = listOf(
-        SizePreset("Gốc", 0, 0),
-        SizePreset("1:1", 1, 1),
-        SizePreset("4:5", 4, 5),
-        SizePreset("3:4", 3, 4),
-        SizePreset("2:3", 2, 3),
-        SizePreset("9:16", 9, 16),
-        SizePreset("16:9", 16, 9),
-        SizePreset("Ảnh bìa FB", 820, 312),
-        SizePreset("Story", 1080, 1920),
-        SizePreset("Bài đăng", 1080, 1350),
-        SizePreset("A4", 1000, 1414),
-        SizePreset("Bưu thiếp", 3, 2),
+        SizePreset("original", R.string.core_frame_original, 0, 0),
+        SizePreset("1_1", R.string.core_frame_1_1, 1, 1),
+        SizePreset("4_5", R.string.core_frame_4_5, 4, 5),
+        SizePreset("3_4", R.string.core_frame_3_4, 3, 4),
+        SizePreset("2_3", R.string.core_frame_2_3, 2, 3),
+        SizePreset("9_16", R.string.core_frame_9_16, 9, 16),
+        SizePreset("16_9", R.string.core_frame_16_9, 16, 9),
+        SizePreset("fb_cover", R.string.core_frame_fb_cover, 820, 312),
+        SizePreset("story", R.string.core_frame_story, 1080, 1920),
+        SizePreset("post", R.string.core_frame_post, 1080, 1350),
+        SizePreset("a4", R.string.core_frame_a4, 1000, 1414),
+        SizePreset("postcard", R.string.core_frame_postcard, 3, 2),
     )
 
     /** Reflects x into 0..size with period 2*size, so the mirror fill continues the photo across its edge. */

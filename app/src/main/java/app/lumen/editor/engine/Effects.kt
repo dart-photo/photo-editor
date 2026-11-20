@@ -1,20 +1,27 @@
 package app.lumen.editor.engine
 
 import app.lumen.editor.model.EffectState
+import app.lumen.editor.R
+import androidx.annotation.StringRes
+import app.lumen.editor.ui.i18n.Strings
 
 /** Art effects catalogue; [Effect.code] is the value the shader switches on, so keep codes in step with Shaders.DEVELOP. */
 object Effects {
-    data class Effect(val id: String, val name: String, val code: Int, val amountLabel: String?)
+    data class Effect(val id: String, @StringRes val nameRes: Int, val code: Int, @StringRes val amountLabelRes: Int?) {
+        /** Display text in the current UI language; panels may use the res ids with stringResource instead. */
+        val name: String get() = Strings.t(nameRes)
+        val amountLabel: String? get() = amountLabelRes?.let { Strings.t(it) }
+    }
 
     val all: List<Effect> = listOf(
-        Effect("none", "Gốc", 0, null),
-        Effect("duotone", "Hai màu", 1, "Sắc màu"),
-        Effect("halftone", "Chấm in", 2, "Cỡ chấm"),
-        Effect("glitch", "Nhiễu sóng", 3, "Độ lệch"),
-        Effect("posterize", "Áp phích", 4, "Số mức"),
-        Effect("sketch", "Phác thảo", 5, "Độ đậm nét"),
-        Effect("pixel", "Điểm ảnh", 6, "Cỡ ô"),
-        Effect("mirror", "Đối xứng", 7, null),
+        Effect("none", R.string.core_effect_none, 0, null),
+        Effect("duotone", R.string.core_effect_duotone, 1, R.string.core_effect_amount_duotone),
+        Effect("halftone", R.string.core_effect_halftone, 2, R.string.core_effect_amount_halftone),
+        Effect("glitch", R.string.core_effect_glitch, 3, R.string.core_effect_amount_glitch),
+        Effect("posterize", R.string.core_effect_posterize, 4, R.string.core_effect_amount_posterize),
+        Effect("sketch", R.string.core_effect_sketch, 5, R.string.core_effect_amount_sketch),
+        Effect("pixel", R.string.core_effect_pixel, 6, R.string.core_effect_amount_pixel),
+        Effect("mirror", R.string.core_effect_mirror, 7, null),
     )
 
     private val none = all.first()

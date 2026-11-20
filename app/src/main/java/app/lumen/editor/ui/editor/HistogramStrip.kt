@@ -26,6 +26,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.MaterialTheme
+import app.lumen.editor.R
 
 private const val DEBOUNCE_MS = 250L
 private const val RENDER_SIDE = 256
@@ -60,7 +63,9 @@ fun HistogramStrip(previewView: PreviewView, state: EditState, modifier: Modifie
     }
 
     val h = hist
-    Canvas(modifier.height(56.dp).semantics { contentDescription = "Biểu đồ histogram" }) {
+    val histogramDescription = stringResource(R.string.core_histogram)
+    val ink = MaterialTheme.colorScheme.onSurface
+    Canvas(modifier.height(56.dp).semantics { contentDescription = histogramDescription }) {
         if (h == null || h.total == 0) return@Canvas
         // Bins 0 and 255 are excluded from the scale so clipped pixels do not flatten the rest.
         // Square-root scale: one tall spike (a white sky) would otherwise flatten everything else.
@@ -72,14 +77,14 @@ fun HistogramStrip(previewView: PreviewView, state: EditState, modifier: Modifie
             lineTo(size.width, size.height)
             close()
         }
-        drawPath(area, Color.White.copy(alpha = 0.35f))
+        drawPath(area, ink.copy(alpha = 0.35f))
         channelLine(h.r, peak, Color.Red.copy(alpha = 0.6f))
         channelLine(h.g, peak, Color.Green.copy(alpha = 0.6f))
         channelLine(h.b, peak, Color(0xFF4DA3FF).copy(alpha = 0.6f))
 
         val tri = 8.dp.toPx()
-        if (h.clippedShadows > CLIP_WARN) drawPath(corner(0f, tri, 1f), Color.White)
-        if (h.clippedHighlights > CLIP_WARN) drawPath(corner(size.width, tri, -1f), Color.White)
+        if (h.clippedShadows > CLIP_WARN) drawPath(corner(0f, tri, 1f), ink)
+        if (h.clippedHighlights > CLIP_WARN) drawPath(corner(size.width, tri, -1f), ink)
     }
 }
 
