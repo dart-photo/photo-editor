@@ -713,9 +713,53 @@ uniform vec4 uHairA;                    // colour rgb, amount
 uniform vec4 uHairB;                    // colour 2 rgb, gloss
 uniform vec4 uHairC;                    // mode (0 solid, 1 gradient, 2 rainbow), mean luma under the hair, show mask (1 = tint green)
 
-// c = colour after beauty, before the detail passes and makeup; uv = source uv. Filled in by batch 13 task 2.
+// c = colour after beauty, before the detail passes and makeup; uv = source uv.
+vec3 hairSetLum(vec3 col, float l) {
+    vec3 c = col + vec3(l - dot(col, LUMA));
+    float ll = dot(c, LUMA);
+    float n = min(c.r, min(c.g, c.b));
+    float x = max(c.r, max(c.g, c.b));
+    if (n < 0.0) c = vec3(ll) + (c - vec3(ll)) * ll / (ll - n);
+    if (x > 1.0) c = vec3(ll) + (c - vec3(ll)) * (1.0 - ll) / (x - ll);
+    return c;
+}
+
+vec3 hairHsv2rgb(float h, float s, float v) {
+    vec3 k = clamp(abs(fract(vec3(h) + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+    return v * mix(vec3(1.0), k, s);
+}
+
+// Target colour at root -> tip position t.
+vec3 hairTarget(vec3 col, vec3 col2, float mode, float t) {
+    if (mode > 1.5) {
+        float mx = max(col.r, max(col.g, col.b));
+        float mn = min(col.r, min(col.g, col.b));
+        float sat = mx > 0.0 ? (mx - mn) / mx : 0.0;
+        return hairHsv2rgb(0.85 * t, max(0.6, sat), max(0.5, mx));
+    }
+    if (mode > 0.5) return mix(col, col2, smoothstep(0.15, 0.95, t));
+    return col;
+}
+
 vec3 hairFx(vec3 c, vec2 uv) {
     if (!uHairOn) return c;
+    vec4 f = texture(uHairField, uv);
+    float cov = f.r;
+    if (cov < 0.004) return c;
+    float amount = uHairA.a * cov;
+    if (amount > 0.0) {
+        vec3 tg = hairTarget(uHairA.rgb, uHairB.rgb, uHairC.x, f.g);
+        float ratio = clamp(dot(tg, LUMA) / max(uHairC.y, 0.04), 0.35, 4.0);
+        float nl = clamp(dot(c, LUMA) * mix(1.0, ratio, 0.75), 0.0, 1.0);
+        c = mix(c, hairSetLum(tg, nl), amount);
+    }
+    float gl = uHairB.a * cov;
+    if (gl > 0.0) {
+        vec3 blurred = textureLod(uSrc, uv, lodFor(0.01)).rgb;
+        float d = dot(c, LUMA) - dot(blurred, LUMA);
+        c = clamp(c + vec3(d * 1.2 * gl + max(d, 0.0) * 1.5 * gl), 0.0, 1.0);
+    }
+    if (uHairC.z > 0.5 && cov > 0.5) c = mix(c, vec3(0.2, 0.9, 0.3), 0.3);
     return c;
 }
 // <<< hair block

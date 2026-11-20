@@ -224,6 +224,10 @@ object FaceWarp {
             pinch(JAW_POINTS, e.jaw, 0.22f * w)
             if (e.chin != 0f) move(152, vx * e.chin * 0.05f * w, vy * e.chin * 0.05f * w, 0.22f * w)
             if (e.forehead != 0f) move(10, -vx * e.forehead * 0.05f * w, -vy * e.forehead * 0.05f * w, 0.35f * w)
+            // Positive = lower hairline: apply() samples at p - shift, so a shift along +v (towards the chin) samples from above and the hair moves down.
+            if (e.hairline != 0f) {
+                for ((i, k) in HAIRLINE_POINTS) move(i, vx * e.hairline * 0.06f * k * w, vy * e.hairline * 0.06f * k * w, 0.3f * w)
+            }
 
             val eyeRadL = 1.6f * dist(33, 133)
             val eyeRadR = 1.6f * dist(362, 263)
@@ -286,13 +290,15 @@ object FaceWarp {
 
     // Cheek and jaw landmarks, left side of the image first then right.
     private val SLIM_POINTS = intArrayOf(234, 93, 132, 58, 172, 136, 454, 323, 361, 288, 397, 365)
+    // Top of the face oval: landmark and share of the full hairline shift (centre strongest).
+    private val HAIRLINE_POINTS = listOf(10 to 1f, 109 to 0.85f, 338 to 0.85f, 67 to 0.6f, 297 to 0.6f, 103 to 0.35f, 332 to 0.35f)
     private val JAW_POINTS = intArrayOf(172, 136, 150, 397, 365, 379)
 
     // NaN -> 0 and ±1 range, so a bad value can never reach the shader.
     private fun sane(e: FaceEdit): FaceEdit {
         fun c(x: Float) = if (x.isNaN()) 0f else x.coerceIn(-1f, 1f)
         return e.copy(
-            slim = c(e.slim), jaw = c(e.jaw), chin = c(e.chin), forehead = c(e.forehead),
+            slim = c(e.slim), jaw = c(e.jaw), chin = c(e.chin), forehead = c(e.forehead), hairline = c(e.hairline),
             eyeSize = c(e.eyeSize), eyeDistance = c(e.eyeDistance), nose = c(e.nose), mouth = c(e.mouth),
         )
     }

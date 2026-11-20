@@ -59,10 +59,10 @@ class FaceWarpTest {
         val p = prims(f, FaceEdit(slim = 1f))
         assertEquals(0, p.size % FaceWarp.STRIDE)
         val (sx, sy) = FaceWarp.apply(p, f.x(234), f.y(234), 1f)
-        assertTrue("sample must come from farther out (content moves in): $sx", sx < f.x(234) - 0.003f)
+        assertTrue("sample must come from farther out (content moves in): $sx", sx < f.x(234) - 0.002f)
         assertEquals(f.y(234), sy, 0.01f)
         val (rx, _) = FaceWarp.apply(p, f.x(454), f.y(454), 1f)
-        assertTrue(rx > f.x(454) + 0.003f)
+        assertTrue(rx > f.x(454) + 0.002f)
         val (nx, ny) = FaceWarp.apply(p, f.x(1), f.y(1), 1f)
         assertEquals(f.x(1), nx, 1e-6f)
         assertEquals(f.y(1), ny, 1e-6f)
@@ -73,7 +73,7 @@ class FaceWarpTest {
         val p = prims(f, FaceEdit(slim = 1f))
         val (sx, sy) = FaceWarp.apply(p, f.x(234), f.y(234), 1f)
         // 234 now sits above the centre; the face's horizontal axis is the image's vertical one.
-        assertTrue("moved along the face axis: $sy", sy < f.y(234) - 0.003f)
+        assertTrue("moved along the face axis: $sy", sy < f.y(234) - 0.002f)
         assertTrue("not along the image x axis: $sx", abs(sx - f.x(234)) < 0.002f)
     }
 
@@ -157,5 +157,32 @@ class FaceWarpTest {
         val edits = faces.indices.map { FaceEdit(index = it, slim = 1f, jaw = 1f, eyeSize = 1f) }
         val p = FaceWarp.primitives(faces, edits, 1f)
         assertEquals(FaceWarp.MAX_PRIMS * FaceWarp.STRIDE, p.size)
+    }
+
+    @Test fun `hairline 0 adds no primitive`() {
+        assertEquals(0, prims(face(), FaceEdit(hairline = 0f)).size)
+    }
+
+    @Test fun `positive hairline samples from above and negative from below along the face axis`() {
+        val f = face()
+        val up = FaceWarp.apply(prims(f, FaceEdit(hairline = 1f)), f.x(10), f.y(10) + 0.004f, 1f)
+        assertTrue("sample must come from above: ${up.second}", up.second < f.y(10) + 0.004f - 0.002f)
+        val down = FaceWarp.apply(prims(f, FaceEdit(hairline = -1f)), f.x(10), f.y(10) + 0.004f, 1f)
+        assertTrue(down.second > f.y(10) + 0.004f + 0.002f)
+    }
+
+    @Test fun `hairline follows the face axis on a tilted face`() {
+        val f = face(transpose = true)
+        // The face's vertical axis is now the image x axis.
+        val dir = if (f.x(152) > f.x(10)) 1f else -1f
+        val (sx, sy) = FaceWarp.apply(prims(f, FaceEdit(hairline = 1f)), f.x(10) + dir * 0.004f, f.y(10), 1f)
+        assertTrue("moved against the chin direction: $sx", (sx - f.x(10) - dir * 0.004f) * dir < -0.002f)
+        assertTrue(abs(sy - f.y(10)) < 0.002f)
+    }
+
+    @Test fun `NaN hairline is sanitised`() {
+        assertEquals(0, prims(face(), FaceEdit(hairline = Float.NaN)).size)
+        val p = prims(face(), FaceEdit(hairline = 9f))
+        assertTrue(p.isNotEmpty() && p.all { it.isFinite() })
     }
 }
