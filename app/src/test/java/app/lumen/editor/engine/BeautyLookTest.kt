@@ -45,6 +45,10 @@ class BeautyLookTest {
         assertFalse(BeautyLook.isIdentity(listOf(FaceEdit(eyeBright = 0.1f))))
         assertFalse(BeautyLook.isIdentity(listOf(FaceEdit(darkCircles = 0.1f))))
         assertFalse(BeautyLook.isIdentity(listOf(FaceEdit(teeth = 0.1f))))
+        assertFalse(BeautyLook.isIdentity(listOf(FaceEdit(wrinkles = 0.1f))))
+        assertFalse(BeautyLook.isIdentity(listOf(FaceEdit(smileLines = 0.1f))))
+        assertFalse(BeautyLook.isIdentity(listOf(FaceEdit(mouthLines = 0.1f))))
+        assertFalse(BeautyLook.isIdentity(listOf(FaceEdit(texture = 0.1f))))
     }
 
     @Test fun smoothWeightFallsWithLumaStep() {
@@ -86,5 +90,54 @@ class BeautyLookTest {
         val m = app.lumen.editor.model.Makeup(foundation = app.lumen.editor.model.MakeupItem(amount = 0.5f))
         assertFalse(BeautyLook.isIdentity(listOf(FaceEdit(makeup = m))))
         assertTrue(BeautyLook.isIdentity(listOf(FaceEdit(makeup = app.lumen.editor.model.Makeup(lips = app.lumen.editor.model.MakeupItem(amount = 1f))))))
+    }
+
+    @Test fun clampRepairsLineAndTextureFields() {
+        val c = BeautyLook.clamp(FaceEdit(wrinkles = 3f, smileLines = Float.NaN, mouthLines = -1f, texture = 0.4f))
+        assertEquals(1f, c.wrinkles, 0f)
+        assertEquals(0f, c.smileLines, 0f)
+        assertEquals(0f, c.mouthLines, 0f)
+        assertEquals(0.4f, c.texture, 0f)
+    }
+
+    @Test fun darkCreaseIsLiftedKeepingColour() {
+        val c = floatArrayOf(0.5f, 0.4f, 0.3f)
+        val low = floatArrayOf(0.7f, 0.6f, 0.5f)
+        val mid = floatArrayOf(0.55f, 0.45f, 0.35f)
+        val out = BeautyLook.smoothLines(c, low, mid, 1f)
+        assertTrue(luma(out) > luma(c) + 0.1f)
+        assertEquals(c[0] - c[1], out[0] - out[1], 1e-5f)
+        assertEquals(c[1] - c[2], out[1] - out[2], 1e-5f)
+    }
+
+    @Test fun brightRidgeBarelyMoves() {
+        val c = floatArrayOf(0.5f, 0.4f, 0.3f)
+        val low = floatArrayOf(0.5f, 0.4f, 0.3f)
+        val bright = floatArrayOf(0.65f, 0.55f, 0.45f)
+        val dark = floatArrayOf(0.35f, 0.25f, 0.15f)
+        val ridge = BeautyLook.smoothLines(c, low, bright, 1f)
+        val crease = BeautyLook.smoothLines(c, low, dark, 1f)
+        assertTrue(luma(ridge) < luma(c))
+        assertEquals(0.3f, (luma(c) - luma(ridge)) / (luma(crease) - luma(c)), 1e-4f)
+    }
+
+    @Test fun linesWeightZeroKeepsPixel() {
+        val c = floatArrayOf(0.5f, 0.4f, 0.3f)
+        val out = BeautyLook.smoothLines(c, floatArrayOf(0.7f, 0.7f, 0.7f), floatArrayOf(0.2f, 0.2f, 0.2f), 0f)
+        for (i in 0..2) assertEquals(c[i], out[i], 1e-6f)
+    }
+
+    @Test fun textureGivesBackDetail() {
+        val c0 = floatArrayOf(0.6f, 0.5f, 0.4f)
+        val smoothed = floatArrayOf(0.5f, 0.45f, 0.4f)
+        val fine = floatArrayOf(0.55f, 0.5f, 0.4f)
+        val out = BeautyLook.addTexture(smoothed, c0, fine, 1f)
+        assertEquals(0.53f, out[0], 1e-5f)
+        assertEquals(0.45f, out[1], 1e-5f)
+        assertEquals(0.4f, out[2], 1e-5f)
+        val none = BeautyLook.addTexture(smoothed, c0, fine, 0f)
+        for (i in 0..2) assertEquals(smoothed[i], none[i], 1e-6f)
+        val half = BeautyLook.addTexture(smoothed, c0, fine, 0.5f)
+        assertEquals(0.515f, half[0], 1e-5f)
     }
 }
