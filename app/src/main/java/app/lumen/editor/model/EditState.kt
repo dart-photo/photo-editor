@@ -25,6 +25,7 @@ data class EditState(
     val light: LightState = LightState(),
     val regions: List<MaskedRegion> = emptyList(),
     val cutout: CutoutState = CutoutState(),
+    val bokeh: BokehState = BokehState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -451,4 +452,30 @@ data class CutoutState(
     val outlineColor: Long = 0xFFFFFFFF,
     /** Soft drop shadow under the subject, 0..1 (0 = off). */
     val shadow: Float = 0f,
+)
+
+/** Background blur (06 §6.5). [amount] 0 = off: the image is identical to having no bokeh at all. */
+@Serializable
+data class BokehState(
+    /** dslr (depth map + subject mask) | classic (subject mask only, even blur behind it). */
+    val mode: String = "dslr",
+    /** MaskStore id of the normalised depth map (255 = nearest), null until the model has run; always null in classic mode. */
+    val depthId: String? = null,
+    /** MaskStore id of the subject mask (U²-Netp), null if none was found. */
+    val maskId: String? = null,
+    /** Focus point in SOURCE uv; null = focus on the subject (or the nearest depth when there is no subject). */
+    val focusX: Float? = null,
+    val focusY: Float? = null,
+    /** Aperture 0..1: the largest blur radius. */
+    val amount: Float = 0f,
+    /** Depth-of-field band 0..1 around the focus depth that stays sharp (虚化远近). */
+    val range: Float = 0.15f,
+    /** Subject edge softness 0..1 (轮廓柔化). */
+    val feather: Float = 0.3f,
+    /** disc | hexagon | heart | star | cateye | swirl | bubble */
+    val shape: String = "disc",
+    /** Highlight (bokeh ball) boost 0..1. */
+    val highlight: Float = 0.4f,
+    /** Brush: "solid" keeps an area sharp, "eraser" forces blur; points SOURCE uv, width = fraction of the source short side. */
+    val strokes: List<Stroke> = emptyList(),
 )

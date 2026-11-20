@@ -44,6 +44,13 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun setBokehField(field: BokehField?, visible: Boolean) {
+        if (renderer.bokehField === field && renderer.showBokehMask == visible) return
+        renderer.bokehField = field
+        renderer.showBokehMask = visible
+        requestRender()
+    }
+
     fun setState(state: EditState, showFullCanvas: Boolean) {
         renderer.state = state
         renderer.showFullCanvas = showFullCanvas

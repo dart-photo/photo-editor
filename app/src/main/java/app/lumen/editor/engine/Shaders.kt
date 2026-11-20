@@ -416,6 +416,16 @@ vec3 wheelFx(vec3 c) {
 }
 // <<< wheel block
 
+// >>> bokeh block (batch 10 task 2): its uniforms (texture unit 7), gBokehKeep and bokehFx only.
+// 1 = in focus, 0 = fully blurred; set by bokehFx and read by main to fade the detail passes, which would re-add sharpness.
+float gBokehKeep = 1.0;
+
+// c = the raw source sample at uv; returns the blurred source colour (before any grading).
+vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
+    return c;
+}
+// <<< bokeh block
+
 // >>> cutout block (batch 9 task 2): its uniforms (texture unit 6) and cutoutFx only.
 // Final colour -> RGBA: new background behind the subject, outline, shadow; alpha < 1 only for a transparent background
 // (premultiplied when offscreen, checkerboard on screen). c: graded colour; uv: source uv (after warp); o: output coordinate.
@@ -652,7 +662,7 @@ void main() {
     // After the outside-image test, so the black fill of a rotated canvas is not pulled into the picture.
     uv = warpUv(uv);
 
-    vec3 c = lensTone(textureLod(uSrc, uv, 0.0).rgb, uv);
+    vec3 c = lensTone(bokehFx(textureLod(uSrc, uv, 0.0).rgb, uv, o), uv);
 
     if (uTexture != 0.0 || uClarity != 0.0 || uStructure != 0.0 || uDehaze != 0.0) {
         vec3 fine = textureLod(uSrc, uv, lodFor(0.004)).rgb;
@@ -672,14 +682,14 @@ void main() {
         // Soft-limit the coarse band so strong edges do not grow halos.
         dCoarse = dCoarse / (1.0 + 4.0 * abs(dCoarse));
         float midtone = 1.0 - abs(2.0 * l0 - 1.0) * 0.6;
-        c = clamp(c + dFine * uTexture * 1.6 + dMid * uClarity * midtone + dCoarse * uStructure * 1.2, 0.0, 1.0);
+        c = clamp(c + (dFine * uTexture * 1.6 + dMid * uClarity * midtone + dCoarse * uStructure * 1.2) * gBokehKeep, 0.0, 1.0);
     }
 
     if (uSharpen > 0.0) {
         vec2 px = 1.0 / uSrcSize;
         vec3 blur = (textureLod(uSrc, uv + vec2(px.x, 0.0), 0.0).rgb + textureLod(uSrc, uv - vec2(px.x, 0.0), 0.0).rgb +
                      textureLod(uSrc, uv + vec2(0.0, px.y), 0.0).rgb + textureLod(uSrc, uv - vec2(0.0, px.y), 0.0).rgb) * 0.25;
-        c = clamp(c + (c - blur) * uSharpen * 1.5, 0.0, 1.0);
+        c = clamp(c + (c - blur) * uSharpen * 1.5 * gBokehKeep, 0.0, 1.0);
     }
 
     // Cover-up brush: runs after the detail passes (they would re-add the hidden detail) and before every colour step.

@@ -24,6 +24,9 @@ class EditRenderer {
     @Volatile var cutoutMask: Mask? = null
     // On-screen only: tint what lies outside the mask while the cutout tool is open.
     @Volatile var showCutoutMask: Boolean = false
+    @Volatile var bokehField: BokehField? = null
+    // On-screen only: tint the area kept sharp while the bokeh brush is in use.
+    @Volatile var showBokehMask: Boolean = false
 
     @Volatile private var bitmap: Bitmap? = null
     @Volatile private var bitmapVersion = 0
@@ -74,6 +77,7 @@ class EditRenderer {
         maxTextureSize = GlUtil.maxTextureSize()
         RegionUniforms.onContextCreated()
         CutoutUniforms.onContextCreated()
+        BokehUniforms.onContextCreated()
     }
 
     fun drawToScreen(viewW: Int, viewH: Int) {
@@ -275,6 +279,7 @@ class EditRenderer {
         RegionUniforms.bind(::loc, s, srcW, srcH)
         WheelUniforms.bind(::loc, s)
         CutoutUniforms.bind(::loc, s, cutoutMask, offscreen, showMask = showCutoutMask && !offscreen)
+        BokehUniforms.bind(::loc, s, bokehField, offscreen, showMask = showBokehMask && !offscreen)
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glEnableVertexAttribArray(0)

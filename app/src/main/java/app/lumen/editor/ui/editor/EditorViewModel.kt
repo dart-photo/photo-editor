@@ -88,6 +88,18 @@ class EditorViewModel(
         }
     }
 
+    /** Bokeh field (BokehFieldMath.compose of the stored depth + subject masks) for the renderer; null until the model has run. */
+    var bokehField by mutableStateOf<app.lumen.editor.engine.BokehField?>(null); private set
+    var bokehBusy by mutableStateOf(false); private set
+
+    /** Runs the models for [mode] ("dslr": depth + subject, "classic": subject) on the preview, saves the masks, records them in state.bokeh as one step (Task 1). */
+    fun runBokeh(mode: String) {
+        error = "Chưa dùng được tính năng xoá phông"
+    }
+
+    /** Recomputes [bokehField] when the parts of state.bokeh that shape it change (Task 1). */
+    private fun refreshBokeh() {}
+
     // Stored AI mask for the current maskId, so slider drags only redo the cheap refine.
     private var baseCache: Pair<String, Mask>? = null
     private var cutoutFor: CutoutState? = null
@@ -131,12 +143,14 @@ class EditorViewModel(
             preview = original
             refreshPreview()
             refreshCutout()
+            refreshBokeh()
         }
     }
 
     fun update(transform: (EditState) -> EditState) {
         state = transform(state)
         refreshCutout()
+        refreshBokeh()
     }
 
     fun commit() {
@@ -161,6 +175,7 @@ class EditorViewModel(
     fun revert() {
         state = history.current
         refreshCutout()
+        refreshBokeh()
     }
 
     private val layerBitmaps = HashMap<String, Bitmap?>()
@@ -204,6 +219,7 @@ class EditorViewModel(
         canRedo = history.canRedo
         refreshPreview()
         refreshCutout()
+        refreshBokeh()
         val d = draft ?: return
         // Keep every image a layer still uses next to the base photo so the draft stays self-contained.
         val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source }
