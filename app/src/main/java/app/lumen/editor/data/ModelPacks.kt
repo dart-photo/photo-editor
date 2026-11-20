@@ -61,7 +61,16 @@ object ModelPacks {
         "MIT",
     )
 
-    val ALL = listOf(PORTRAIT, DEPTH, HAIR, POSE, SAM, INPAINT)
+    // GFPGAN: Apache-2.0 code with StyleGAN2 (NVIDIA, non-commercial) and DFDNet (CC BY-NC-SA 4.0) parts — fine for this
+    // free, non-commercial app; the ONNX export's page carries the full upstream licence.
+    val FACE = ModelPack(
+        "face",
+        listOf(ModelFile("GFPGANv1.4.onnx", "15c36ba1a8304e077a9d99954427eac3fb604bb790636dd5e34e72cdeb0830d8", 340_357_025)),
+        "https://huggingface.co/HowToSD/GFPGAN-ONNX/resolve/main/GFPGANv1.4.onnx",
+        "Apache-2.0 + NC (GFPGAN LICENSE)",
+    )
+
+    val ALL = listOf(PORTRAIT, DEPTH, HAIR, POSE, SAM, INPAINT, FACE)
 
     fun byId(id: String): ModelPack? = ALL.firstOrNull { it.id == id }
 

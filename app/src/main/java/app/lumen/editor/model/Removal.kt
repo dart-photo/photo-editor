@@ -11,3 +11,10 @@ data class RemovalPatch(val id: String, val left: Float, val top: Float, val rig
 
 @Serializable
 data class RemovalState(val patches: List<RemovalPatch> = emptyList())
+
+/**
+ * Face restoration (09 siêu nét khuôn mặt): one GFPGAN patch per face, PNG with a soft alpha mask in PatchStore, drawn over
+ * the source after the removal patches at [strength] (0..1).
+ */
+@Serializable
+data class RestoreState(val patches: List<RemovalPatch> = emptyList(), val strength: Float = 1f)

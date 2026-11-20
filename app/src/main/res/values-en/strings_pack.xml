@@ -11,6 +11,8 @@
     <string name="pack_for_hair">Finds the hair so you can recolour and restyle it.</string>
     <string name="pack_for_pose">Finds the body so you can reshape it.</string>
     <string name="pack_for_sam">Tap an object to select it. Download the zip and pick it as it is, no need to unzip.</string>
+    <string name="pack_name_face">Face restoration (GFPGAN)</string>
+    <string name="pack_for_face">Sharpens blurry or low-resolution faces, including old photos. Large model (325 MB), a few seconds per face.</string>
     <string name="pack_for_inpaint">Paint over an object and remove it; the gap is filled to match the background.</string>
     <string name="pack_dialog_title">Extra model needed: %1$s</string>
     <string name="pack_size">Size: %1$s</string>

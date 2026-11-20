@@ -11,6 +11,8 @@
     <string name="pack_for_hair">Nhận diện tóc để đổi màu và chỉnh tóc.</string>
     <string name="pack_for_pose">Nhận diện dáng người để chỉnh dáng.</string>
     <string name="pack_for_sam">Chạm vào vật để chọn vùng. Tải file zip và chọn thẳng file đó, không cần giải nén.</string>
+    <string name="pack_name_face">Phục hồi khuôn mặt (GFPGAN)</string>
+    <string name="pack_for_face">Làm nét khuôn mặt mờ, nhoè hoặc ảnh cũ độ phân giải thấp. Model lớn (325 MB), chạy vài giây mỗi khuôn mặt.</string>
     <string name="pack_for_inpaint">Tô lên vật thể rồi xoá, vùng trống được lấp liền với nền.</string>
     <string name="pack_dialog_title">Cần tải thêm model: %1$s</string>
     <string name="pack_size">Dung lượng: %1$s</string>

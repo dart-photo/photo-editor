@@ -103,6 +103,15 @@ class ModelRunner(context: Context, private val store: ModelStore) {
         return created
     }
 
+    /** Frees [model]'s session if it is the loaded one (large models should not stay in memory after use). */
+    suspend fun unload(model: String) = lock.withLock {
+        if (loadedName == model) {
+            session?.close()
+            session = null
+            loadedName = null
+        }
+    }
+
     fun close() {
         session?.close()
         session = null

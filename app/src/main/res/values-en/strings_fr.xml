@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fr_tool">AI face</string>
+    <string name="fr_hint">Sharpens blurry faces in the photo. Hold the photo to compare with the original.</string>
+    <string name="fr_apply">Restore faces</string>
+    <string name="fr_clear">Undo restoration</string>
+    <string name="fr_strength">Strength</string>
+    <string name="fr_working">Restoring faces…</string>
+    <string name="fr_none">No face large enough to restore</string>
+    <string name="fr_failed">Face restoration failed: %1$s</string>
+</resources>

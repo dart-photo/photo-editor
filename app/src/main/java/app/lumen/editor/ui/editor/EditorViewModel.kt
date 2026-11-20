@@ -211,6 +211,59 @@ class EditorViewModel(
         return true
     }
 
+    var restoreBusy by mutableStateOf(false); private set
+
+    /** The preview without face restoration (null when there is none), for "hold to compare" in the restore tool. */
+    var previewBeforeRestore by mutableStateOf<Bitmap?>(null); private set
+
+    /**
+     * Restores every face of the current photo with GFPGAN (pack "face") as one step, replacing earlier restoration (it
+     * runs on the photo without it). Faces come from the face tool when detected, else from a fresh detection.
+     */
+    fun restoreFaces() {
+        val runner = models
+        val store = patchStore
+        val detector = faceDetector
+        if (runner == null || store == null || detector == null || preview == null) {
+            error = Strings.t(R.string.core_err_face_unavailable)
+            return
+        }
+        if (!requirePack(app.lumen.editor.data.ModelPacks.FACE)) return
+        if (restoreBusy) return
+        restoreBusy = true
+        error = null
+        viewModelScope.launch {
+            try {
+                // Restore from the photo without the current restoration, so a second run does not restore twice.
+                val base = original ?: return@launch
+                val current = history.current
+                val photo = withContext(Dispatchers.Default) {
+                    ObjectRemoval.applyPatches(ClonePatch.apply(base, current.clone), current.removal.patches) { patchStore?.load(it) }
+                }
+                val found = faces ?: detector.detect(photo)
+                val results = app.lumen.editor.engine.ai.FaceRestorer.restore(runner, photo, found)
+                if (results.isEmpty()) {
+                    error = Strings.t(R.string.fr_none)
+                    return@launch
+                }
+                val patches = withContext(Dispatchers.IO) {
+                    results.map { (bmp, r) -> app.lumen.editor.model.RemovalPatch(store.save(bmp), r[0], r[1], r[2], r[3]).also { bmp.recycle() } }
+                }
+                applyStep { it.copy(restore = it.restore.copy(patches = patches)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.fr_failed, e.message ?: "?")
+            } catch (e: OutOfMemoryError) {
+                error = Strings.t(R.string.fr_failed, "OOM")
+            } finally {
+                // The model is ~340 MB; do not keep its session after use.
+                withContext(kotlinx.coroutines.NonCancellable) { runner.unload(app.lumen.editor.engine.ai.FaceRestorer.MODEL) }
+                restoreBusy = false
+            }
+        }
+    }
+
     // MobileSAM embedding of the current preview (the encoder is the slow part; every tap reuses it).
     private var samCache: Pair<Bitmap, app.lumen.editor.engine.ai.SamEmbedding>? = null
 
@@ -825,12 +878,15 @@ class EditorViewModel(
         val full = ImageIO.decode(draft!!.sources.first(), maxSide)
         val clone = history.current.clone
         val removal = history.current.removal
-        if (clone.strokes.isEmpty() && removal.patches.isEmpty()) return full
+        val restore = history.current.restore
+        if (clone.strokes.isEmpty() && removal.patches.isEmpty() && restore.patches.isEmpty()) return full
         val cloned = withContext(Dispatchers.Default) { ClonePatch.apply(full, clone) }
         if (cloned !== full) full.recycle()
         val patched = withContext(Dispatchers.Default) { ObjectRemoval.applyPatches(cloned, removal.patches) { patchStore?.load(it) } }
         if (patched !== cloned) cloned.recycle()
-        return patched
+        val restored = withContext(Dispatchers.Default) { ObjectRemoval.applyPatches(patched, restore.patches, restore.strength) { patchStore?.load(it) } }
+        if (restored !== patched) patched.recycle()
+        return restored
     }
 
     suspend fun saveThumbnail(bitmap: Bitmap) = store.saveThumbnail(draftId, bitmap)
@@ -858,20 +914,29 @@ class EditorViewModel(
         val base = original ?: return
         val clone = history.current.clone
         val removal = history.current.removal
-        if (clone == patchedFor && removal == removalFor) return
+        val restore = history.current.restore
+        if (clone == patchedFor && removal == removalFor && restore == restoreFor) return
         patchedFor = clone
         removalFor = removal
+        restoreFor = restore
         patchJob?.cancel()
-        if (clone.strokes.isEmpty() && removal.patches.isEmpty()) { preview = base; return }
+        if (clone.strokes.isEmpty() && removal.patches.isEmpty() && restore.patches.isEmpty()) {
+            preview = base
+            previewBeforeRestore = null
+            return
+        }
         patchJob = viewModelScope.launch {
-            val patched = withContext(Dispatchers.Default) {
-                ObjectRemoval.applyPatches(ClonePatch.apply(base, clone), removal.patches) { patchStore?.load(it) }
+            val (removed, patched) = withContext(Dispatchers.Default) {
+                val removed = ObjectRemoval.applyPatches(ClonePatch.apply(base, clone), removal.patches) { patchStore?.load(it) }
+                removed to ObjectRemoval.applyPatches(removed, restore.patches, restore.strength) { patchStore?.load(it) }
             }
+            previewBeforeRestore = if (patched !== removed) removed else null
             preview = patched
         }
     }
 
     private var removalFor: app.lumen.editor.model.RemovalState? = null
+    private var restoreFor: app.lumen.editor.model.RestoreState? = null
 
     companion object {
         const val PREVIEW_MAX_SIDE = 2048

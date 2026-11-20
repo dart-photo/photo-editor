@@ -2,6 +2,8 @@ package app.lumen.editor.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -30,6 +32,7 @@ import app.lumen.editor.R
 data class SizeOption(val label: String, val maxSide: Int, @StringRes val labelRes: Int? = null)
 
 /** Asks for format, size and quality before saving. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExportDialog(
     sizes: List<SizeOption>,
@@ -56,7 +59,8 @@ fun ExportDialog(
                     }
                 }
                 Text(stringResource(R.string.core_export_size), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Wraps: four size chips do not fit one line in English ("Original").
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     sizes.forEachIndexed { i, s ->
                         FilterChip(selected = i == sizeIndex, onClick = { sizeIndex = i }, label = { Text(s.labelRes?.let { stringResource(it) } ?: s.label) })
                     }

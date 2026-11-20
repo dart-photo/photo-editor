@@ -104,6 +104,7 @@ import app.lumen.editor.ui.editor.tools.CutoutOverlay
 import app.lumen.editor.ui.editor.tools.CutoutPanel
 import app.lumen.editor.ui.editor.tools.RemoveOverlay
 import app.lumen.editor.ui.editor.tools.RemovePanel
+import app.lumen.editor.ui.editor.tools.FaceRestorePanel
 import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
 import kotlinx.coroutines.delay
@@ -115,7 +116,7 @@ import androidx.compose.ui.res.stringResource
 
 private enum class Tool(@StringRes val labelRes: Int) {
     Crop(R.string.core_tool_crop), Adjust(R.string.core_tool_adjust), Curves(R.string.core_tool_curves), Color(R.string.core_tool_color), Selective(R.string.core_tool_selective),
-    Local(R.string.core_tool_local), Filter(R.string.core_tool_filter), Layers(R.string.core_tool_layers), Paint(R.string.core_tool_paint), Mosaic(R.string.core_tool_mosaic), Effect(R.string.core_tool_effect), Frame(R.string.core_tool_frame), Liquify(R.string.core_tool_liquify), Reshape(R.string.core_tool_reshape), Clone(R.string.core_tool_clone), Remove(R.string.rm_tool),
+    Local(R.string.core_tool_local), Filter(R.string.core_tool_filter), Layers(R.string.core_tool_layers), Paint(R.string.core_tool_paint), Mosaic(R.string.core_tool_mosaic), Effect(R.string.core_tool_effect), Frame(R.string.core_tool_frame), Liquify(R.string.core_tool_liquify), Reshape(R.string.core_tool_reshape), Clone(R.string.core_tool_clone), Remove(R.string.rm_tool), FaceRestore(R.string.fr_tool),
     LightFx(R.string.core_tool_lightfx), Lens(R.string.core_tool_lens), Stretch(R.string.core_tool_stretch), Region(R.string.core_tool_region), Cutout(R.string.core_tool_cutout), Bokeh(R.string.core_tool_bokeh), Face(R.string.core_tool_face), Makeup(R.string.core_tool_makeup), Hair(R.string.core_tool_hair), Body(R.string.core_tool_body),
 }
 
@@ -174,7 +175,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(preview) { preview?.let(previewView::setImage) }
+    // In the face restore tool, holding the photo shows it without the restoration.
+    val shown = if (tool == Tool.FaceRestore && comparing) vm.previewBeforeRestore ?: preview else preview
+    LaunchedEffect(shown) { shown?.let(previewView::setImage) }
 
     /** Overlay layers are drawn on the rendered bitmap so preview and export agree. */
     // Blend modes need the photo underneath, which the overlay surface does not have. Once the
@@ -350,6 +353,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Liquify -> LiquifyPanel(state, vm, warpBrush, onBrush = { warpBrush = it })
             Tool.Reshape -> ReshapePanel(state, vm, reshapeSelected, onSelect = { reshapeSelected = it })
             Tool.Clone -> ClonePanel(state, vm, cloneBrush, onBrush = { cloneBrush = it })
+            Tool.FaceRestore -> FaceRestorePanel(state, vm)
             Tool.Remove -> RemovePanel(vm, removeBrush, onBrush = { removeBrush = it }, strokes = removeStrokes, onStrokes = { removeStrokes = it })
             Tool.LightFx -> LightPanel(state, vm, lightTarget, onTarget = { lightTarget = it })
             Tool.Lens -> LensPanel(state, vm)

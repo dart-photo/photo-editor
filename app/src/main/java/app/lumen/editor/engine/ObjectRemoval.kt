@@ -41,12 +41,15 @@ object ObjectRemoval {
         }
     }
 
-    /** [base] with every patch drawn over its rectangle (a copy when anything is drawn); [load] reads a patch by id. */
-    fun applyPatches(base: Bitmap, patches: List<RemovalPatch>, load: (String) -> Bitmap?): Bitmap {
-        if (patches.isEmpty()) return base
+    /**
+     * [base] with every patch drawn over its rectangle at [alpha] (a copy when anything is drawn); [load] reads a patch by id.
+     */
+    fun applyPatches(base: Bitmap, patches: List<RemovalPatch>, alpha: Float = 1f, load: (String) -> Bitmap?): Bitmap {
+        if (patches.isEmpty() || alpha <= 0f) return base
         val out = base.copy(Bitmap.Config.ARGB_8888, true) ?: return base
         val canvas = android.graphics.Canvas(out)
         val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        paint.alpha = (alpha.coerceIn(0f, 1f) * 255f + 0.5f).toInt()
         for (p in patches) {
             val bmp = load(p.id) ?: continue
             val dst = android.graphics.RectF(p.left * out.width, p.top * out.height, p.right * out.width, p.bottom * out.height)
