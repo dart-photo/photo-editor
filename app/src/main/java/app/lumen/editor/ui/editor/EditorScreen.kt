@@ -314,7 +314,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Color -> ColorPanel(state, vm)
             Tool.Selective -> SelectivePanel(state, vm, onPick = { picking = it })
             Tool.Local -> LocalPanel(state, vm, localSelected, onSelect = { localSelected = it })
-            Tool.Filter -> FilterPanel(state, vm)
+            Tool.Filter -> FilterPanel(state, vm, onEditRegion = { i -> regionSelected = i; regionBrush = regionBrush.copy(brush = "solid"); tool = Tool.Region })
             Tool.Layers -> LayersPanel(state, vm, layerSelected, onSelect = { layerSelected = it })
             Tool.Paint -> PaintPanel(state, vm, brush, onBrush = { brush = it })
             Tool.Mosaic -> MosaicPanel(state, vm, mosaicBrush, onBrush = { mosaicBrush = it })

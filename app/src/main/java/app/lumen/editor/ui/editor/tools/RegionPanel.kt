@@ -27,6 +27,7 @@ import app.lumen.editor.ui.editor.LabeledSlider
 private fun kindLabel(kind: String) = when (kind) {
     "linear" -> "Tuyến tính"
     "brush" -> "Cọ"
+    "subject" -> "Chủ thể"
     else -> "Tròn"
 }
 
@@ -34,6 +35,8 @@ private fun kindLabel(kind: String) = when (kind) {
 @Composable
 fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect: (Int?) -> Unit, brush: Stroke, onBrush: (Stroke) -> Unit) {
     val regions = state.regions
+    // Subject regions read the cutout mask; without one their weight is 0.
+    val hasCutout = vm.cutoutMask != null
     // A stale index (region removed by undo) shows the empty selection instead of crashing.
     val idx = selected?.takeIf { it in regions.indices }
     val region = idx?.let { regions[it] }
@@ -67,6 +70,7 @@ fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect:
             OutlinedButton(onClick = { add("radial") }, enabled = !full) { Text("＋ Tròn") }
             OutlinedButton(onClick = { add("linear") }, enabled = !full) { Text("＋ Tuyến tính") }
             OutlinedButton(onClick = { add("brush") }, enabled = !full) { Text("＋ Cọ") }
+            OutlinedButton(onClick = { add("subject") }, enabled = !full && hasCutout) { Text("＋ Chủ thể") }
         }
         if (regions.isEmpty()) {
             Text(
@@ -110,6 +114,17 @@ fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect:
             LabeledSlider("Cỡ cọ", brush.width, 0.01f..0.3f, { v -> onBrush(brush.copy(width = v)) }, {}, reset = 0.06f)
         }
 
+        if (region.kind == "subject" || region.kind == "radial") {
+            Row(Modifier.padding(horizontal = 16.dp)) {
+                FilterChip(
+                    selected = region.kind == "subject",
+                    onClick = { edit { it.copy(kind = if (it.kind == "subject") "radial" else "subject") } },
+                    enabled = hasCutout || region.kind == "subject",
+                    label = { Text("Chủ thể") },
+                )
+            }
+        }
+        LabeledSlider("Bộ lọc", region.filter, -1f..1f, { v -> edit { it.copy(filter = v) } }, vm::commit)
         LabeledSlider("Phơi sáng", region.exposure, -1f..1f, { v -> edit { it.copy(exposure = v) } }, vm::commit)
         LabeledSlider("Tương phản", region.contrast, -1f..1f, { v -> edit { it.copy(contrast = v) } }, vm::commit)
         LabeledSlider("Vùng sáng", region.highlights, -1f..1f, { v -> edit { it.copy(highlights = v) } }, vm::commit)
