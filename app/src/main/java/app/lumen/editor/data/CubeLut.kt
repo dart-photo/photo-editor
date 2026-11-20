@@ -5,6 +5,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
 
 /** A 3D LUT loaded from an Adobe-style .cube file. [rgb] has size³·3 floats, red varies fastest. */
 class CubeLut(val size: Int, val rgb: FloatArray) {
@@ -68,26 +70,26 @@ class CubeLut(val size: Int, val rgb: FloatArray) {
                     when (parts[0]) {
                         "LUT_3D_SIZE" -> {
                             val n = parts.getOrNull(1)?.toIntOrNull()
-                            require(n != null && n in 2..MAX_SIZE) { "kích thước LUT phải từ 2 đến $MAX_SIZE" }
+                            require(n != null && n in 2..MAX_SIZE) { Strings.t(R.string.core_cube_size, MAX_SIZE) }
                             size = n
                             data = FloatArray(n * n * n * 3)
                         }
-                        "LUT_1D_SIZE" -> throw IllegalArgumentException("chỉ hỗ trợ LUT 3D")
+                        "LUT_1D_SIZE" -> throw IllegalArgumentException(Strings.t(R.string.core_cube_1d))
                     }
                     continue
                 }
                 val d = data
-                require(d != null) { "thiếu dòng LUT_3D_SIZE" }
-                require(parts.size == 3) { "dòng dữ liệu phải có 3 số" }
-                require(count + 3 <= d.size) { "thừa dòng dữ liệu" }
+                require(d != null) { Strings.t(R.string.core_cube_no_size) }
+                require(parts.size == 3) { Strings.t(R.string.core_cube_row3) }
+                require(count + 3 <= d.size) { Strings.t(R.string.core_cube_extra) }
                 for (p in parts) {
                     val v = p.toFloatOrNull()
-                    require(v != null && v.isFinite()) { "số không hợp lệ: $p" }
+                    require(v != null && v.isFinite()) { Strings.t(R.string.core_cube_bad_number, p) }
                     d[count++] = v.coerceIn(0f, 1f)
                 }
             }
-            require(data != null) { "thiếu dòng LUT_3D_SIZE" }
-            require(count == data.size) { "thiếu dòng dữ liệu" }
+            require(data != null) { Strings.t(R.string.core_cube_no_size) }
+            require(count == data.size) { Strings.t(R.string.core_cube_missing) }
             return CubeLut(size, data)
         }
     }

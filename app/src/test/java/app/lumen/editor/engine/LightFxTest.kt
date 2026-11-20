@@ -76,8 +76,8 @@ class LightFxTest {
         assertTrue(LightFx.LEAKS.size >= 4)
         assertEquals(LightFx.AMBIENTS.size, LightFx.AMBIENTS.map { it.id }.toSet().size)
         assertEquals(LightFx.LEAKS.size, LightFx.LEAKS.map { it.id }.toSet().size)
-        assertTrue(LightFx.AMBIENTS.all { it.label.isNotBlank() && it.id != "none" })
-        assertTrue(LightFx.LEAKS.all { it.label.isNotBlank() && it.id != "none" })
+        assertTrue(LightFx.AMBIENTS.all { it.labelRes != 0 && it.id != "none" })
+        assertTrue(LightFx.LEAKS.all { it.labelRes != 0 && it.id != "none" })
         assertTrue(LightFx.LEAKS.all { it.code != 0 })
         assertEquals(LightFx.LEAKS.size, LightFx.LEAKS.map { it.code }.toSet().size)
     }

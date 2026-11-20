@@ -104,17 +104,21 @@ import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 
-private enum class Tool(val label: String) {
-    Crop("Cắt"), Adjust("Chỉnh"), Curves("Đường cong"), Color("Màu"), Selective("Màu chọn"),
-    Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"), Mosaic("Che"), Effect("Hiệu ứng"), Frame("Khung"), Liquify("Hoá lỏng"), Reshape("Chỉnh dáng"), Clone("Sao chép"),
-    LightFx("Hiệu ứng sáng"), Lens("Ống kính"), Stretch("Kéo dài"), Region("Vùng"), Cutout("Tách nền"), Bokeh("Xoá phông"), Face("Khuôn mặt"), Makeup("Trang điểm"), Hair("Tóc"), Body("Dáng người"),
+private enum class Tool(@StringRes val labelRes: Int) {
+    Crop(R.string.core_tool_crop), Adjust(R.string.core_tool_adjust), Curves(R.string.core_tool_curves), Color(R.string.core_tool_color), Selective(R.string.core_tool_selective),
+    Local(R.string.core_tool_local), Filter(R.string.core_tool_filter), Layers(R.string.core_tool_layers), Paint(R.string.core_tool_paint), Mosaic(R.string.core_tool_mosaic), Effect(R.string.core_tool_effect), Frame(R.string.core_tool_frame), Liquify(R.string.core_tool_liquify), Reshape(R.string.core_tool_reshape), Clone(R.string.core_tool_clone),
+    LightFx(R.string.core_tool_lightfx), Lens(R.string.core_tool_lens), Stretch(R.string.core_tool_stretch), Region(R.string.core_tool_region), Cutout(R.string.core_tool_cutout), Bokeh(R.string.core_tool_bokeh), Face(R.string.core_tool_face), Makeup(R.string.core_tool_makeup), Hair(R.string.core_tool_hair), Body(R.string.core_tool_body),
 }
 
 private const val THUMB_SIDE = 360
 private const val COMPOSITE_SIDE = 1440
 
-private val EXPORT_SIZES = listOf(SizeOption("Gốc", Int.MAX_VALUE), SizeOption("4096", 4096), SizeOption("2048", 2048), SizeOption("1080", 1080))
+private val EXPORT_SIZES = listOf(SizeOption("", Int.MAX_VALUE, R.string.core_size_original), SizeOption("4096", 4096), SizeOption("2048", 2048), SizeOption("1080", 1080))
 
 @Composable
 fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? = null) {
@@ -210,31 +214,36 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 val out = withLayers(previewView.render(full, options.maxSide))
                 ImageIO.saveToGallery(context, out, "lumen_${System.currentTimeMillis()}", options.format, options.quality)
                 vm.saveThumbnail(withLayers(previewView.render(null, THUMB_SIDE)))
-                Toast.makeText(context, "Đã lưu vào Ảnh › Lumen (${out.width}×${out.height})", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, Strings.t(R.string.core_saved, out.width, out.height), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(context, "Lưu thất bại: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, Strings.t(R.string.core_save_failed, e.message ?: ""), Toast.LENGTH_LONG).show()
             } finally {
                 busy = false
             }
         }
     }
 
+    val doneLabel = stringResource(R.string.core_done)
+    val undoLabel = stringResource(R.string.core_undo)
+    val redoLabel = stringResource(R.string.core_redo)
+    val moreLabel = stringResource(R.string.core_more)
+
     BackHandler { close() }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF121214)).safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::close, modifier = Modifier.semantics { contentDescription = "Xong" }) { Text("‹ Xong") }
+            TextButton(onClick = ::close, modifier = Modifier.semantics { contentDescription = doneLabel }) { Text("‹ $doneLabel") }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = vm::undo, enabled = vm.canUndo, modifier = Modifier.semantics { contentDescription = "Hoàn tác" }) { Text("↶", style = MaterialTheme.typography.headlineSmall) }
-            TextButton(onClick = vm::redo, enabled = vm.canRedo, modifier = Modifier.semantics { contentDescription = "Làm lại" }) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
+            TextButton(onClick = vm::undo, enabled = vm.canUndo, modifier = Modifier.semantics { contentDescription = undoLabel }) { Text("↶", style = MaterialTheme.typography.headlineSmall) }
+            TextButton(onClick = vm::redo, enabled = vm.canRedo, modifier = Modifier.semantics { contentDescription = redoLabel }) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
             Box {
-                TextButton(onClick = { menuOpen = true }, modifier = Modifier.semantics { contentDescription = "Thêm" }) { Text("⋯", style = MaterialTheme.typography.headlineSmall) }
+                TextButton(onClick = { menuOpen = true }, modifier = Modifier.semantics { contentDescription = moreLabel }) { Text("⋯", style = MaterialTheme.typography.headlineSmall) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("Sao chép chỉnh sửa") }, onClick = { EditClipboard.copy(state); menuOpen = false })
-                    DropdownMenuItem(text = { Text("Dán chỉnh sửa") }, enabled = EditClipboard.hasContent, onClick = { vm.applyStep { EditClipboard.paste(it) }; menuOpen = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.core_copy_edits)) }, onClick = { EditClipboard.copy(state); menuOpen = false })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.core_paste_edits)) }, enabled = EditClipboard.hasContent, onClick = { vm.applyStep { EditClipboard.paste(it) }; menuOpen = false })
                 }
             }
-            TextButton(onClick = { askExport = true }, enabled = !busy && preview != null) { Text("Lưu ảnh") }
+            TextButton(onClick = { askExport = true }, enabled = !busy && preview != null) { Text(stringResource(R.string.core_save_photo)) }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -276,7 +285,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             }
             if (preview != null) {
                 // Layer positions are relative to the cropped image, so hide them in the full-canvas crop view.
-                if (compositeBitmap != null) Image(compositeBitmap.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().background(Color(0xFF121214)))  // opaque: a framed image has another aspect than the GL view behind it
+                if (compositeBitmap != null) Image(compositeBitmap.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))  // opaque: a framed image has another aspect than the GL view behind it
                 if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, hideLayers = compositeBitmap != null, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Paint) PaintOverlay(state, vm, preview, brush, Modifier.fillMaxSize())
                 if (tool == Tool.Mosaic) MosaicOverlay(state, vm, preview, mosaicBrush, Modifier.fillMaxSize())
@@ -297,12 +306,12 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 }
             }
             if (preview == null || busy) CircularProgressIndicator()
-            vm.error?.let { Text(it, color = Color.White) }
+            vm.error?.let { Text(it, color = MaterialTheme.colorScheme.onSurface) }
         }
 
         when (tool) {
-            Tool.Adjust -> HintBanner("compare", "Giữ tay trên ảnh để so với ảnh gốc.")
-            Tool.Curves -> HintBanner("curve-points", "Chạm vào đường cong để thêm điểm; giữ lâu hoặc chạm đúp để xoá điểm.")
+            Tool.Adjust -> HintBanner("compare", stringResource(R.string.core_hint_compare))
+            Tool.Curves -> HintBanner("curve-points", stringResource(R.string.core_hint_curves))
             else -> Unit
         }
         if (tool == Tool.Adjust || tool == Tool.Curves) HistogramStrip(previewView, state, Modifier.fillMaxWidth().padding(horizontal = 16.dp))
@@ -336,7 +345,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         }
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Tool.entries.forEach { t -> ToolTab(t.label, t == tool, Modifier.padding(horizontal = 14.dp)) { tool = t } }
+            Tool.entries.forEach { t -> ToolTab(stringResource(t.labelRes), t == tool, Modifier.padding(horizontal = 14.dp)) { tool = t } }
         }
     }
 

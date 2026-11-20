@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.data.HintStore
 import java.io.File
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 /** One-time tip; once dismissed (by id) it never shows again. */
 @Composable
@@ -33,6 +35,6 @@ fun HintBanner(id: String, text: String, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = { store.dismiss(id); hidden = true }) { Text("Đã hiểu") }
+        TextButton(onClick = { store.dismiss(id); hidden = true }) { Text(stringResource(R.string.core_hint_ok)) }
     }
 }

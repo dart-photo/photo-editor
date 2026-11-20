@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.UUID
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
 
 /** A saved collage layout and style; [style] holds placeholder cells whose source is "". */
 @Serializable
@@ -28,7 +30,7 @@ class CollageTemplateStore(private val dir: File) {
             .filter { it.count == count && it.style.images.size == count }
 
     fun save(name: String, from: CollageState): CollageTemplate {
-        val clean = name.trim().ifEmpty { "Mẫu ghép" }.take(40)
+        val clean = name.trim().ifEmpty { Strings.t(R.string.core_default_collage_name) }.take(40)
         val safe = clean.replace(Regex("[^A-Za-z0-9_-]"), "").take(40).ifEmpty { "collage" }
         val id = "$safe-${UUID.randomUUID().toString().take(6)}"
         // Photo paths are the user's; the template keeps only layout and per-slot pose.

@@ -5,27 +5,34 @@ import app.lumen.editor.model.LeakLight
 import app.lumen.editor.model.LightState
 import app.lumen.editor.model.RayLight
 import app.lumen.editor.model.SpotLight
+import app.lumen.editor.R
+import androidx.annotation.StringRes
+import app.lumen.editor.ui.i18n.Strings
 
 /** Light-effects catalogue and draft repair. Pure Kotlin; [Leak.code] is what the shader switches on. */
 object LightFx {
-    data class Ambient(val id: String, val label: String, val colorA: Long, val colorB: Long)
-    data class Leak(val id: String, val label: String, val code: Int)
+    data class Ambient(val id: String, @StringRes val labelRes: Int, val colorA: Long, val colorB: Long) {
+        val label: String get() = Strings.t(labelRes)
+    }
+    data class Leak(val id: String, @StringRes val labelRes: Int, val code: Int) {
+        val label: String get() = Strings.t(labelRes)
+    }
 
     val AMBIENTS: List<Ambient> = listOf(
-        Ambient("sunset", "Hoàng hôn", 0xFFFF7A3D, 0xFFB03A8C),
-        Ambient("golden", "Nắng vàng", 0xFFFFC857, 0xFFFF8F3A),
-        Ambient("dawn", "Bình minh", 0xFFFFB6A3, 0xFF8FB4FF),
-        Ambient("neon", "Neon", 0xFFFF3DCB, 0xFF2EE6FF),
-        Ambient("forest", "Rừng", 0xFF9BE37A, 0xFF1F7A5A),
-        Ambient("cool", "Lạnh", 0xFF7FB8FF, 0xFF3A4FBF),
+        Ambient("sunset", R.string.core_light_sunset, 0xFFFF7A3D, 0xFFB03A8C),
+        Ambient("golden", R.string.core_light_golden, 0xFFFFC857, 0xFFFF8F3A),
+        Ambient("dawn", R.string.core_light_dawn, 0xFFFFB6A3, 0xFF8FB4FF),
+        Ambient("neon", R.string.core_light_neon, 0xFFFF3DCB, 0xFF2EE6FF),
+        Ambient("forest", R.string.core_light_forest, 0xFF9BE37A, 0xFF1F7A5A),
+        Ambient("cool", R.string.core_light_cool, 0xFF7FB8FF, 0xFF3A4FBF),
     )
 
     // Codes start at 1 so 0 can mean "off" in the shader.
     val LEAKS: List<Leak> = listOf(
-        Leak("warm", "Rò sáng ấm", 1),
-        Leak("rose", "Hồng", 2),
-        Leak("rainbow", "Cầu vồng", 3),
-        Leak("flare", "Loé ống kính", 4),
+        Leak("warm", R.string.core_light_warm, 1),
+        Leak("rose", R.string.core_light_rose, 2),
+        Leak("rainbow", R.string.core_light_rainbow, 3),
+        Leak("flare", R.string.core_light_flare, 4),
     )
 
     fun ambientById(id: String): Ambient? = AMBIENTS.firstOrNull { it.id == id }

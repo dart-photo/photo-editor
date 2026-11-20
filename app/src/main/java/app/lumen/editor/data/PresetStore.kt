@@ -18,6 +18,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.util.UUID
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
 
 /** Largest preset file accepted on import. */
 const val MAX_IMPORT_BYTES = 256 * 1024
@@ -49,7 +51,7 @@ class PresetStore(private val dir: File) {
             .mapNotNull { f -> runCatching { json.decodeFromString<Preset>(f.readText()) }.getOrNull() }
 
     fun save(name: String, from: EditState): Preset {
-        val clean = name.trim().ifEmpty { "Công thức" }
+        val clean = name.trim().ifEmpty { Strings.t(R.string.core_default_preset_name) }
         val safe = clean.replace(Regex("[^A-Za-z0-9_-]"), "").take(40).ifEmpty { "preset" }
         val id = "$safe-${UUID.randomUUID().toString().take(6)}"
         val p = Preset(id, clean, from.adjust, from.curves, from.hsl, from.splitTone, from.filter)
@@ -88,11 +90,11 @@ class PresetStore(private val dir: File) {
      */
     fun importJson(text: String, hasUserLut: (String) -> Boolean = { false }): Result<Preset> = runCatching {
         // Bound by bytes, not chars, so the limit matches what was read from the file.
-        require(text.toByteArray(Charsets.UTF_8).size <= MAX_IMPORT_BYTES) { "file quá lớn" }
-        require(text.isNotBlank()) { "file rỗng" }
+        require(text.toByteArray(Charsets.UTF_8).size <= MAX_IMPORT_BYTES) { Strings.t(R.string.core_preset_too_big) }
+        require(text.isNotBlank()) { Strings.t(R.string.core_preset_empty) }
         val root = json.parseToJsonElement(text).jsonObject
-        val version = root["lumenPreset"] ?: error("không phải file công thức Lumen")
-        require(version.jsonPrimitive.int == FORMAT_VERSION) { "phiên bản không được hỗ trợ" }
+        val version = root["lumenPreset"] ?: error(Strings.t(R.string.core_preset_not_preset))
+        require(version.jsonPrimitive.int == FORMAT_VERSION) { Strings.t(R.string.core_preset_version) }
         var filter = root["filter"]?.let { json.decodeFromJsonElement(FilterState.serializer(), it) } ?: FilterState()
         if (filter.id.startsWith("user:") && !hasUserLut(filter.id)) filter = filter.copy(id = "none")
         val state = EditState(
@@ -102,7 +104,7 @@ class PresetStore(private val dir: File) {
             splitTone = root["splitTone"]?.let { json.decodeFromJsonElement(SplitTone.serializer(), it) } ?: SplitTone(),
             filter = filter,
         )
-        val base = root["name"]?.jsonPrimitive?.content?.trim().orEmpty().take(40).ifEmpty { "Công thức" }
+        val base = root["name"]?.jsonPrimitive?.content?.trim().orEmpty().take(40).ifEmpty { Strings.t(R.string.core_default_preset_name) }
         val taken = list().map { it.name }.toSet()
         var name = base
         var n = 2
@@ -110,7 +112,7 @@ class PresetStore(private val dir: File) {
         save(name, state)
     }.recoverCatching { e ->
         // Normalise to a short reason; a bad cast or parse error is just "not valid".
-        throw IllegalArgumentException(e.message?.takeIf { it.length < 80 } ?: "file không hợp lệ")
+        throw IllegalArgumentException(e.message?.takeIf { it.length < 80 } ?: Strings.t(R.string.core_preset_invalid))
     }
 
     fun favourites(): Set<String> =
