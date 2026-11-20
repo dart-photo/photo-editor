@@ -5,6 +5,8 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.hypot
 
 class CloneMathTest {
     private val red = 0xFFFF0000.toInt()
@@ -68,6 +70,29 @@ class CloneMathTest {
         assertEquals(0f, s.dx, 0f)
         assertEquals(listOf(0.3f, 0.4f), s.points)
         assertEquals(0.005f, CloneMath.clampStroke(CloneStroke(width = 0f)).width, 0f)
+    }
+
+    @Test fun concealLightensDarkDotTowardsSurroundings() {
+        val n = 64
+        val px = IntArray(n * n) { gray }
+        for (y in 0 until n) for (x in 0 until n) if (hypot(x + 0.5 - 32.0, y + 0.5 - 32.0) <= 3.0) px[y * n + x] = 0xFF000000.toInt()
+        // dx / dy must be ignored: this offset would point at the edge of the image.
+        CloneMath.apply(px, n, n, listOf(CloneStroke(mode = "conceal", width = 0.3f, hardness = 1f, dx = 0.9f, dy = -0.9f, points = listOf(0.5f, 0.5f))))
+        assertTrue("dot lifted to skin tone: ${r(px[32 * n + 32])}", r(px[32 * n + 32]) in 110..135)
+        assertEquals("far pixels untouched", gray, px[2 * n + 2])
+    }
+
+    @Test fun concealKeepsFineTextureAtReducedStrength() {
+        val n = 64
+        val px = IntArray(n * n) { val v = if ((it % n + it / n) % 2 == 0) 148 else 108; 0xFF000000.toInt() or (v shl 16) or (v shl 8) or v }
+        CloneMath.apply(px, n, n, listOf(CloneStroke(mode = "conceal", width = 0.4f, hardness = 1f, points = listOf(0.5f, 0.5f))))
+        val a = r(px[32 * n + 32])
+        val b = r(px[32 * n + 33])
+        assertTrue("checker kept but softer: $a $b", abs(a - b) in 10..39)
+    }
+
+    @Test fun clampKeepsConcealMode() {
+        assertEquals("conceal", CloneMath.clampStroke(CloneStroke(mode = "conceal", width = 0.05f)).mode)
     }
 
     @Test fun sameInputGivesIdenticalOutput() {

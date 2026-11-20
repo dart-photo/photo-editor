@@ -8,9 +8,16 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Pure-Kotlin clone stamp / healing brush on ARGB pixels. */
+/** Pure-Kotlin clone stamp / healing brush / concealer on ARGB pixels. */
 object CloneMath {
     private const val MAX_HEAL_BLUR = 24
+    private const val MAX_CONCEAL_BLUR = 64
+
+    /** Heal strokes up to this radius (px) use the outside-only surrounding level. */
+    private const val SPOT_RADIUS = 16f
+
+    /** Concealer: surrounding skin tone (large blur) plus this much of the fine texture of the pixel itself. */
+    private const val CONCEAL_TEXTURE = 0.7f
 
     fun clampStroke(s: CloneStroke): CloneStroke {
         val pts = ArrayList<Float>(s.points.size)
@@ -22,7 +29,7 @@ object CloneMath {
             i += 2
         }
         return s.copy(
-            mode = if (s.mode == "heal") "heal" else "clone",
+            mode = if (s.mode == "heal" || s.mode == "conceal") s.mode else "clone",
             width = if (s.width.isFinite()) s.width.coerceIn(0.005f, 0.3f) else 0.05f,
             hardness = if (s.hardness.isFinite()) s.hardness.coerceIn(0f, 1f) else 0.5f,
             dx = if (s.dx.isFinite()) s.dx.coerceIn(-2f, 2f) else 0f,
@@ -86,8 +93,10 @@ object CloneMath {
             i += 2
         }
 
-        val ox = (s.dx * w).roundToInt()
-        val oy = (s.dy * h).roundToInt()
+        // The concealer reads only the pixel itself and its surroundings, so the offset does not apply.
+        val conceal = s.mode == "conceal"
+        val ox = if (conceal) 0 else (s.dx * w).roundToInt()
+        val oy = if (conceal) 0 else (s.dy * h).roundToInt()
         fun clampX(x: Int) = if (x < 0) 0 else if (x >= w) w - 1 else x
         fun clampY(y: Int) = if (y < 0) 0 else if (y >= h) h - 1 else y
 
@@ -96,7 +105,10 @@ object CloneMath {
         var pad = 0
         var gridW = 0
         if (s.mode == "heal") {
-            pad = (radius * 0.5f).toInt().coerceIn(2, MAX_HEAL_BLUR)
+            // Spot-sized strokes (blemish removal) read the surrounding level from OUTSIDE the stroke: a window that fits
+            // inside the stroke would just measure the spot itself and hand its colour back.
+            val spot = radius <= SPOT_RADIUS
+            pad = if (spot) ceil(radius * 1.5f).toInt().coerceIn(2, MAX_HEAL_BLUR) else (radius * 0.5f).toInt().coerceIn(2, MAX_HEAL_BLUR)
             val gw = bw + 2 * pad
             gridW = gw
             val gh = bh + 2 * pad
@@ -108,10 +120,42 @@ object CloneMath {
                 dst[gy * gw + gx] = px[clampY(y) * w + clampX(x)]
                 src[gy * gw + gx] = px[clampY(y + oy) * w + clampX(x + ox)]
             }
+            // 256 where the stroke does not touch, else 0; the weighted mean of those pixels is the outside level.
+            val outside = IntArray(gw * gh) { i ->
+                val bxp = i % gw - pad
+                val byp = i / gw - pad
+                if (bxp in 0 until bw && byp in 0 until bh && cov[byp * bw + bxp] > 0f) 0 else 256
+            }
+            val outsideSum = if (spot) boxBlur(outside, gw, gh, pad) else null
             lowDiff = Array(3) { ch ->
-                val d = boxBlur(channel(dst, ch), gw, gh, pad)
+                val dc = channel(dst, ch)
+                var d = boxBlur(dc, gw, gh, pad)
+                if (outsideSum != null) {
+                    val num = boxBlur(IntArray(dc.size) { dc[it] * outside[it] }, gw, gh, pad)
+                    // Where (almost) nothing lies outside the stroke, the plain blur stays.
+                    d = IntArray(d.size) { if (outsideSum[it] >= 8) (num[it].toLong() / outsideSum[it]).toInt() else d[it] }
+                }
                 val sr = boxBlur(channel(src, ch), gw, gh, pad)
                 IntArray(d.size) { d[it] - sr[it] }
+            }
+        }
+
+        // Concealer colour per channel on the padded grid: blur(dst, ~1.5 r) + (dst - blur(dst, ~0.25 r)) * 0.7.
+        var concealed: Array<IntArray>? = null
+        if (conceal) {
+            val big = ceil(radius * 1.5f).toInt().coerceIn(2, MAX_CONCEAL_BLUR)
+            val small = (radius * 0.25f).roundToInt().coerceIn(1, big)
+            pad = big
+            val gw = bw + 2 * pad
+            gridW = gw
+            val gh = bh + 2 * pad
+            val dst = IntArray(gw * gh)
+            for (gy in 0 until gh) for (gx in 0 until gw) dst[gy * gw + gx] = px[clampY(y0 + gy - pad) * w + clampX(x0 + gx - pad)]
+            concealed = Array(3) { ch ->
+                val c = channel(dst, ch)
+                val low = boxBlur(c, gw, gh, big)
+                val fine = boxBlur(c, gw, gh, small)
+                IntArray(c.size) { (low[it] + (c[it] - fine[it]) * CONCEAL_TEXTURE).roundToInt() }
             }
         }
 
@@ -127,7 +171,13 @@ object CloneMath {
             var g = (srcC shr 8) and 0xFF
             var b = srcC and 0xFF
             val ld = lowDiff
-            if (ld != null) {
+            val cc = concealed
+            if (cc != null) {
+                val gi = (y - y0 + pad) * gridW + (x - x0 + pad)
+                r = cc[0][gi].coerceIn(0, 255)
+                g = cc[1][gi].coerceIn(0, 255)
+                b = cc[2][gi].coerceIn(0, 255)
+            } else if (ld != null) {
                 val gi = (y - y0 + pad) * gridW + (x - x0 + pad)
                 r = (r + ld[0][gi]).coerceIn(0, 255)
                 g = (g + ld[1][gi]).coerceIn(0, 255)
