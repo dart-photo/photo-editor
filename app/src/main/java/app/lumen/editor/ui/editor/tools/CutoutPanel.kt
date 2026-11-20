@@ -154,7 +154,15 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                 OutlinedButton(onClick = { vm.runCutout("auto") }, enabled = !busy) { Text(stringResource(R.string.ta_auto)) }
                 OutlinedButton(onClick = { vm.runCutout("subject") }, enabled = !busy) { Text(stringResource(R.string.ta_cutout_subject)) }
                 OutlinedButton(onClick = { vm.runCutout("portrait") }, enabled = !busy) { Text(stringResource(R.string.ta_cutout_portrait)) }
+                OutlinedButton(onClick = { onBrush(brush.copy(brush = TAP_BRUSH)) }, enabled = !busy) { Text(stringResource(R.string.tap_select)) }
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+            if (isTapBrush(brush.brush)) {
+                Text(
+                    stringResource(if (busy) R.string.tap_analysing else R.string.tap_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
             }
             Text(
                 stringResource(R.string.ta_on_device_note),
@@ -170,7 +178,11 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CutoutGroup.entries.forEach { g ->
-                FilterChip(selected = group == g, onClick = { group = g }, label = { Text(stringResource(g.label)) })
+                FilterChip(selected = group == g, onClick = {
+                    group = g
+                    // A stray tap on another page must not start a selection.
+                    if (g != CutoutGroup.Cut && isTapBrush(brush.brush)) onBrush(brush.copy(brush = "solid"))
+                }, label = { Text(stringResource(g.label)) })
             }
             if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
         }
@@ -182,12 +194,31 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val id = cutoutStrokeBrush(brush.brush)
+                    val tapOn = isTapBrush(brush.brush)
+                    val id = if (tapOn) "" else cutoutStrokeBrush(brush.brush)
+                    FilterChip(selected = tapOn, onClick = { onBrush(brush.copy(brush = TAP_BRUSH)) }, label = { Text(stringResource(R.string.tap_select)) })
                     FilterChip(selected = id == "solid", onClick = { onBrush(brush.copy(brush = "solid")) }, label = { Text(stringResource(R.string.ta_cutout_brush_add)) })
                     FilterChip(selected = id == "quick", onClick = { onBrush(brush.copy(brush = "quick")) }, label = { Text(stringResource(R.string.ta_cutout_brush_quick)) })
                     FilterChip(selected = id == "eraser", onClick = { onBrush(brush.copy(brush = "eraser")) }, label = { Text(stringResource(R.string.ta_cutout_brush_erase)) })
                 }
-                LabeledSlider(stringResource(R.string.ta_brush_size), brush.width, 0.01f..0.2f, { v -> onBrush(brush.copy(width = v)) }, {}, reset = 0.05f)
+                if (isTapBrush(brush.brush)) {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FilterChip(selected = brush.brush == TAP_BRUSH, onClick = { onBrush(brush.copy(brush = TAP_BRUSH)) }, label = { Text(stringResource(R.string.tap_add)) })
+                        FilterChip(selected = brush.brush == TAP_REMOVE_BRUSH, onClick = { onBrush(brush.copy(brush = TAP_REMOVE_BRUSH)) }, label = { Text(stringResource(R.string.tap_remove)) })
+                        OutlinedButton(onClick = { vm.samUndoPoint() }, enabled = !busy && c.tapPoints.isNotEmpty()) { Text(stringResource(R.string.tap_undo_point)) }
+                    }
+                    Text(
+                        stringResource(if (busy) R.string.tap_analysing else R.string.tap_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                } else {
+                    LabeledSlider(stringResource(R.string.ta_brush_size), brush.width, 0.01f..0.2f, { v -> onBrush(brush.copy(width = v)) }, {}, reset = 0.05f)
+                }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.ta_cutout_invert), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Switch(checked = c.invert, onCheckedChange = { on -> step { it.copy(invert = on) } })
