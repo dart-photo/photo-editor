@@ -417,12 +417,110 @@ vec3 wheelFx(vec3 c) {
 // <<< wheel block
 
 // >>> bokeh block (batch 10 task 2): its uniforms (texture unit 7), gBokehKeep and bokehFx only.
+// Depth-aware blur on the very first source sample. The field texture is laid out like the source (source uv):
+// R = depth (255 = nearest), G = subject mask, B = brush "keep sharp", A = brush "force blur".
+// Formulas mirror BokehLook (coc, gatherWeight, inside).
+uniform highp sampler2D uBokehField;
+uniform bool uBokehOn;           // false: no field or amount 0 -> bokehFx returns c, gBokehKeep stays 1
+uniform float uBokehFocus;       // depth 0..1 that stays sharp
+uniform float uBokehAmount;      // 0..1, scales the largest radius
+uniform float uBokehRange;       // 0..1 band around the focus depth that stays sharp
+uniform int uBokehShape;         // 0 disc, 1 hexagon, 2 heart, 3 star, 4 cateye, 5 swirl, 6 bubble
+uniform float uBokehHighlight;   // 0..1 bokeh-ball boost
+uniform bool uBokehShow;         // tint the area kept sharp (on screen while the brush is in use)
+
 // 1 = in focus, 0 = fully blurred; set by bokehFx and read by main to fade the detail passes, which would re-add sharpness.
 float gBokehKeep = 1.0;
 
+const float BOKEH_MAX_RADIUS = 0.05;   // fraction of the OUTPUT short side at amount 1 (BokehLook.MAX_RADIUS)
+const int BOKEH_SAMPLES = 64;
+
+// Blur 0..1 of a field texel (BokehLook.coc).
+float bokehCoc(vec4 f) {
+    float base = smoothstep(uBokehRange * 0.5, uBokehRange * 0.5 + 0.2, abs(f.r - uBokehFocus)) * (1.0 - f.b);
+    return max(base, f.a);
+}
+
+// Is the unit-disc point p inside the kernel (BokehLook.inside)? Codes 0 and 4..6 are discs here.
+bool bokehInside(int code, vec2 p) {
+    float r2 = dot(p, p);
+    if (code == 1) {
+        vec2 a = abs(p);
+        return a.y <= 0.866 && 0.866 * a.x + 0.5 * a.y <= 0.866;
+    }
+    if (code == 2) {
+        float hx = 1.4 * p.x;
+        float hy = -1.4 * p.y + 0.125;
+        float a = hx * hx + hy * hy - 1.0;
+        return a * a * a - hx * hx * hy * hy * hy <= 0.0;
+    }
+    if (code == 3) {
+        if (r2 <= 1e-12) return true;
+        float two = 1.2566371;
+        float a = atan(p.y, p.x) + 1.5707963;
+        a -= two * floor(a / two);
+        float f = a > two * 0.5 ? two - a : a;
+        float lim = 0.2645 / (0.2645 * cos(f) + 0.636 * sin(f));
+        return sqrt(r2) <= lim;
+    }
+    return r2 <= 1.0;
+}
+
 // c = the raw source sample at uv; returns the blurred source colour (before any grading).
 vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
-    return c;
+    if (!uBokehOn) return c;
+    vec4 f0 = textureLod(uBokehField, uv, 0.0);
+    float coc0 = bokehCoc(f0);
+    gBokehKeep = 1.0 - coc0;
+
+    // Radii are fractions of the output short side, so the preview and the export blur the same way.
+    vec2 outPx = uCropSize * uCanvasSize;
+    float outShort = min(outPx.x, outPx.y);
+    vec2 toO = vec2(outShort) / outPx;
+    // Every sample reaches out to the largest radius, so blur from a neighbour can spill onto an in-focus edge.
+    float rMax = uBokehAmount * BOKEH_MAX_RADIUS;
+    vec3 outC = c;
+    if (rMax * outShort >= 0.25) {
+        // Coarser mip so the gaps between the few samples are filtered smooth.
+        float lod = max(log2(rMax * uShort / 8.0), 0.0);
+
+        vec2 toC = (vec2(0.5) - o) * outPx;
+        float toCLen = length(toC);
+        vec2 radial = toCLen > 1e-4 ? toC / toCLen : vec2(1.0, 0.0);
+        vec2 tangent = vec2(-radial.y, radial.x);
+        vec2 catShift = radial * (0.6 * length(o - vec2(0.5)));
+
+        float hs0 = smoothstep(0.7, 1.0, dot(c, LUMA));
+        float w0 = 1.0 + uBokehHighlight * 8.0 * hs0 * hs0;
+        vec3 acc = c * w0;
+        float wsum = w0;
+        for (int i = 0; i < BOKEH_SAMPLES; i++) {
+            float t = (float(i) + 0.5) / float(BOKEH_SAMPLES);
+            float ang = float(i) * 2.39996323;
+            vec2 p = sqrt(t) * vec2(cos(ang), sin(ang));
+            if (!bokehInside(uBokehShape, p)) continue;
+            if (uBokehShape == 4 && length(p - catShift) > 1.0) continue;
+            // Swirl: along the tangent of the frame centre, squeezed across it.
+            vec2 q = uBokehShape == 5 ? tangent * p.x + radial * (p.y * 0.35) : p;
+            float dist = length(q) * rMax;
+            vec2 su = outToSrc(o + q * (rMax * toO));
+            float rs = bokehCoc(textureLod(uBokehField, su, 0.0)) * rMax;
+            // Scatter-as-gather: a sample only lands here if its own blur reaches this far, so a sharp subject never bleeds into the blurred background.
+            float w = dist <= 1e-6 ? 1.0 : clamp((rs - dist * 0.85) / (dist * 0.15), 0.0, 1.0);
+            if (w <= 0.0) continue;
+            vec3 sc = textureLod(uSrc, su, lod).rgb;
+            float hs = smoothstep(0.7, 1.0, dot(sc, LUMA));
+            w *= 1.0 + uBokehHighlight * 8.0 * hs * hs;
+            if (uBokehShape == 6 && length(p) > 0.75) w *= 3.0;
+            acc += sc * w;
+            wsum += w;
+        }
+        vec3 blurred = wsum > 0.0 ? acc / wsum : c;
+        // Below this the pixel keeps its exact source sample.
+        outC = mix(c, blurred, smoothstep(0.0, 0.15, coc0 * uBokehAmount));
+    }
+    if (uBokehShow && coc0 < 0.2) outC = mix(outC, vec3(0.0, 1.0, 0.0), 0.3);
+    return outC;
 }
 // <<< bokeh block
 
