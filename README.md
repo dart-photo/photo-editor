@@ -26,6 +26,7 @@ Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research
 - **Thêm từ đợt 7:** hiệu ứng sáng (tia sáng, ánh sáng không khí, điểm sáng, rò sáng), sửa méo ống kính, kéo dài một dải, khung "Gương" / "Kéo biên" và cỡ canvas mẫu, histogram, gợi ý lần đầu, ô ghép đa giác.
 - **Thêm từ đợt 8 (hết P1):** mask cục bộ (vùng tròn, tuyến tính, cọ với 8 thanh chỉnh riêng), bánh xe màu ba vùng, nhãn trợ năng và vùng chạm 48 dp.
 - **Thêm từ đợt 9 (P2):** tách nền trên máy (U²-Netp cho chủ thể, MODNet cho chân dung, qua ONNX Runtime), tinh chỉnh mask, thay nền (trong suốt / màu / chuyển màu / làm mờ), viền và bóng chủ thể, xuất PNG trong suốt, "Thành sticker". Model và giấy phép: `app/src/main/assets/models/MODELS.md`. App vẫn không yêu cầu quyền nào (đã gỡ quyền mạng và telemetry mà ONNX Runtime tự thêm). Chỉ build cho `arm64-v8a`.
+- **Thêm từ đợt 10 (P2):** xoá phông trên máy: DSLR (độ sâu Depth Anything V2 Small, Apache-2.0, fp16, + mask chủ thể) hoặc cổ điển (chỉ mask), chạm để đổi điểm nét, vùng nét, mềm viền, 7 kiểu đốm sáng, cọ giữ nét / làm mờ. APK release ~120 MB.
 - **Ghép ảnh** 2–9 ảnh
   - Khoảng 35 layout dạng cây chia ô; kéo chấm tròn để đổi kích thước ô.
   - Kéo/chụm để chỉnh ảnh trong ô.
@@ -101,8 +102,8 @@ Ba tham số `-Djavax.net.ssl.*` là bắt buộc trên máy này vì hai lý do
 Gradle 9.9.1 · AGP 9.5.1 (Kotlin tích hợp sẵn) · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.09.00 · minSdk 29 · target/compileSdk 37.
 
 ## Chưa làm / bước tiếp theo
-- **Trạng thái kiểm thử** (19/11/2026, sau đợt 9): 257 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
-- **P2 còn lại:** pipeline mặt, xoá phông DSLR (cần model độ sâu), chạm chọn vật; mỗi phần cần tải thêm model.
+- **Trạng thái kiểm thử** (20/11/2026, sau đợt 10): 297 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
+- **P2 còn lại:** pipeline mặt, chạm chọn vật; mỗi phần cần tải thêm model.
 - **Xuất ảnh** render một lần, tối đa `GL_MAX_TEXTURE_SIZE` và 8192 px; không chia tile.
 - **Chỉnh thẳng** tự đặt lại vùng cắt về khung lớn nhất không có viền đen; chưa giữ được vùng cắt người dùng đã chọn.
 - **AI (P2/P3)**: pipeline mặt, tách nền, xoá phông, làm mịn da, xoá vật thể — xem `../spec/11-ai-models.md`. Cần tải model.
