@@ -101,7 +101,7 @@ class EditorViewModel(
                 }
                 val id = withContext(Dispatchers.IO) { store.save(mask) }
                 baseCache = id to mask
-                applyStep { it.copy(cutout = it.cutout.copy(mode = used, maskId = id, strokes = emptyList())) }
+                applyStep { it.copy(cutout = it.cutout.copy(mode = used, maskId = id, strokes = emptyList(), tapPoints = emptyList())) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -121,7 +121,11 @@ class EditorViewModel(
      * Tap-to-select (06 §6.1): adds a prompt at source uv ([u], [v]) — [keep] = select, false = remove from the selection —
      * runs MobileSAM and records the result as the cutout mask (mode "tap", brush strokes cleared) in one step.
      */
-    fun samTap(u: Float, v: Float, keep: Boolean) = samRun(state.cutout.tapPoints + listOf(u, v, if (keep) 1f else 0f))
+    fun samTap(u: Float, v: Float, keep: Boolean) {
+        // Points left over from an earlier tap selection must not leak into a new one after another mask replaced it.
+        val prior = if (state.cutout.mode == "tap") state.cutout.tapPoints else emptyList()
+        samRun(prior + listOf(u, v, if (keep) 1f else 0f))
+    }
 
     /** Drops the last tap prompt (none left = no tap mask). */
     fun samUndoPoint() {
@@ -146,7 +150,8 @@ class EditorViewModel(
                 val emb = samCache?.takeIf { it.first === photo }?.second
                     ?: app.lumen.editor.engine.ai.SamSegmenter.embed(runner, photo).also { samCache = photo to it }
                 val mask = app.lumen.editor.engine.ai.SamSegmenter.decode(runner, emb, points)
-                if (SegmenterMath.coverage(mask.alpha) < MIN_SUBJECT_COVERAGE) {
+                // A tap may pick something small (an eye, a button), so the floor is far below the whole-subject one.
+                if (SegmenterMath.coverage(mask.alpha) < MIN_TAP_COVERAGE) {
                     error = Strings.t(R.string.core_tap_select_nothing)
                     return@launch
                 }
@@ -760,6 +765,7 @@ class EditorViewModel(
         // Review focus: under 0.5 % of pixels is "no subject", not worth saving.
         private const val MIN_SUBJECT_COVERAGE = 0.005f
         private const val MIN_HAIR_COVERAGE = 0.002f
+        private const val MIN_TAP_COVERAGE = 0.0002f
         private const val FACE_MASK_SIDE = 1024
         private const val LAYER_MAX_SIDE = 1024
     }

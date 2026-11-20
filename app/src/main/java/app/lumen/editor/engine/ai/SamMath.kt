@@ -122,4 +122,40 @@ object SamMath {
         val (px, mw, mh) = HairMath.downscale(alpha, w, h, maxSide)
         return Mask(mw, mh, ByteArray(mw * mh) { px[it].roundToInt().coerceIn(0, 255).toByte() })
     }
+
+    /**
+     * Mask from the decoder's `low_res_masks` (1×1×256×256 logits over the PADDED 1024 frame). The bundled decoder's own
+     * `masks` output crops a fixed 1024×682 window before resizing, which shifts masks on other aspect ratios, so the
+     * post-processing is done here: sample the 256 grid bilinearly at each output pixel's place in the 1024 frame (the photo
+     * occupies its top-left resizedW × resizedH), then threshold like [maskFrom]. Output long side ≤ [maxSide].
+     */
+    fun maskFromLowRes(low: FloatArray, srcW: Int, srcH: Int, maxSide: Int = 1024): Mask {
+        require(srcW > 0 && srcH > 0 && low.size >= LOW * LOW) { "bad sizes" }
+        val k = minOf(1f, maxSide.toFloat() / maxOf(srcW, srcH))
+        val mw = maxOf(1, (srcW * k).roundToInt())
+        val mh = maxOf(1, (srcH * k).roundToInt())
+        val (rw, rh) = resizedSize(srcW, srcH)
+        val out = ByteArray(mw * mh)
+        for (y in 0 until mh) {
+            // Output pixel centre -> 1024 frame -> 256 grid (pixel-centre aligned, like a bilinear upsample).
+            val gy = ((y + 0.5f) * rh / mh / 4f - 0.5f).coerceIn(0f, LOW - 1f)
+            val y0 = gy.toInt()
+            val y1 = minOf(LOW - 1, y0 + 1)
+            val ty = gy - y0
+            for (x in 0 until mw) {
+                val gx = ((x + 0.5f) * rw / mw / 4f - 0.5f).coerceIn(0f, LOW - 1f)
+                val x0 = gx.toInt()
+                val x1 = minOf(LOW - 1, x0 + 1)
+                val tx = gx - x0
+                val top = low[y0 * LOW + x0] * (1 - tx) + low[y0 * LOW + x1] * tx
+                val bottom = low[y1 * LOW + x0] * (1 - tx) + low[y1 * LOW + x1] * tx
+                val l = top * (1 - ty) + bottom * ty
+                val a = if (l >= SOFT_RANGE) 1f else if (l <= -SOFT_RANGE) 0f else 0.5f + l / (2 * SOFT_RANGE)
+                out[y * mw + x] = (a * 255f).roundToInt().coerceIn(0, 255).toByte()
+            }
+        }
+        return Mask(mw, mh, out)
+    }
+
+    private const val LOW = 256
 }

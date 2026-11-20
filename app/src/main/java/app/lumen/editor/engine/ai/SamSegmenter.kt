@@ -49,8 +49,9 @@ object SamSegmenter {
             "has_mask_input" to (floatArrayOf(0f) to longArrayOf(1)),
             "orig_im_size" to (floatArrayOf(emb.srcH.toFloat(), emb.srcW.toFloat()) to longArrayOf(2)),
         )
-        val logits = runner.runMany(DECODER, inputs, listOf("masks")).getValue("masks")
-        check(logits.size >= emb.srcW * emb.srcH) { "unexpected mask size ${logits.size}" }
-        return withContext(Dispatchers.Default) { SamMath.maskFrom(logits, emb.srcW, emb.srcH) }
+        // low_res_masks, not masks: the bundled decoder's own resize assumes a 1024×682 photo (see SamMath.maskFromLowRes).
+        val low = runner.runMany(DECODER, inputs, listOf("low_res_masks")).getValue("low_res_masks")
+        check(low.size >= 256 * 256) { "unexpected low-res mask size ${low.size}" }
+        return withContext(Dispatchers.Default) { SamMath.maskFromLowRes(low, emb.srcW, emb.srcH) }
     }
 }

@@ -112,4 +112,30 @@ class SamMathTest {
         assertEquals(3, m.width)
         assertEquals(2, m.height)
     }
+
+    @Test
+    fun lowResMaskMapsThePaddedFrameBackOntoThePhoto() {
+        // A 512×256 photo fills the top 1024×512 of the padded frame, i.e. the top 128 rows of the 256 grid.
+        val low = FloatArray(256 * 256) { -10f }
+        // A blob in the 256 grid around (64, 32) = 1024 frame (256, 128) = photo (128, 64).
+        for (y in 28..36) for (x in 60..68) low[y * 256 + x] = 10f
+        val m = SamMath.maskFromLowRes(low, 512, 256)
+        assertEquals(512, m.width)
+        assertEquals(256, m.height)
+        fun at(x: Int, y: Int) = m.alpha[y * 512 + x].toInt() and 255
+        assertEquals(255, at(128, 64))
+        assertEquals(0, at(128, 160))
+        assertEquals(0, at(300, 64))
+    }
+
+    @Test
+    fun lowResMaskIgnoresThePaddingAndCapsTheSize() {
+        val low = FloatArray(256 * 256) { -10f }
+        // Selected only in the padding below a landscape photo: nothing may show on the photo.
+        for (y in 200..255) for (x in 0..255) low[y * 256 + x] = 10f
+        val m = SamMath.maskFromLowRes(low, 2048, 1024)
+        assertEquals(1024, m.width)
+        assertEquals(512, m.height)
+        assertEquals(0, m.alpha.count { (it.toInt() and 255) > 127 })
+    }
 }
