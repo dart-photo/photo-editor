@@ -195,6 +195,42 @@ class EditorViewModel(
         }
     }
 
+    var blemishBusy by mutableStateOf(false); private set
+
+    /** Finds spots of [kind] ("acne" | "mole") on the detected faces and adds one heal stroke per spot, as one undo step. */
+    fun removeBlemishes(kind: String) {
+        val photo = preview
+        val list = faces
+        if (photo == null || list.isNullOrEmpty()) {
+            error = "Hãy tìm khuôn mặt trước"
+            return
+        }
+        if (blemishBusy) return
+        blemishBusy = true
+        viewModelScope.launch {
+            try {
+                val existing = state.clone.strokes
+                val found = withContext(Dispatchers.Default) {
+                    val px = IntArray(photo.width * photo.height)
+                    photo.getPixels(px, 0, photo.width, 0, 0, photo.width, photo.height)
+                    app.lumen.editor.engine.BlemishMath.detect(px, photo.width, photo.height, list, kind, existing)
+                }
+                if (found.isEmpty()) {
+                    error = if (kind == "mole") "Không thấy nốt ruồi nào" else "Không thấy nốt mụn nào"
+                    return@launch
+                }
+                applyStep { it.copy(clone = it.clone.copy(strokes = it.clone.strokes + found)) }
+                error = "Đã xoá ${found.size} " + if (kind == "mole") "nốt ruồi" else "nốt mụn"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = "Xoá tự động thất bại: ${e.message ?: "lỗi không rõ"}"
+            } finally {
+                blemishBusy = false
+            }
+        }
+    }
+
     /** Body reshape displacement (BodyWarp.build of the stored pose + person mask); null when nothing is reshaped. */
     var bodyWarp by mutableStateOf<FloatArray?>(null); private set
     var bodyBusy by mutableStateOf(false); private set
@@ -366,6 +402,7 @@ class EditorViewModel(
         e.smooth == 0f && e.even == 0f && e.tone == 0f && e.eyeBright == 0f && e.darkCircles == 0f && e.teeth == 0f &&
             e.slim == 0f && e.jaw == 0f && e.chin == 0f && e.forehead == 0f &&
             e.eyeSize == 0f && e.eyeDistance == 0f && e.nose == 0f && e.mouth == 0f && e.hairline == 0f &&
+            e.wrinkles == 0f && e.smileLines == 0f && e.mouthLines == 0f && e.texture == 0f &&
             e.makeup.foundation.amount <= 0f
 
     /** Bokeh field (BokehFieldMath.compose of the stored depth + subject masks) for the renderer; null until the model has run. */

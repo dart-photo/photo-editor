@@ -346,7 +346,7 @@ data class WarpState(val strokes: List<WarpStroke> = emptyList(), val reshapes: 
 /** Clone-stamp or healing stroke. Pixels under the stroke come from (p + d), all in SOURCE uv. */
 @Serializable
 data class CloneStroke(
-    /** clone | heal */
+    /** clone | heal | conceal (03 §3.2 遮瑕笔: fill with the surrounding skin tone, keep fine texture; ignores dx/dy) */
     val mode: String = "clone",
     /** Fraction of the source short side. */
     val width: Float = 0.05f,
@@ -515,6 +515,12 @@ data class FaceEdit(
     val eyeDistance: Float = 0f,
     val nose: Float = 0f,
     val mouth: Float = 0f,
+    // Lines and texture, 0..1 (03 §3.2, 3.3): forehead / crow's-feet / under-eye wrinkles, nasolabial folds, lines around
+    // the mouth, and skin texture given back after smoothing.
+    val wrinkles: Float = 0f,
+    val smileLines: Float = 0f,
+    val mouthLines: Float = 0f,
+    val texture: Float = 0f,
     /** Hairline (04 §4.2 发际线), −1..1: positive lowers the hairline (smaller forehead). */
     val hairline: Float = 0f,
     /** Makeup of this face (04 §4.1); baked separately from the beauty masks. */
