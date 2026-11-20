@@ -623,7 +623,7 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
 float gBeautyKeep = 1.0;
 
 // Masks laid out like the source (source uv), RGBA8, already weighted by each face's own sliders (see FaceRender):
-// A = (skin*smooth, skin*even, skin*(tone/2+0.5), underEye*darkCircles), B = (eyes*eyeBright, teeth*teeth, skin, 0).
+// A = (skin*smooth, skin*even, skin*(tone/2+0.5), underEye*darkCircles), B = (eyes*eyeBright, teeth*teeth, skin*texture, lines).
 uniform highp sampler2D uBeautyMaskA;   // unit 9
 uniform highp sampler2D uBeautyMaskB;   // unit 10
 uniform bool uBeautyOn;                 // false: no faces or every colour slider 0 -> beautyFx returns c, gBeautyKeep stays 1
@@ -646,8 +646,8 @@ vec3 beautyFx(vec3 c, vec2 uv) {
     vec4 mB = texture(uBeautyMaskB, uv);
     // 128 / 255 is "no change", so a dead zone keeps the encoding error from tinting the whole image.
     float skinTone = (mA.b - 0.5) * 2.0;
-    skinTone = abs(skinTone) < 0.02 ? 0.0 : skinTone * smoothstep(0.0, 0.5, mB.b);
-    if (mA.r + mA.g + abs(skinTone) + mA.a + mB.r + mB.g < 0.01) return c;
+    skinTone = abs(skinTone) < 0.02 ? 0.0 : skinTone;
+    if (mA.r + mA.g + abs(skinTone) + mA.a + mB.r + mB.g + mB.b + mB.a < 0.01) return c;
     vec3 c0 = c;
 
     // Smooth: pull toward a low-pass sample where luma is close (edge-preserving), then give back 25 % of the fine detail.
@@ -688,6 +688,19 @@ vec3 beautyFx(vec3 c, vec2 uv) {
         vec3 lifted = c * gain;
         lifted.b -= max(lifted.b - lifted.g, 0.0) * 0.5;
         c = clamp(mix(c, lifted, mA.a), 0.0, 1.0);
+    }
+
+    // Lines (mirrors BeautyLook.smoothLines): lift dark creases fully, flatten bright ridges by 30 %, luma only.
+    if (mB.a > 0.004) {
+        float low = dot(textureLod(uSrc, uv, lodFor(0.012)).rgb, LUMA);
+        float mid = dot(textureLod(uSrc, uv, lodFor(0.003)).rgb, LUMA);
+        float d = mid - low;
+        c = clamp(c + vec3(-d * (d < 0.0 ? 1.0 : 0.3)) * mB.a, 0.0, 1.0);
+    }
+
+    // Texture (mirrors BeautyLook.addTexture): give back pores the smoothing took out.
+    if (mB.b > 0.004) {
+        c = clamp(c + (c0 - textureLod(uSrc, uv, lodFor(0.0025)).rgb) * (0.6 * mB.b), 0.0, 1.0);
     }
 
     // Eyes: more contrast and a little brighter, slightly sharper.

@@ -80,9 +80,9 @@ class FaceMasksTest {
         assertEquals(0, at(b, 0.35f, 0.55f, 0))
         assertTrue(at(b, 0.5f, 0.7f, 1) > 120)
         assertEquals(0, at(b, 0.38f, 0.42f, 1))
-        // Skin channel is on for cheeks and off at the eyes.
-        assertTrue(at(b, 0.35f, 0.55f, 2) > 200)
-        assertTrue(at(b, 0.38f, 0.42f, 2) < 10)
+        // Texture and lines are off unless asked for.
+        assertEquals(0, at(b, 0.35f, 0.55f, 2))
+        assertEquals(0, at(b, 0.35f, 0.55f, 3))
     }
 
     @Test
@@ -149,5 +149,68 @@ class FaceMasksTest {
         val (a, _) = FaceMasks.bake(listOf(synthFace()), listOf(FaceEdit(index = 0, makeup = m)), w, h)
         assertTrue(at(a, 0.35f, 0.55f, 0) in 120..135)
         assertTrue(at(a, 0.35f, 0.55f, 1) > 140)
+    }
+
+    // Faces from the shared fixture: oval 0.3 x 0.4, eyes at v 0.42, lips at v 0.7, nose wings at (+-0.04, 0.54), mouth corners (+-0.08, 0.7).
+    private val face = SynthFaces.face()
+
+    private fun bakeB(e: FaceEdit) = FaceMasks.bake(listOf(face), listOf(e), w, h).second
+
+    @Test
+    fun smileLinesCoverTheBandFromNoseWingToMouthCorner() {
+        val b = bakeB(FaceEdit(index = 0, smileLines = 1f))
+        assertTrue(at(b, 0.44f, 0.62f, 3) > 120)
+        assertTrue(at(b, 0.56f, 0.62f, 3) > 120)
+        assertEquals(0, at(b, 0.5f, 0.7f, 3))
+        assertEquals(0, at(b, 0.37f, 0.56f, 3))
+        assertEquals(0, at(b, 0.5f, 0.3f, 3))
+    }
+
+    @Test
+    fun mouthLinesFormARingAroundTheLipsNotOnThem() {
+        val b = bakeB(FaceEdit(index = 0, mouthLines = 1f))
+        assertTrue(at(b, 0.5f, 0.637f, 3) > 100)
+        assertTrue(at(b, 0.5f, 0.763f, 3) > 100)
+        assertEquals(0, at(b, 0.5f, 0.7f, 3))
+        assertEquals(0, at(b, 0.5f, 0.86f, 3))
+        assertEquals(0, at(b, 0.5f, 0.45f, 3))
+    }
+
+    @Test
+    fun wrinklesCoverForeheadCrowsFeetAndUnderEye() {
+        val b = bakeB(FaceEdit(index = 0, wrinkles = 1f))
+        assertTrue(at(b, 0.5f, 0.23f, 3) > 100)
+        assertTrue(at(b, 0.316f, 0.42f, 3) > 100)
+        assertTrue(at(b, 0.684f, 0.42f, 3) > 100)
+        assertTrue(at(b, 0.38f, 0.46f, 3) > 100)
+        assertEquals(0, at(b, 0.5f, 0.7f, 3))
+        assertEquals(0, at(b, 0.37f, 0.56f, 3))
+        assertEquals(0, at(b, 0.5f, 0.02f, 3))
+    }
+
+    @Test
+    fun lineSlidersScaleTheirBand() {
+        val half = bakeB(FaceEdit(index = 0, smileLines = 0.5f))
+        val full = bakeB(FaceEdit(index = 0, smileLines = 1f))
+        assertTrue(at(half, 0.44f, 0.62f, 3) in 1 until at(full, 0.44f, 0.62f, 3))
+    }
+
+    @Test
+    fun textureAppearsOnSkinOnly() {
+        val b = bakeB(FaceEdit(index = 0, texture = 1f))
+        assertTrue(at(b, 0.35f, 0.56f, 2) > 200)
+        assertTrue(at(b, 0.38f, 0.42f, 2) < 10)
+        assertEquals(0, at(b, 0.03f, 0.03f, 2))
+        assertEquals(0, at(b, 0.35f, 0.56f, 3))
+        assertTrue(at(bakeB(FaceEdit(index = 0, texture = 0.5f)), 0.35f, 0.56f, 2) in 100..155)
+    }
+
+    @Test
+    fun newSlidersLeaveTheOtherChannelsUntouched() {
+        val base = FaceEdit(index = 0, smooth = 0.7f, even = 0.4f, tone = 0.3f, eyeBright = 0.5f, darkCircles = 0.6f, teeth = 0.5f)
+        val plain = FaceMasks.bake(listOf(face), listOf(base), w, h)
+        val more = FaceMasks.bake(listOf(face), listOf(base.copy(wrinkles = 1f, smileLines = 1f, mouthLines = 1f, texture = 1f)), w, h)
+        assertTrue(plain.first.contentEquals(more.first))
+        for (i in plain.second.indices) if (i % 4 == 0 || i % 4 == 1) assertEquals(plain.second[i], more.second[i])
     }
 }

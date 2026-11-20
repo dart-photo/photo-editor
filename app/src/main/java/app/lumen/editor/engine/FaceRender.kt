@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 /**
  * What the face blocks of the develop shader read. Masks are RGBA8, [maskWidth] × [maskHeight], laid out like the SOURCE:
  * maskA = (skin × smooth, skin × even, skin × (tone/2 + 0.5), under-eye × darkCircles),
- * maskB = (eyes × eyeBright, teeth × teeth, skin, 0) — values already weighted by each face's own sliders.
+ * maskB = (eyes × eyeBright, teeth × teeth, skin × texture, lines: max of smile / mouth / wrinkle bands × their sliders) — values already weighted by each face's own sliders.
  * [prims] = face warp primitives, [FaceWarp.STRIDE] floats each (see FaceWarp).
  */
 class FaceRender(val maskWidth: Int, val maskHeight: Int, val maskA: ByteArray, val maskB: ByteArray, val prims: FloatArray)
@@ -47,6 +47,10 @@ object FaceMasks {
         val eyeBright = unit(e.eyeBright)
         val dark = unit(e.darkCircles)
         val teeth = unit(e.teeth)
+        val texture = unit(e.texture)
+        val smileLines = unit(e.smileLines)
+        val mouthLines = unit(e.mouthLines)
+        val wrinkles = unit(e.wrinkles)
 
         fun px(i: Int) = face.x(i) * w
         fun py(i: Int) = face.y(i) * h
@@ -80,7 +84,7 @@ object FaceMasks {
             if (s <= 0f) continue
             maxByte(a, k * 4, s * smooth)
             maxByte(a, k * 4 + 1, s * even)
-            maxByte(b, k * 4 + 2, s)
+            maxByte(b, k * 4 + 2, s * texture)
             if (s > toneBest[k]) {
                 toneBest[k] = s
                 a[k * 4 + 2] = (128f + s * (toneByte - 128f)).roundToInt().coerceIn(0, 255).toByte()
@@ -101,23 +105,24 @@ object FaceMasks {
             for (k in 0 until n) if (soft[k] > 0f) maxByte(b, k * 4 + 1, soft[k] * teeth)
         }
 
-        if (dark > 0f) {
-            // Face vertical axis: perpendicular to the eye line, pointing from forehead to chin (so it follows rotation).
-            var hx = px(263) - px(33)
-            var hy = py(263) - py(33)
-            val hl = hypot(hx, hy)
-            var dx = 0f
-            var dy = 1f
-            if (hl > 1e-3f) {
-                hx /= hl; hy /= hl
-                dx = -hy; dy = hx
-                if (dx * (px(152) - px(10)) + dy * (py(152) - py(10)) < 0f) { dx = -dx; dy = -dy }
-            }
+        // Face axes: horizontal along the eye line, vertical perpendicular to it pointing from forehead to chin (follows rotation).
+        var hx = px(263) - px(33)
+        var hy = py(263) - py(33)
+        val hl = hypot(hx, hy)
+        var dx = 0f
+        var dy = 1f
+        if (hl > 1e-3f) {
+            hx /= hl; hy /= hl
+            dx = -hy; dy = hx
+            if (dx * (px(152) - px(10)) + dy * (py(152) - py(10)) < 0f) { dx = -dx; dy = -dy }
+        } else { hx = 1f; hy = 0f }
+
+        // Band under each eye, 0.5 to 1.3 eye heights below the lid; shared by dark circles and wrinkles.
+        fun underEye(): FloatArray {
             val m = FloatArray(n)
             // (eye ring, upper-lid mid point, lower-lid mid point) per eye; the first nine ring points are the lower lid.
             for ((eye, top, bottom) in listOf(Triple(FaceMath.EYE_L, 159, 145), Triple(FaceMath.EYE_R, 386, 374))) {
                 val eyeH = hypot(px(top) - px(bottom), py(top) - py(bottom))
-                // Band centre 0.9 eye heights below the lid, 0.8 eye heights tall: from 0.5 to 1.3.
                 val near = 0.5f * eyeH
                 val far = 1.3f * eyeH
                 val lid = eye.copyOfRange(0, 9)
@@ -132,8 +137,101 @@ object FaceMasks {
                 }
                 FaceMath.fillPolygon(m, w, h, xs, ys, 1f)
             }
-            val soft = soften(m)
+            return m
+        }
+
+        if (dark > 0f) {
+            val soft = soften(underEye())
             for (k in 0 until n) if (soft[k] > 0f) maxByte(a, k * 4 + 3, soft[k] * dark)
+        }
+
+        // Lines go to maskB.a, each band × its slider, max-combined; every band stays inside the face oval.
+        if (smileLines > 0f || mouthLines > 0f || wrinkles > 0f) {
+            val oval = FloatArray(n)
+            fillRing(oval, w, h, face, FaceMath.OVAL)
+            val lips = FloatArray(n)
+            fillRing(lips, w, h, face, FaceMath.LIPS_OUTER)
+            fun put(m: FloatArray, amount: Float, clipLips: Boolean) {
+                for (k in 0 until n) if (oval[k] <= 0f || (clipLips && lips[k] > 0f)) m[k] = 0f
+                val soft = soften(m)
+                for (k in 0 until n) if (soft[k] > 0f) maxByte(b, k * 4 + 3, soft[k] * amount)
+            }
+            // Quad of half-width [half] px around the segment p0 -> p1 (pixels).
+            fun band(m: FloatArray, x0: Float, y0: Float, x1: Float, y1: Float, half: Float) {
+                val sx = x1 - x0
+                val sy = y1 - y0
+                val len = hypot(sx, sy)
+                if (len < 1e-3f) return
+                val nx = -sy / len * half
+                val ny = sx / len * half
+                FaceMath.fillPolygon(
+                    m, w, h,
+                    floatArrayOf((x0 + nx) / w, (x1 + nx) / w, (x1 - nx) / w, (x0 - nx) / w),
+                    floatArrayOf((y0 + ny) / h, (y1 + ny) / h, (y1 - ny) / h, (y0 - ny) / h), 1f,
+                )
+            }
+
+            if (smileLines > 0f) {
+                // Nose wing to just outside the mouth corner (a quarter further along), 6 % of the face width wide.
+                val m = FloatArray(n)
+                for ((wing, corner) in listOf(129 to 61, 358 to 291)) {
+                    val ex = px(corner) + 0.25f * (px(corner) - px(wing))
+                    val ey = py(corner) + 0.25f * (py(corner) - py(wing))
+                    band(m, px(wing), py(wing), ex, ey, 0.03f * faceWidth)
+                }
+                put(m, smileLines, clipLips = true)
+            }
+
+            if (mouthLines > 0f) {
+                // Ring from 3 % to 8 % of the face width outside the outer lips.
+                val m = FloatArray(n)
+                fillDilated(m, w, h, face, FaceMath.LIPS_OUTER, 0.08f * faceWidth)
+                val inner = FloatArray(n)
+                fillDilated(inner, w, h, face, FaceMath.LIPS_OUTER, 0.03f * faceWidth)
+                for (k in 0 until n) if (inner[k] > 0f) m[k] = 0f
+                put(m, mouthLines, clipLips = true)
+            }
+
+            if (wrinkles > 0f) {
+                val m = FloatArray(n)
+                // Forehead: from just above the brows' top edge to just under the hairline point 10, 80 % of the oval width across.
+                var browTop = Float.MAX_VALUE
+                for (brow in listOf(FaceMath.BROW_L, FaceMath.BROW_R)) for (i in brow) browTop = minOf(browTop, px(i) * dx + py(i) * dy)
+                val mx = (px(33) + px(263)) / 2f
+                val my = (py(33) + py(263)) / 2f
+                val midH = mx * hx + my * hy
+                val near = browTop - 0.04f * faceWidth
+                val far = px(10) * dx + py(10) * dy + 0.1f * faceWidth
+                if (far < near) {
+                    val half = 0.4f * faceWidth
+                    fun pt(t: Float, s: Float) = floatArrayOf((hx * (midH + s) + dx * t) / w, (hy * (midH + s) + dy * t) / h)
+                    val q = listOf(pt(far, -half), pt(far, half), pt(near, half), pt(near, -half))
+                    FaceMath.fillPolygon(m, w, h, FloatArray(4) { q[it][0] }, FloatArray(4) { q[it][1] }, 1f)
+                }
+                // Crow's feet: a disc of 4 % of the face width just outside each outer eye corner.
+                for ((corner, eye) in listOf(33 to FaceMath.EYE_L, 263 to FaceMath.EYE_R)) {
+                    var ox = px(corner) - eye.map { px(it) }.average().toFloat()
+                    var oy = py(corner) - eye.map { py(it) }.average().toFloat()
+                    val ol = hypot(ox, oy)
+                    if (ol < 1e-3f) continue
+                    ox /= ol; oy /= ol
+                    val r = 0.04f * faceWidth
+                    val cx = px(corner) + ox * r
+                    val cy = py(corner) + oy * r
+                    FaceMath.fillPolygon(
+                        m, w, h,
+                        FloatArray(16) { (cx + r * kotlin.math.cos(it * 2f * Math.PI.toFloat() / 16f)) / w },
+                        FloatArray(16) { (cy + r * kotlin.math.sin(it * 2f * Math.PI.toFloat() / 16f)) / h }, 1f,
+                    )
+                }
+                val eyes = underEye()
+                for (k in 0 until n) if (eyes[k] > 0f) m[k] = 1f
+                // Soften and weight, but keep the forehead and crow's feet out of the eyes themselves.
+                val hole2 = FloatArray(n)
+                for (eye in listOf(FaceMath.EYE_L, FaceMath.EYE_R)) fillRing(hole2, w, h, face, eye)
+                for (k in 0 until n) if (hole2[k] > 0f) m[k] = 0f
+                put(m, wrinkles, clipLips = false)
+            }
         }
     }
 
