@@ -15,10 +15,24 @@ import kotlin.math.roundToInt
  * R = depth (255 = nearest; the subject flattened to one depth), G = subject mask (feathered), B = brush "keep sharp",
  * A = brush "force blur". [focusDepth] 0..1 is the depth that stays sharp.
  */
-class BokehField(val width: Int, val height: Int, val rgba: ByteArray, val focusDepth: Float) {
+class BokehField(
+    val width: Int,
+    val height: Int,
+    val rgba: ByteArray,
+    val focusDepth: Float,
+    /** Depth 0..1 the subject was flattened to (classic: 1), or -1 without a subject. */
+    val subjectDepth: Float = -1f,
+    /** Point lights, [BokehExtras.STRIDE] floats each, depth attached. */
+    val lights: FloatArray = FloatArray(0),
+    /** The photo on this grid with the subject filled from its surroundings (ARGB), or null. */
+    val fill: IntArray? = null,
+) {
     init {
         require(width > 0 && height > 0 && rgba.size == width * height * 4) { "bad bokeh field size" }
+        require(fill == null || fill.size == width * height) { "bad bokeh fill size" }
     }
+
+    fun withExtras(lights: FloatArray, fill: IntArray?) = BokehField(width, height, rgba, focusDepth, subjectDepth, lights, fill)
 }
 
 /** Builds a [BokehField] from the stored masks and the bokeh state. */
@@ -99,10 +113,15 @@ object BokehFieldMath {
             rgba[i * 4 + 2] = keep[i]
             rgba[i * 4 + 3] = force[i]
         }
-        return BokehField(w, h, rgba, focusDepth.coerceIn(0f, 1f))
+        val subjectFlat = when {
+            !hasSubject -> -1f
+            dslr -> subjectDepth / 255f
+            else -> 1f
+        }
+        return BokehField(w, h, rgba, focusDepth.coerceIn(0f, 1f), subjectFlat)
     }
 
-    private fun sample(a: ByteArray, w: Int, h: Int, u: Float, v: Float): Float {
+    internal fun sample(a: ByteArray, w: Int, h: Int, u: Float, v: Float): Float {
         val x = (u * w - 0.5f).coerceIn(0f, (w - 1).toFloat())
         val y = (v * h - 0.5f).coerceIn(0f, (h - 1).toFloat())
         val x0 = floor(x).toInt()

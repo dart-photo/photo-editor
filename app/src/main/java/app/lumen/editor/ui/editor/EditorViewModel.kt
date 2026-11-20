@@ -15,6 +15,8 @@ import app.lumen.editor.engine.BokehFieldMath
 import app.lumen.editor.engine.ai.DepthEstimator
 import app.lumen.editor.model.BokehState
 import app.lumen.editor.engine.ai.Mask
+import app.lumen.editor.engine.ai.DepthMath
+import app.lumen.editor.engine.BokehExtras
 import app.lumen.editor.engine.ai.MaskRefine
 import app.lumen.editor.engine.ai.ModelRunner
 import app.lumen.editor.engine.ai.Segmenter
@@ -160,9 +162,34 @@ class EditorViewModel(
             }
             val depth = load(depthId)
             val subject = load(maskId)
-            val aspect = preview?.let { it.width.toFloat() / max(1, it.height) } ?: 1f
-            bokehField = withContext(Dispatchers.Default) { BokehFieldMath.compose(depth, subject, b, aspect) }
+            val photo = preview
+            val aspect = photo?.let { it.width.toFloat() / max(1, it.height) } ?: 1f
+            bokehField = withContext(Dispatchers.Default) {
+                val field = BokehFieldMath.compose(depth, subject, b, aspect) ?: return@withContext null
+                val (lights, fill) = bokehExtras(photo, subject, maskId, field.width, field.height)
+                field.withExtras(BokehExtras.attachDepth(lights, field), fill)
+            }
         }
+    }
+
+    // Lights and the subject-free fill depend only on the photo, the subject mask and the grid, not on any slider.
+    private var bokehExtrasCache: Pair<List<Any?>, Pair<FloatArray, IntArray?>>? = null
+
+    private fun bokehExtras(photo: Bitmap?, subject: Mask?, maskId: String?, w: Int, h: Int): Pair<FloatArray, IntArray?> {
+        if (photo == null) return FloatArray(0) to null
+        val key = listOf(System.identityHashCode(photo), maskId, w, h)
+        bokehExtrasCache?.takeIf { it.first == key }?.let { return it.second }
+        val scaled = Bitmap.createScaledBitmap(photo, w, h, true)
+        val px = IntArray(w * h)
+        try {
+            scaled.getPixels(px, 0, w, 0, 0, w, h)
+        } finally {
+            if (scaled !== photo) scaled.recycle()
+        }
+        val subj = subject?.let { if (it.width == w && it.height == h) it.alpha else DepthMath.resize(it.alpha, it.width, it.height, w, h) }
+        val result = BokehExtras.detectLights(px, w, h) to BokehExtras.pullPushFill(px, w, h, subj)
+        bokehExtrasCache = key to result
+        return result
     }
 
     // Stored AI mask for the current maskId, so slider drags only redo the cheap refine.

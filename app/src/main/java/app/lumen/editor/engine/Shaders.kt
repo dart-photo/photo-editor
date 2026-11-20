@@ -428,6 +428,11 @@ uniform float uBokehRange;       // 0..1 band around the focus depth that stays 
 uniform int uBokehShape;         // 0 disc, 1 hexagon, 2 heart, 3 star, 4 cateye, 5 swirl, 6 bubble
 uniform float uBokehHighlight;   // 0..1 bokeh-ball boost
 uniform bool uBokehShow;         // tint the area kept sharp (on screen while the brush is in use)
+uniform highp sampler2D uBokehFill;  // unit 8: the photo with the subject filled from its surroundings (field grid)
+uniform bool uBokehUseFill;      // subject in focus: blurred background samples read the fill, so no subject colour leaks out
+uniform int uBokehLightCount;
+uniform vec4 uBokehLight[32];    // two per light: (u, v, depth, -), (r, g, b, -); source uv
+const int BOKEH_MAX_LIGHTS = 16;
 
 // 1 = in focus, 0 = fully blurred; set by bokehFx and read by main to fade the detail passes, which would re-add sharpness.
 float gBokehKeep = 1.0;
@@ -510,14 +515,17 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
         // Highlights as light, not paint: expand each sample with e = x / (1 - a·max), average, then compress with the exact
         // inverse. An even area comes back unchanged while a bright spot keeps its energy and blooms into a ball.
         float hk = 0.85 * uBokehHighlight;
-        vec3 acc = c / max(1.0 - hk * max(c.r, max(c.g, c.b)), 0.05);
-        float wsum = 1.0;
+        // The centre counts only while the pixel is still fairly sharp; a blurred point light would keep a dot in its ball.
+        float w0 = 1.0 - coc0 + 1e-3;
+        vec3 acc = w0 * c / max(1.0 - hk * max(c.r, max(c.g, c.b)), 0.05);
+        float wsum = w0;
         for (int i = 0; i < BOKEH_SAMPLES; i++) {
             float t = (float(i) + 0.5) / float(BOKEH_SAMPLES);
             float ang = float(i) * 2.39996323 + spin;
             vec2 p = sqrt(t) * vec2(cos(ang), sin(ang));
-            if (!bokehInside(uBokehShape, p)) continue;
-            if (uBokehShape == 4 && length(p - catShift) > 1.0) continue;
+            // A sample at offset p lights this pixel when the pixel sits at -p from it: test -p so balls come out upright.
+            if (!bokehInside(uBokehShape, -p)) continue;
+            if (uBokehShape == 4 && length(-p - catShift) > 1.0) continue;
             // Swirl: along the tangent of the frame centre, squeezed across it.
             vec2 q = uBokehShape == 5 ? tangent * p.x + radial * (p.y * 0.35) : p;
             float dist = length(q) * rMax;
@@ -526,7 +534,7 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
             // Scatter-as-gather: a sample only lands here if its own blur reaches this far, so a sharp subject never bleeds into the blurred background.
             float w = dist <= 1e-6 ? 1.0 : clamp((rs - dist * 0.85) / (dist * 0.15), 0.0, 1.0);
             if (w <= 0.0) continue;
-            vec3 sc = textureLod(uSrc, su, lod).rgb;
+            vec3 sc = uBokehUseFill && f0.g < 0.95 ? textureLod(uBokehFill, su, fieldLod).rgb : textureLod(uSrc, su, lod).rgb;
             sc /= max(1.0 - hk * max(sc.r, max(sc.g, sc.b)), 0.05);
             if (uBokehShape == 6 && length(p) > 0.75) w *= 3.0;
             acc += sc * w;
@@ -536,6 +544,42 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
         vec3 blurred = clamp(e / (1.0 + hk * max(e.r, max(e.g, e.b))), 0.0, 1.0);
         // Below this the pixel keeps its exact source sample.
         outC = mix(c, blurred, smoothstep(0.0, 0.15, coc0 * uBokehAmount));
+
+        // Point lights drawn as shaped balls (06 §6.5 step 4): the mip-averaged gather dilutes small lights to nothing.
+        if (uBokehLightCount > 0 && uBokehHighlight > 0.0) {
+            vec2 px1 = 1.0 / outPx;
+            vec2 s0 = outToSrc(o);
+            // Source uv per output pixel, inverted to put a light's source offset into output pixels (crop, turns, flips).
+            mat2 J = mat2(outToSrc(o + vec2(px1.x, 0.0)) - s0, outToSrc(o + vec2(0.0, px1.y)) - s0);
+            float det = J[0][0] * J[1][1] - J[1][0] * J[0][1];
+            if (abs(det) > 1e-14) {
+                mat2 Ji = mat2(J[1][1], -J[0][1], -J[1][0], J[0][0]) / det;
+                vec3 add = vec3(0.0);
+                for (int i = 0; i < BOKEH_MAX_LIGHTS; i++) {
+                    if (i >= uBokehLightCount) break;
+                    vec4 lp = uBokehLight[i * 2];
+                    float cl = bokehCoc(vec4(lp.z, 0.0, 0.0, 0.0));
+                    float rl = cl * rMax * outShort;
+                    if (rl < 3.0) continue;
+                    // This pixel's offset from the light in ball radii, output orientation (y down).
+                    vec2 q = (Ji * (s0 - lp.xy)) / rl;
+                    if (dot(q, q) > 1.21) continue;
+                    // A sharp pixel nearer than the light hides it.
+                    if (coc0 < 0.3 && f0.r > lp.z + 0.04) continue;
+                    vec2 k = uBokehShape == 5 ? vec2(dot(q, tangent), dot(q, radial) / 0.35) : q;
+                    if (!bokehInside(uBokehShape, k)) continue;
+                    if (uBokehShape == 4 && length(q - catShift) > 1.0) continue;
+                    float len = length(k);
+                    float wgt = smoothstep(1.0, 1.0 - min(2.0 / rl, 0.5), len);
+                    if (uBokehShape == 1 || uBokehShape == 2 || uBokehShape == 3) wgt = 1.0;
+                    if (uBokehShape == 6) wgt *= len > 0.75 ? 1.6 : 0.45;
+                    // Bigger balls spread the same light wider, so they are a little dimmer; in-focus lights stay points.
+                    wgt *= (0.6 + 0.4 * clamp(12.0 / rl, 0.0, 1.0)) * smoothstep(0.15, 0.4, cl);
+                    add += uBokehLight[i * 2 + 1].rgb * wgt;
+                }
+                outC = clamp(outC + add * uBokehHighlight * 0.55, 0.0, 1.0);
+            }
+        }
     }
     if (uBokehShow && coc0 < 0.2) outC = mix(outC, vec3(0.0, 1.0, 0.0), 0.3);
     return outC;
