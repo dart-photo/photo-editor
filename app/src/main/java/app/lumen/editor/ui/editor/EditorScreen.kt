@@ -58,6 +58,7 @@ import app.lumen.editor.engine.Geometry
 import app.lumen.editor.engine.FrameRenderer
 import app.lumen.editor.engine.LayerRenderer
 import app.lumen.editor.engine.PreviewView
+import app.lumen.editor.engine.ai.Upscaler
 import app.lumen.editor.ui.editor.tools.AdjustPanel
 import app.lumen.editor.ui.editor.tools.ColorPanel
 import app.lumen.editor.ui.editor.tools.CropPanel
@@ -217,7 +218,15 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         scope.launch {
             try {
                 val full = vm.loadFullRes(previewView.renderer.maxTextureSize.coerceAtMost(8192))
-                val out = withLayers(previewView.render(full, options.maxSide))
+                val out = if (options.upscale > 1) {
+                    // The upscaled result is capped (Upscaler.MAX_OUTPUT_SIDE), so render no larger than that / factor.
+                    val side = minOf(options.maxSide, Upscaler.MAX_OUTPUT_SIDE / options.upscale)
+                    val small = withLayers(previewView.render(full, side))
+                    Toast.makeText(context, Strings.t(R.string.sr_working), Toast.LENGTH_SHORT).show()
+                    vm.upscale(small, options.upscale).also { if (it !== small) small.recycle() }
+                } else {
+                    withLayers(previewView.render(full, options.maxSide))
+                }
                 ImageIO.saveToGallery(context, out, "lumen_${System.currentTimeMillis()}", options.format, options.quality)
                 vm.saveThumbnail(withLayers(previewView.render(null, THUMB_SIDE)))
                 Toast.makeText(context, Strings.t(R.string.core_saved, out.width, out.height), Toast.LENGTH_SHORT).show()
@@ -370,7 +379,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
 
     if (askExport) {
         val settings = remember { (context.applicationContext as LumenApp).settings.load() }
-        ExportDialog(EXPORT_SIZES, ExportOptions(settings.exportFormat, settings.exportQuality, settings.editorExportSize), onDismiss = { askExport = false }) { options ->
+        ExportDialog(EXPORT_SIZES, ExportOptions(settings.exportFormat, settings.exportQuality, settings.editorExportSize), onDismiss = { askExport = false }, allowUpscale = true) { options ->
             askExport = false
             export(options)
         }

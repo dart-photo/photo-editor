@@ -164,6 +164,12 @@ class EditorViewModel(
         }
     }
 
+    /** AI super-resolution of an export (09 siêu nét); bundled model, so no pack check. */
+    suspend fun upscale(bitmap: Bitmap, factor: Int): Bitmap {
+        val runner = models ?: return bitmap
+        return app.lumen.editor.engine.ai.Upscaler.upscale(runner, bitmap, factor)
+    }
+
     var removalBusy by mutableStateOf(false); private set
 
     /**

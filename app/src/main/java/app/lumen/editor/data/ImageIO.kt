@@ -23,7 +23,8 @@ enum class ExportFormat(val label: String, val mime: String, val extension: Stri
 }
 
 /** [maxSide] caps the long side of the output; Int.MAX_VALUE keeps the original size. */
-data class ExportOptions(val format: ExportFormat = ExportFormat.Jpeg, val quality: Int = 95, val maxSide: Int = Int.MAX_VALUE)
+/** [upscale] 1 = off, 2 or 4 = AI super-resolution of the rendered photo before saving (09 siêu nét). */
+data class ExportOptions(val format: ExportFormat = ExportFormat.Jpeg, val quality: Int = 95, val maxSide: Int = Int.MAX_VALUE, val upscale: Int = 1)
 
 object ImageIO {
 

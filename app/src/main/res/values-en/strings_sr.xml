@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sr_title">AI super-resolution</string>
+    <string name="sr_off">Off</string>
+    <string name="sr_x2">×2</string>
+    <string name="sr_x4">×4</string>
+    <string name="sr_hint">Sharpened on the device (Real-ESRGAN), up to 4096 px on the long side; this can take a while.</string>
+    <string name="sr_working">Sharpening the photo…</string>
+</resources>

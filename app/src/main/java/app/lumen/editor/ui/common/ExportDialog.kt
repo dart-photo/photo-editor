@@ -31,7 +31,14 @@ data class SizeOption(val label: String, val maxSide: Int, @StringRes val labelR
 
 /** Asks for format, size and quality before saving. */
 @Composable
-fun ExportDialog(sizes: List<SizeOption>, defaults: ExportOptions, onDismiss: () -> Unit, onExport: (ExportOptions) -> Unit) {
+fun ExportDialog(
+    sizes: List<SizeOption>,
+    defaults: ExportOptions,
+    onDismiss: () -> Unit,
+    allowUpscale: Boolean = false,
+    onExport: (ExportOptions) -> Unit,
+) {
+    var upscale by remember { mutableIntStateOf(1) }
     var format by remember { mutableStateOf(defaults.format) }
     // An unknown default size falls back to the first option.
     var sizeIndex by remember { mutableIntStateOf(sizes.indexOfFirst { it.maxSide == defaults.maxSide }.coerceAtLeast(0)) }
@@ -54,6 +61,17 @@ fun ExportDialog(sizes: List<SizeOption>, defaults: ExportOptions, onDismiss: ()
                         FilterChip(selected = i == sizeIndex, onClick = { sizeIndex = i }, label = { Text(s.labelRes?.let { stringResource(it) } ?: s.label) })
                     }
                 }
+                if (allowUpscale) {
+                    Text(stringResource(R.string.sr_title), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(1 to R.string.sr_off, 2 to R.string.sr_x2, 4 to R.string.sr_x4).forEach { (f, label) ->
+                            FilterChip(selected = upscale == f, onClick = { upscale = f }, label = { Text(stringResource(label)) })
+                        }
+                    }
+                    if (upscale > 1) {
+                        Text(stringResource(R.string.sr_hint), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 if (format.lossy) {
                     Text(stringResource(R.string.core_export_quality, quality.roundToInt()), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp))
                     Slider(value = quality, onValueChange = { quality = it }, valueRange = 70f..100f)
@@ -61,7 +79,7 @@ fun ExportDialog(sizes: List<SizeOption>, defaults: ExportOptions, onDismiss: ()
             }
         },
         confirmButton = {
-            TextButton(onClick = { onExport(ExportOptions(format, quality.roundToInt(), sizes[sizeIndex].maxSide)) }) { Text(stringResource(R.string.core_save)) }
+            TextButton(onClick = { onExport(ExportOptions(format, quality.roundToInt(), sizes[sizeIndex].maxSide, upscale)) }) { Text(stringResource(R.string.core_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.core_cancel)) } },
     )
