@@ -597,8 +597,85 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
 // 1 = untouched, lower on smoothed skin; read by main to fade the detail passes, which would put the skin texture back.
 float gBeautyKeep = 1.0;
 
+// Masks laid out like the source (source uv), RGBA8, already weighted by each face's own sliders (see FaceRender):
+// A = (skin*smooth, skin*even, skin*(tone/2+0.5), underEye*darkCircles), B = (eyes*eyeBright, teeth*teeth, skin, 0).
+uniform highp sampler2D uBeautyMaskA;   // unit 9
+uniform highp sampler2D uBeautyMaskB;   // unit 10
+uniform bool uBeautyOn;                 // false: no faces or every colour slider 0 -> beautyFx returns c, gBeautyKeep stays 1
+
+// Mirrors BeautyLook.whitenTeeth: bright, low-saturation pixels only, so lips and gums stay put.
+vec3 beautyTeeth(vec3 c, float amount) {
+    float mx = max(c.r, max(c.g, c.b));
+    float mn = min(c.r, min(c.g, c.b));
+    float sat = (mx - mn) / (mx + 0.000001);
+    float w = amount * smoothstep(0.4, 0.7, mx) * (1.0 - smoothstep(0.35, 0.65, sat));
+    float l = dot(c, LUMA);
+    vec3 d = c + (vec3(l) - c) * (0.6 * w);
+    return clamp(d + (vec3(1.0) - d) * (0.25 * w), 0.0, 1.0);
+}
+
 // c = the source colour after bokeh, before any grading; uv = source uv.
 vec3 beautyFx(vec3 c, vec2 uv) {
+    if (!uBeautyOn) return c;
+    vec4 mA = texture(uBeautyMaskA, uv);
+    vec4 mB = texture(uBeautyMaskB, uv);
+    // 128 / 255 is "no change", so a dead zone keeps the encoding error from tinting the whole image.
+    float skinTone = (mA.b - 0.5) * 2.0;
+    skinTone = abs(skinTone) < 0.02 ? 0.0 : skinTone * smoothstep(0.0, 0.5, mB.b);
+    if (mA.r + mA.g + abs(skinTone) + mA.a + mB.r + mB.g < 0.01) return c;
+    vec3 c0 = c;
+
+    // Smooth: pull toward a low-pass sample where luma is close (edge-preserving), then give back 25 % of the fine detail.
+    if (mA.r > 0.004) {
+        vec3 low = textureLod(uSrc, uv, lodFor(0.006)).rgb;
+        vec3 mid = textureLod(uSrc, uv, lodFor(0.0025)).rgb;
+        float dl = dot(c, LUMA) - dot(low, LUMA);
+        float x = dl / 0.08;
+        float s = mA.r * 0.9 * exp(-x * x);
+        c = mix(c, low, s) + (c0 - mid) * (0.25 * s);
+        gBeautyKeep = 1.0 - 0.8 * mA.r;
+    }
+
+    // Even tone: keep the luma of the pixel, take the chroma of a wide neighbourhood.
+    if (mA.g > 0.004) {
+        vec3 ref = textureLod(uSrc, uv, lodFor(0.02)).rgb;
+        vec3 target = ref + vec3(dot(c, LUMA) - dot(ref, LUMA));
+        c = mix(c, clamp(target, 0.0, 1.0), mA.g * 0.8);
+    }
+
+    // Skin tone: fairer = lighter and slightly less saturated, darker = deeper and warmer (at most 12 % luma).
+    if (skinTone != 0.0) {
+        float l = dot(c, LUMA);
+        if (skinTone > 0.0) {
+            c = mix(vec3(l), c, 1.0 - 0.1 * skinTone) * (1.0 + 0.12 * skinTone);
+        } else {
+            float k = -skinTone;
+            c = c * (1.0 - 0.12 * k) * vec3(1.0 + 0.04 * k, 1.0, 1.0 - 0.05 * k);
+        }
+        c = clamp(c, 0.0, 1.0);
+    }
+
+    // Dark circles: lift toward the luma of the surrounding skin, take out some of the blue / purple cast.
+    if (mA.a > 0.004) {
+        vec3 around = textureLod(uSrc, uv, lodFor(0.05)).rgb;
+        float l = dot(c, LUMA);
+        float gain = clamp(max(dot(around, LUMA), l) / (l + 0.001), 1.0, 1.8);
+        vec3 lifted = c * gain;
+        lifted.b -= max(lifted.b - lifted.g, 0.0) * 0.5;
+        c = clamp(mix(c, lifted, mA.a), 0.0, 1.0);
+    }
+
+    // Eyes: more contrast and a little brighter, slightly sharper.
+    if (mB.r > 0.004) {
+        vec3 mid = textureLod(uSrc, uv, lodFor(0.004)).rgb;
+        vec3 e = (c - 0.5) * (1.0 + 0.4 * mB.r) + 0.5;
+        e *= 1.0 + 0.06 * mB.r;
+        e += (c - mid) * (0.5 * mB.r);
+        c = clamp(e, 0.0, 1.0);
+    }
+
+    // Teeth.
+    if (mB.g > 0.004) c = beautyTeeth(c, mB.g);
     return c;
 }
 // <<< beauty block
