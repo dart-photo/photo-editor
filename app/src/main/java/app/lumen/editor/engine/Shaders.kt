@@ -705,6 +705,21 @@ vec3 beautyFx(vec3 c, vec2 uv) {
 }
 // <<< beauty block
 
+// >>> hair block (batch 13): its uniforms (texture unit 15) and hairFx only. Mirrors HairLook.
+// uHairField laid out like the source: R = hair coverage, G = roots (0) -> tips (1). See HairUniforms for the vec4 packing.
+uniform bool uHairOn;                   // false: no field, or colour amount and gloss both 0 -> hairFx returns c
+uniform highp sampler2D uHairField;     // unit 15
+uniform vec4 uHairA;                    // colour rgb, amount
+uniform vec4 uHairB;                    // colour 2 rgb, gloss
+uniform vec4 uHairC;                    // mode (0 solid, 1 gradient, 2 rainbow), mean luma under the hair, show mask (1 = tint green)
+
+// c = colour after beauty, before the detail passes and makeup; uv = source uv. Filled in by batch 13 task 2.
+vec3 hairFx(vec3 c, vec2 uv) {
+    if (!uHairOn) return c;
+    return c;
+}
+// <<< hair block
+
 // >>> makeup block (batch 12): its uniforms (texture units 12, 13, 14) and makeupFx only. Mirrors MakeupLook.
 // Three premultiplied RGBA8 layers over the box uMakeupBox (l, t, r, b in source uv), see MakeupRender:
 // tint = hue/saturation with the pixel's own light and shade, light = soft light, over = normal alpha on top.
@@ -985,7 +1000,7 @@ void main() {
     // After the outside-image test, so the black fill of a rotated canvas is not pulled into the picture.
     uv = warpUv(uv);
 
-    vec3 c = lensTone(beautyFx(bokehFx(textureLod(uSrc, uv, 0.0).rgb, uv, o), uv), uv);
+    vec3 c = lensTone(hairFx(beautyFx(bokehFx(textureLod(uSrc, uv, 0.0).rgb, uv, o), uv), uv), uv);
 
     if (uTexture != 0.0 || uClarity != 0.0 || uStructure != 0.0 || uDehaze != 0.0) {
         vec3 fine = textureLod(uSrc, uv, lodFor(0.004)).rgb;

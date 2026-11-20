@@ -28,6 +28,7 @@ data class EditState(
     val bokeh: BokehState = BokehState(),
     val face: FaceState = FaceState(),
     val makeup: MakeupState = MakeupState(),
+    val hair: HairState = HairState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -513,6 +514,8 @@ data class FaceEdit(
     val eyeDistance: Float = 0f,
     val nose: Float = 0f,
     val mouth: Float = 0f,
+    /** Hairline (04 §4.2 发际线), −1..1: positive lowers the hairline (smaller forehead). */
+    val hairline: Float = 0f,
     /** Makeup of this face (04 §4.1); baked separately from the beauty masks. */
     val makeup: Makeup = Makeup(),
 )

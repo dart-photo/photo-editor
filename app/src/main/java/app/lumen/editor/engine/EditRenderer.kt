@@ -29,6 +29,9 @@ class EditRenderer {
     @Volatile var showBokehMask: Boolean = false
     @Volatile var faceRender: FaceRender? = null
     @Volatile var makeupRender: MakeupRender? = null
+    @Volatile var hairField: HairField? = null
+    // On-screen only: tint the hair while the hair brush is in use.
+    @Volatile var showHairMask: Boolean = false
 
     @Volatile private var bitmap: Bitmap? = null
     @Volatile private var bitmapVersion = 0
@@ -83,6 +86,7 @@ class EditRenderer {
         FaceWarpUniforms.onContextCreated()
         BeautyUniforms.onContextCreated()
         MakeupUniforms.onContextCreated()
+        HairUniforms.onContextCreated()
     }
 
     fun drawToScreen(viewW: Int, viewH: Int) {
@@ -288,6 +292,7 @@ class EditRenderer {
         FaceWarpUniforms.bind(::loc, s, faceRender)
         BeautyUniforms.bind(::loc, s, faceRender)
         MakeupUniforms.bind(::loc, s, makeupRender)
+        HairUniforms.bind(::loc, s, hairField, showMask = showHairMask && !offscreen)
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glEnableVertexAttribArray(0)

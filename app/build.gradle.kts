@@ -48,7 +48,7 @@ android {
 
     // ONNX models are read whole from assets; storing them uncompressed avoids an inflate copy.
     androidResources {
-        noCompress += listOf("onnx", "task")
+        noCompress += listOf("onnx", "task", "tflite")
     }
 }
 

@@ -239,6 +239,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                     v.setBokehField(vm.bokehField, visible = tool == Tool.Bokeh && bokehBrush != null)
                     v.setFaceRender(vm.faceRender)
                     v.setMakeupRender(vm.makeupRender)
+                    v.setHairField(vm.hairField)
                     v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop)
                 },
                 modifier = Modifier.fillMaxSize(),

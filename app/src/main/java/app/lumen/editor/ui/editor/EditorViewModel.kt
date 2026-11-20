@@ -36,6 +36,8 @@ import kotlinx.coroutines.withContext
 import app.lumen.editor.engine.FaceMasks
 import app.lumen.editor.engine.FaceRender
 import app.lumen.editor.engine.FaceWarp
+import app.lumen.editor.engine.HairField
+import app.lumen.editor.engine.HairFieldMath
 import app.lumen.editor.engine.MakeupBake
 import app.lumen.editor.engine.MakeupLook
 import app.lumen.editor.engine.MakeupRender
@@ -58,6 +60,7 @@ class EditorViewModel(
     private val models: ModelRunner? = null,
     private val faceDetector: app.lumen.editor.engine.ai.FaceDetector? = null,
     private val faceStore: app.lumen.editor.data.FaceStore? = null,
+    private val hairSegmenter: app.lumen.editor.engine.ai.HairSegmenter? = null,
 ) : ViewModel() {
 
     private var draft: Draft? = null
@@ -191,6 +194,78 @@ class EditorViewModel(
         }
     }
 
+    /** Hair field (HairFieldMath.compose of the stored mask + brush) for the renderer; null until the model has run. */
+    var hairField by mutableStateOf<HairField?>(null); private set
+    var hairBusy by mutableStateOf(false); private set
+
+    /** Runs the hair model on the preview, saves the mask and records it in state.hair as one step (brush strokes cleared). */
+    fun runHair() {
+        val seg = hairSegmenter
+        val store = masks
+        val photo = preview
+        if (seg == null || store == null || photo == null) {
+            error = "Chưa dùng được tính năng tóc"
+            return
+        }
+        if (hairBusy) return
+        hairBusy = true
+        viewModelScope.launch {
+            try {
+                val mask = seg.segment(photo)
+                if (SegmenterMath.coverage(mask.alpha) < MIN_HAIR_COVERAGE) {
+                    error = "Không tìm thấy tóc"
+                    return@launch
+                }
+                val id = withContext(Dispatchers.IO) { store.save(mask) }
+                hairMaskCache = id to mask
+                applyStep { it.copy(hair = it.hair.copy(maskId = id, strokes = emptyList())) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = "Tìm tóc thất bại: ${e.message ?: "lỗi không rõ"}"
+            } catch (e: OutOfMemoryError) {
+                error = "Tìm tóc thất bại: không đủ bộ nhớ"
+            } finally {
+                hairBusy = false
+            }
+        }
+    }
+
+    private var hairMaskCache: Pair<String, Mask>? = null
+    private var hairFor: Any? = null
+    private var hairJob: Job? = null
+
+    /** Recomposes [hairField] when the mask, the brush or the faces change; colour, amount and gloss are shader-only. */
+    private fun refreshHair() {
+        val h = state.hair
+        val key = listOf(h.maskId, h.strokes, state.face.dataId)
+        if (key == hairFor) return
+        hairFor = key
+        hairJob?.cancel()
+        val id = h.maskId
+        if (id == null) { hairField = null; return }
+        hairJob = viewModelScope.launch {
+            val mask = hairMaskCache?.takeIf { it.first == id }?.second
+                ?: withContext(Dispatchers.IO) { masks?.load(id) }?.also { hairMaskCache = id to it }
+            val photo = preview
+            if (mask == null || photo == null) { hairField = null; return@launch }
+            val faceId = state.face.dataId
+            val faceList = if (faceId == null) emptyList() else faceCache?.takeIf { it.first == faceId }?.second
+                ?: withContext(Dispatchers.IO) { faceStore?.load(faceId) }?.also { faceCache = faceId to it } ?: emptyList()
+            hairField = withContext(Dispatchers.Default) {
+                val small = Bitmap.createScaledBitmap(photo, mask.width, mask.height, true)
+                val px = IntArray(mask.width * mask.height)
+                small.getPixels(px, 0, mask.width, 0, 0, mask.width, mask.height)
+                if (small !== photo) small.recycle()
+                val luma = FloatArray(px.size) { i ->
+                    val p = px[i]
+                    (0.2126f * ((p shr 16) and 255) + 0.7152f * ((p shr 8) and 255) + 0.0722f * (p and 255)) / 255f
+                }
+                HairFieldMath.compose(mask, h, faceList, luma, photo.width.toFloat() / max(1, photo.height))
+            }
+        }
+    }
+
     /** What the makeup block of the shader reads (per-face makeup + pen strokes); null when there is nothing to draw. */
     var makeupRender by mutableStateOf<MakeupRender?>(null); private set
     private var makeupFor: Pair<String?, Any>? = null
@@ -228,7 +303,8 @@ class EditorViewModel(
     private fun isFaceEditNeutral(e: FaceEdit) =
         e.smooth == 0f && e.even == 0f && e.tone == 0f && e.eyeBright == 0f && e.darkCircles == 0f && e.teeth == 0f &&
             e.slim == 0f && e.jaw == 0f && e.chin == 0f && e.forehead == 0f &&
-            e.eyeSize == 0f && e.eyeDistance == 0f && e.nose == 0f && e.mouth == 0f && e.makeup.foundation.amount <= 0f
+            e.eyeSize == 0f && e.eyeDistance == 0f && e.nose == 0f && e.mouth == 0f && e.hairline == 0f &&
+            e.makeup.foundation.amount <= 0f
 
     /** Bokeh field (BokehFieldMath.compose of the stored depth + subject masks) for the renderer; null until the model has run. */
     var bokehField by mutableStateOf<app.lumen.editor.engine.BokehField?>(null); private set
@@ -375,6 +451,7 @@ class EditorViewModel(
             refreshBokeh()
             refreshFace()
             refreshMakeup()
+            refreshHair()
         }
     }
 
@@ -385,12 +462,14 @@ class EditorViewModel(
         refreshBokeh()
         refreshFace()
         refreshMakeup()
+        refreshHair()
     }
 
     fun commit() {
         makeupDraft = false
         if (history.commit(state)) afterChange()
         refreshMakeup()
+        refreshHair()
     }
 
     /** Update and commit in one step (buttons, chips). */
@@ -415,6 +494,7 @@ class EditorViewModel(
         refreshBokeh()
         refreshFace()
         refreshMakeup()
+        refreshHair()
     }
 
     private val layerBitmaps = HashMap<String, Bitmap?>()
@@ -461,6 +541,7 @@ class EditorViewModel(
         refreshBokeh()
         refreshFace()
         refreshMakeup()
+        refreshHair()
         val d = draft ?: return
         // Keep every image a layer still uses next to the base photo so the draft stays self-contained.
         val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source }
@@ -487,6 +568,7 @@ class EditorViewModel(
         const val PREVIEW_MAX_SIDE = 2048
         // Review focus: under 0.5 % of pixels is "no subject", not worth saving.
         private const val MIN_SUBJECT_COVERAGE = 0.005f
+        private const val MIN_HAIR_COVERAGE = 0.002f
         private const val FACE_MASK_SIDE = 1024
         private const val LAYER_MAX_SIDE = 1024
     }

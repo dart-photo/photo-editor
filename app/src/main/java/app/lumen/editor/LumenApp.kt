@@ -24,6 +24,7 @@ class LumenApp : Application() {
     val models: ModelRunner by lazy { ModelRunner(this) }
     val faces: FaceStore by lazy { FaceStore(File(filesDir, "faces")) }
     val faceDetector: FaceDetector by lazy { FaceDetector(this) }
+    val hairSegmenter: app.lumen.editor.engine.ai.HairSegmenter by lazy { app.lumen.editor.engine.ai.HairSegmenter(this) }
 
     override fun onCreate() {
         super.onCreate()

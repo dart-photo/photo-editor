@@ -57,6 +57,13 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun setHairField(field: HairField?, visible: Boolean = false) {
+        if (renderer.hairField === field && renderer.showHairMask == visible) return
+        renderer.hairField = field
+        renderer.showHairMask = visible
+        requestRender()
+    }
+
     fun setMakeupRender(render: MakeupRender?) {
         if (renderer.makeupRender === render) return
         renderer.makeupRender = render
