@@ -33,6 +33,7 @@ Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research
 - **Thêm từ đợt 14 (P2):** dáng người tự động (MediaPipe Pose Landmarker full, Apache-2.0, 9,4 MB): thon người, eo, chân, tay, ngực, hông, vai, cổ cao, đầu nhỏ theo khung xương, bảo vệ nền theo mask người; chân dài / cao lên qua dải kéo dài. APK release ~168 MB.
 - **Thêm từ đợt 15 (P2, không cần model):** xoá mụn / nốt ruồi tự động (thành nét vá, hoàn tác được), rãnh cười, nếp quanh miệng, nếp nhăn, kết cấu da, 6 preset da, cọ che khuyết điểm.
 - **Thêm từ đợt 16:** tách nền "Tự động" theo khuôn mặt, cọ nhanh, làm mượt biên, tinh chỉnh tóc, 6 kiểu viền + viền thứ hai, bóng lệch / mềm / đổi màu, "Thêm ảnh tách nền".
+- **Thêm từ đợt 17:** xếp chồng tối đa 5 bộ lọc, cọ gỡ bộ lọc, giữ ảnh gốc cho chủ thể / nền, thanh bộ lọc trong từng vùng.
 - **Ghép ảnh** 2–9 ảnh
   - Khoảng 35 layout dạng cây chia ô; kéo chấm tròn để đổi kích thước ô.
   - Kéo/chụm để chỉnh ảnh trong ô.
@@ -108,7 +109,7 @@ Ba tham số `-Djavax.net.ssl.*` là bắt buộc trên máy này vì hai lý do
 Gradle 9.9.1 · AGP 9.5.1 (Kotlin tích hợp sẵn) · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.09.00 · minSdk 29 · target/compileSdk 37.
 
 ## Chưa làm / bước tiếp theo
-- **Trạng thái kiểm thử** (20/11/2026, sau đợt 16): 590 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
+- **Trạng thái kiểm thử** (20/11/2026, sau đợt 17): 614 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
 - **P2 còn lại:** trang điểm (dùng pipeline mặt), chạm chọn vật (cần MobileSAM).
 - **Xuất ảnh** render một lần, tối đa `GL_MAX_TEXTURE_SIZE` và 8192 px; không chia tile.
 - **Chỉnh thẳng** tự đặt lại vùng cắt về khung lớn nhất không có viền đen; chưa giữ được vùng cắt người dùng đã chọn.
