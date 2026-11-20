@@ -1,5 +1,8 @@
 package app.lumen.editor.ui.editor.tools
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,36 +35,39 @@ import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
 import java.util.UUID
 
-private val GROUPS = listOf("Tự động", "Da", "Mụn & nếp", "Mắt & răng", "Dáng mặt", "Che mặt")
+private val GROUPS = listOf(
+    R.string.ta_face_group_auto, R.string.ta_face_group_skin, R.string.ta_face_group_blemish,
+    R.string.ta_face_group_eyes, R.string.ta_face_group_shape, R.string.ta_face_group_cover,
+)
 
-private class FaceSlider(val label: String, val signed: Boolean, val get: (FaceEdit) -> Float, val set: (FaceEdit, Float) -> FaceEdit)
+private class FaceSlider(@StringRes val label: Int, val signed: Boolean, val get: (FaceEdit) -> Float, val set: (FaceEdit, Float) -> FaceEdit)
 
 private val SKIN = listOf(
-    FaceSlider("Làm mịn", false, { it.smooth }, { e, v -> e.copy(smooth = v) }),
-    FaceSlider("Đều màu", false, { it.even }, { e, v -> e.copy(even = v) }),
-    FaceSlider("Tông da", true, { it.tone }, { e, v -> e.copy(tone = v) }),
-    FaceSlider("Kết cấu", false, { it.texture }, { e, v -> e.copy(texture = v) }),
+    FaceSlider(R.string.ta_face_smooth, false, { it.smooth }, { e, v -> e.copy(smooth = v) }),
+    FaceSlider(R.string.ta_face_even, false, { it.even }, { e, v -> e.copy(even = v) }),
+    FaceSlider(R.string.ta_face_tone, true, { it.tone }, { e, v -> e.copy(tone = v) }),
+    FaceSlider(R.string.ta_adjust_texture, false, { it.texture }, { e, v -> e.copy(texture = v) }),
 )
 private val LINES = listOf(
-    FaceSlider("Rãnh cười", false, { it.smileLines }, { e, v -> e.copy(smileLines = v) }),
-    FaceSlider("Nếp quanh miệng", false, { it.mouthLines }, { e, v -> e.copy(mouthLines = v) }),
-    FaceSlider("Nếp nhăn", false, { it.wrinkles }, { e, v -> e.copy(wrinkles = v) }),
+    FaceSlider(R.string.ta_face_smile_lines, false, { it.smileLines }, { e, v -> e.copy(smileLines = v) }),
+    FaceSlider(R.string.ta_face_mouth_lines, false, { it.mouthLines }, { e, v -> e.copy(mouthLines = v) }),
+    FaceSlider(R.string.ta_face_wrinkles, false, { it.wrinkles }, { e, v -> e.copy(wrinkles = v) }),
 )
 private val EYES_TEETH = listOf(
-    FaceSlider("Sáng mắt", false, { it.eyeBright }, { e, v -> e.copy(eyeBright = v) }),
-    FaceSlider("Quầng thâm", false, { it.darkCircles }, { e, v -> e.copy(darkCircles = v) }),
-    FaceSlider("Trắng răng", false, { it.teeth }, { e, v -> e.copy(teeth = v) }),
+    FaceSlider(R.string.ta_face_eye_bright, false, { it.eyeBright }, { e, v -> e.copy(eyeBright = v) }),
+    FaceSlider(R.string.ta_face_dark_circles, false, { it.darkCircles }, { e, v -> e.copy(darkCircles = v) }),
+    FaceSlider(R.string.ta_face_teeth, false, { it.teeth }, { e, v -> e.copy(teeth = v) }),
 )
 private val SHAPE = listOf(
-    FaceSlider("Thon mặt", true, { it.slim }, { e, v -> e.copy(slim = v) }),
-    FaceSlider("Xương hàm", true, { it.jaw }, { e, v -> e.copy(jaw = v) }),
-    FaceSlider("Cằm", true, { it.chin }, { e, v -> e.copy(chin = v) }),
-    FaceSlider("Trán", true, { it.forehead }, { e, v -> e.copy(forehead = v) }),
-    FaceSlider("Chân tóc", true, { it.hairline }, { e, v -> e.copy(hairline = v) }),
-    FaceSlider("Mắt to", true, { it.eyeSize }, { e, v -> e.copy(eyeSize = v) }),
-    FaceSlider("Khoảng cách mắt", true, { it.eyeDistance }, { e, v -> e.copy(eyeDistance = v) }),
-    FaceSlider("Mũi", true, { it.nose }, { e, v -> e.copy(nose = v) }),
-    FaceSlider("Miệng", true, { it.mouth }, { e, v -> e.copy(mouth = v) }),
+    FaceSlider(R.string.ta_face_slim, true, { it.slim }, { e, v -> e.copy(slim = v) }),
+    FaceSlider(R.string.ta_face_jaw, true, { it.jaw }, { e, v -> e.copy(jaw = v) }),
+    FaceSlider(R.string.ta_face_chin, true, { it.chin }, { e, v -> e.copy(chin = v) }),
+    FaceSlider(R.string.ta_face_forehead, true, { it.forehead }, { e, v -> e.copy(forehead = v) }),
+    FaceSlider(R.string.ta_face_hairline, true, { it.hairline }, { e, v -> e.copy(hairline = v) }),
+    FaceSlider(R.string.ta_face_eye_size, true, { it.eyeSize }, { e, v -> e.copy(eyeSize = v) }),
+    FaceSlider(R.string.ta_face_eye_distance, true, { it.eyeDistance }, { e, v -> e.copy(eyeDistance = v) }),
+    FaceSlider(R.string.ta_face_nose, true, { it.nose }, { e, v -> e.copy(nose = v) }),
+    FaceSlider(R.string.ta_face_mouth, true, { it.mouth }, { e, v -> e.copy(mouth = v) }),
 )
 
 /** Face panel: detection, face picker, auto beauty, skin, eyes & teeth, reshape, cover faces. [selected] = face index. */
@@ -70,6 +76,8 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
     val faces = vm.faces
     val busy = vm.faceBusy
     var group by rememberSaveable { mutableIntStateOf(0) }
+    val findingDesc = stringResource(R.string.ta_face_searching)
+    val spotsDesc = stringResource(R.string.ta_face_finding_spots)
 
     Column(
         // Fixed height: the content changes with the detection state and the photo must not move under the finger.
@@ -82,11 +90,11 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = { vm.detectFaces() }, enabled = !busy) { Text("Tìm khuôn mặt") }
-                if (busy) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = "Đang tìm khuôn mặt" }, strokeWidth = 2.dp)
+                OutlinedButton(onClick = { vm.detectFaces() }, enabled = !busy) { Text(stringResource(R.string.ta_face_find)) }
+                if (busy) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = findingDesc }, strokeWidth = 2.dp)
             }
             Text(
-                "Chạy trên máy, không gửi ảnh đi đâu.",
+                stringResource(R.string.ta_on_device_note),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
@@ -112,14 +120,14 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
                 FilterChip(
                     selected = i == sel,
                     onClick = { onSelect(i) },
-                    label = { Text(if (f.tooSmall) "Mặt ${i + 1} (quá nhỏ)" else "Mặt ${i + 1}") },
+                    label = { Text(stringResource(if (f.tooSmall) R.string.ta_face_n_small else R.string.ta_face_n, i + 1)) },
                 )
             }
             if (faces.size > 1) {
                 OutlinedButton(
                     onClick = { vm.applyStep { s -> s.copy(face = s.face.copy(edits = applyToAll(s.face.edits, edit))) } },
                     enabled = !tooSmall,
-                ) { Text("Áp cho tất cả") }
+                ) { Text(stringResource(R.string.ta_face_apply_all)) }
             }
         }
 
@@ -128,7 +136,7 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            GROUPS.forEachIndexed { i, label -> FilterChip(selected = group == i, onClick = { group = i }, label = { Text(label) }) }
+            GROUPS.forEachIndexed { i, label -> FilterChip(selected = group == i, onClick = { group = i }, label = { Text(stringResource(label)) }) }
         }
 
         // Covering works on any face, even one too small to retouch.
@@ -137,7 +145,7 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
             return@Column
         }
         if (tooSmall) {
-            Text("Mặt quá nhỏ", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            Text(stringResource(R.string.ta_face_too_small), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             return@Column
         }
 
@@ -145,7 +153,7 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
         fun sliders(list: List<FaceSlider>) {
             list.forEach { sl ->
                 LabeledSlider(
-                    sl.label,
+                    stringResource(sl.label),
                     sl.get(edit),
                     if (sl.signed) -1f..1f else 0f..1f,
                     { v -> edit { sl.set(it, v) } },
@@ -155,7 +163,7 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
         }
 
         when (group) {
-            0 -> LabeledSlider("Mức độ", edit.auto, 0f..1f, { v -> edit { autoBeauty(it, v) } }, vm::commit)
+            0 -> LabeledSlider(stringResource(R.string.ta_face_level), edit.auto, 0f..1f, { v -> edit { autoBeauty(it, v) } }, vm::commit)
             1 -> {
                 sliders(SKIN)
                 Row(
@@ -163,7 +171,7 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SKIN_PRESETS.forEach { p ->
-                        FilterChip(selected = false, onClick = { step { skinPreset(it, p.id) } }, label = { Text(p.label) })
+                        FilterChip(selected = false, onClick = { step { skinPreset(it, p.id) } }, label = { Text(stringResource(p.label)) })
                     }
                 }
             }
@@ -174,12 +182,12 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val idle = !vm.blemishBusy
-                    OutlinedButton(onClick = { vm.removeBlemishes("acne") }, enabled = idle) { Text("Xoá mụn tự động") }
-                    OutlinedButton(onClick = { vm.removeBlemishes("mole") }, enabled = idle) { Text("Xoá nốt ruồi") }
-                    if (!idle) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = "Đang tìm nốt" }, strokeWidth = 2.dp)
+                    OutlinedButton(onClick = { vm.removeBlemishes("acne") }, enabled = idle) { Text(stringResource(R.string.ta_face_remove_acne)) }
+                    OutlinedButton(onClick = { vm.removeBlemishes("mole") }, enabled = idle) { Text(stringResource(R.string.ta_face_remove_moles)) }
+                    if (!idle) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = spotsDesc }, strokeWidth = 2.dp)
                 }
                 Text(
-                    "Hoàn tác để giữ lại các nốt.",
+                    stringResource(R.string.ta_face_undo_spots),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
@@ -191,7 +199,7 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
                 Row(Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = {
                         step { e -> SHAPE.fold(e) { acc, sl -> sl.set(acc, 0f) } }
-                    }) { Text("Đặt lại nhóm") }
+                    }) { Text(stringResource(R.string.ta_face_reset_group)) }
                 }
             }
         }
@@ -214,7 +222,7 @@ private fun CoverGroup(state: EditState, vm: EditorViewModel, faces: List<app.lu
                 TextLayer(id = UUID.randomUUID().toString(), text = "🙂", cx = pose.cx, cy = pose.cy, scale = pose.emojiScale)
             }
             vm.applyStep { s -> s.copy(layers = s.layers + added) }
-        }) { Text("Emoji") }
+        }) { Text(stringResource(R.string.ta_face_cover_emoji)) }
         OutlinedButton(enabled = photo != null, onClick = {
             val p = photo ?: return@OutlinedButton
             val added = faces.map { f ->
@@ -231,16 +239,16 @@ private fun CoverGroup(state: EditState, vm: EditorViewModel, faces: List<app.lu
                 )
             }
             vm.applyStep { s -> s.copy(layers = s.layers + added) }
-        }) { Text("Ô màu") }
+        }) { Text(stringResource(R.string.ta_face_cover_block)) }
         OutlinedButton(enabled = photo != null, onClick = {
             val p = photo ?: return@OutlinedButton
             // Strokes are in source uv, the same space as the mosaic mask, so no crop conversion is needed.
             val added = faces.map { f -> coverStroke(f, p.width, p.height) }
             vm.applyStep { s -> s.copy(mosaic = s.mosaic.copy(strokes = s.mosaic.strokes + added)) }
-        }) { Text("Làm mờ") }
+        }) { Text(stringResource(R.string.ta_blur)) }
     }
     Text(
-        "Mỗi lần bấm phủ tất cả khuôn mặt; hoàn tác để gỡ.",
+        stringResource(R.string.ta_face_cover_note),
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )

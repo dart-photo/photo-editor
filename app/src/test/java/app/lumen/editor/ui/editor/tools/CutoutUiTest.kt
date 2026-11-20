@@ -1,5 +1,6 @@
 package app.lumen.editor.ui.editor.tools
 
+import app.lumen.editor.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,8 +16,8 @@ class CutoutUiTest {
     @Test fun everyOutlineStyleHasALabelAndIdsAreUnique() {
         assertEquals(listOf("solid", "dashed", "glow", "double", "pencil", "dots"), OUTLINE_STYLES)
         assertEquals(OUTLINE_STYLES.size, OUTLINE_STYLES.map { outlineStyleLabel(it) }.toSet().size)
-        assertEquals("Liền", outlineStyleLabel("solid"))
-        assertEquals("Liền", outlineStyleLabel("unknown"))
+        assertEquals(R.string.ta_cutout_outline_solid, outlineStyleLabel("solid"))
+        assertEquals(R.string.ta_cutout_outline_solid, outlineStyleLabel("unknown"))
     }
 
     @Test fun pickedPictureIsCappedToLongSide() {
@@ -33,6 +34,12 @@ class CutoutUiTest {
     }
 
     @Test fun groupsAreInDisplayOrder() {
-        assertEquals(listOf("Tách", "Biên", "Nền", "Viền", "Bóng"), CutoutGroup.entries.map { it.label })
+        assertEquals(
+            listOf(
+                R.string.ta_cutout_group_cut, R.string.ta_cutout_group_edge, R.string.ta_cutout_group_background,
+                R.string.ta_cutout_group_outline, R.string.ta_cutout_group_shadow,
+            ),
+            CutoutGroup.entries.map { it.label },
+        )
     }
 }

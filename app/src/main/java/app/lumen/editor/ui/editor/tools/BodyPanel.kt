@@ -25,19 +25,22 @@ import app.lumen.editor.model.BodyState
 import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 /** Body panel (04 §4.3): find the person, then shape sliders, long legs / taller (crop stretch band) and background protection. */
 @Composable
 fun BodyPanel(state: EditState, vm: EditorViewModel, srcW: Int, srcH: Int) {
     val b = state.body
     val busy = vm.bodyBusy
+    val busyDesc = stringResource(R.string.ta_body_searching)
 
     fun edit(transform: (BodyState) -> BodyState) = vm.update { s -> s.copy(body = transform(s.body)) }
     fun stretch(kind: String, v: Float) = vm.update { s -> setBodyStretch(s, kind, v, srcW, srcH) }
 
     @Composable
     fun Spinner() {
-        if (busy) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = "Đang tìm dáng người" }, strokeWidth = 2.dp)
+        if (busy) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = busyDesc }, strokeWidth = 2.dp)
     }
 
     Column(
@@ -51,11 +54,11 @@ fun BodyPanel(state: EditState, vm: EditorViewModel, srcW: Int, srcH: Int) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = { vm.detectBody() }, enabled = !busy) { Text("Tìm dáng người") }
+                OutlinedButton(onClick = { vm.detectBody() }, enabled = !busy) { Text(stringResource(R.string.ta_body_find)) }
                 Spinner()
             }
             Text(
-                "Chạy trên máy, không gửi ảnh đi đâu. Dùng cho ảnh một người.",
+                stringResource(R.string.ta_body_note),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
@@ -67,35 +70,35 @@ fun BodyPanel(state: EditState, vm: EditorViewModel, srcW: Int, srcH: Int) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedButton(onClick = { vm.detectBody() }, enabled = !busy) { Text("Tìm lại") }
+            OutlinedButton(onClick = { vm.detectBody() }, enabled = !busy) { Text(stringResource(R.string.ta_body_refind)) }
             Spinner()
-            OutlinedButton(onClick = { vm.applyStep { s -> resetBody(s) } }) { Text("Đặt lại") }
+            OutlinedButton(onClick = { vm.applyStep { s -> resetBody(s) } }) { Text(stringResource(R.string.ta_reset)) }
         }
 
-        LabeledSlider("Thon người", b.slim, -1f..1f, { v -> edit { it.copy(slim = v) } }, vm::commit)
-        LabeledSlider("Eo", b.waist, -1f..1f, { v -> edit { it.copy(waist = v) } }, vm::commit)
-        LabeledSlider("Chân thon", b.legs, -1f..1f, { v -> edit { it.copy(legs = v) } }, vm::commit)
-        LabeledSlider("Tay thon", b.arms, -1f..1f, { v -> edit { it.copy(arms = v) } }, vm::commit)
-        LabeledSlider("Ngực", b.chest, -1f..1f, { v -> edit { it.copy(chest = v) } }, vm::commit)
-        LabeledSlider("Hông", b.hips, -1f..1f, { v -> edit { it.copy(hips = v) } }, vm::commit)
-        LabeledSlider("Vai", b.shoulders, -1f..1f, { v -> edit { it.copy(shoulders = v) } }, vm::commit)
-        LabeledSlider("Cổ cao", b.neck, -1f..1f, { v -> edit { it.copy(neck = v) } }, vm::commit)
-        LabeledSlider("Đầu nhỏ", b.head, -1f..1f, { v -> edit { it.copy(head = v) } }, vm::commit)
-        LabeledSlider("Chân dài", b.legsLong, 0f..1f, { v -> stretch("legs", v) }, vm::commit)
-        LabeledSlider("Cao lên", b.height, 0f..1f, { v -> stretch("height", v) }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_slim), b.slim, -1f..1f, { v -> edit { it.copy(slim = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_waist), b.waist, -1f..1f, { v -> edit { it.copy(waist = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_legs), b.legs, -1f..1f, { v -> edit { it.copy(legs = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_arms), b.arms, -1f..1f, { v -> edit { it.copy(arms = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_chest), b.chest, -1f..1f, { v -> edit { it.copy(chest = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_hips), b.hips, -1f..1f, { v -> edit { it.copy(hips = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_shoulders), b.shoulders, -1f..1f, { v -> edit { it.copy(shoulders = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_neck), b.neck, -1f..1f, { v -> edit { it.copy(neck = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_head), b.head, -1f..1f, { v -> edit { it.copy(head = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_legs_long), b.legsLong, 0f..1f, { v -> stretch("legs", v) }, vm::commit)
+        LabeledSlider(stringResource(R.string.ta_body_height), b.height, 0f..1f, { v -> stretch("height", v) }, vm::commit)
 
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Bảo vệ nền")
+            Text(stringResource(R.string.ta_body_protect))
             Switch(checked = b.protect, onCheckedChange = { on -> vm.applyStep { s -> s.copy(body = s.body.copy(protect = on)) } })
         }
     }
 }
 
-/** Sliders back to 0 and the stretch band off; the detected pose and mask stay so "Đặt lại" does not need a new search. */
+/** Sliders back to 0 and the stretch band off; the detected pose and mask stay so Reset does not need a new search. */
 fun resetBody(s: EditState): EditState {
     val wasStretched = s.body.legsLong != 0f || s.body.height != 0f
     return s.copy(

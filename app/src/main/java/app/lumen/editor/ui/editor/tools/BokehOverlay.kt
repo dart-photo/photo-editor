@@ -30,6 +30,8 @@ import app.lumen.editor.model.EditState
 import app.lumen.editor.model.Stroke
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.previewBox
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 import kotlin.math.hypot
 import kotlin.math.min
 
@@ -43,6 +45,8 @@ fun BokehOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: 
     val srcW = preview.width
     val srcH = preview.height
     val density = LocalDensity.current
+    val focusDesc = stringResource(R.string.ta_bokeh_desc_focus)
+    val paintDesc = stringResource(R.string.ta_bokeh_desc_paint)
     val ringRadius = with(density) { 22.dp.toPx() }
     val tapSlop = with(density) { 24.dp.toPx() }
     // Stroke being dragged, in OUTPUT space; converted to source uv on release.
@@ -51,7 +55,7 @@ fun BokehOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: 
     Canvas(
         modifier = modifier
             .semantics {
-                contentDescription = if (brush == null) "Chạm vào ảnh để chọn điểm nét" else "Vẽ vùng giữ nét hoặc làm mờ"
+                contentDescription = if (brush == null) focusDesc else paintDesc
             }
             .pointerInput(srcW, srcH) {
                 awaitEachGesture {

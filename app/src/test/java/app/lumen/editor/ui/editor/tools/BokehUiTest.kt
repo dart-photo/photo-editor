@@ -35,7 +35,8 @@ class BokehUiTest {
         val ids = BOKEH_SHAPES.map { it.first }
         assertEquals(listOf("disc", "hexagon", "heart", "star", "cateye", "swirl", "bubble"), ids)
         assertEquals(7, ids.toSet().size)
-        assertTrue(BOKEH_SHAPES.all { it.second.isNotBlank() })
+        assertEquals(7, BOKEH_SHAPES.map { it.second }.toSet().size)
+        assertTrue(BOKEH_SHAPES.all { it.second != 0 })
         assertTrue(BOKEH_SHAPES.any { it.first == BokehState().shape })
     }
 

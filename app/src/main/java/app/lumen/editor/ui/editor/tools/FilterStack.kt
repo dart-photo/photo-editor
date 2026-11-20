@@ -34,7 +34,7 @@ private fun MaskedRegion.isFilterOnly(kind: String, invert: Boolean): Boolean =
 data class RegionPick(val regions: List<MaskedRegion>, val index: Int)
 
 /**
- * Finds (or appends) a filter-removing region: a brush ("Cọ gỡ bộ lọc") or the subject / background
+ * Finds (or appends) a filter-removing region: a brush (the "remove filter" brush) or the subject / background
  * of the cutout mask. Returns null when a new one is needed but [MaskedRegion.MAX] is reached.
  */
 fun ensureFilterRegion(regions: List<MaskedRegion>, kind: String, invert: Boolean = false): RegionPick? {

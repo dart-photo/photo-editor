@@ -50,6 +50,56 @@ import app.lumen.editor.model.HslBand
 import kotlin.math.roundToInt
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
+
+/** Resource ids for the model's Vietnamese-labelled enums (the model stays free of Android resources). */
+@StringRes
+internal fun adjustGroupRes(g: AdjustGroup): Int = when (g) {
+    AdjustGroup.Light -> R.string.ta_adjust_group_light
+    AdjustGroup.Color -> R.string.ta_adjust_group_color
+    AdjustGroup.Detail -> R.string.ta_adjust_group_detail
+    AdjustGroup.Effect -> R.string.ta_adjust_group_effect
+}
+
+@StringRes
+internal fun adjustKeyRes(k: AdjustKey): Int = when (k) {
+    AdjustKey.Exposure -> R.string.ta_adjust_exposure
+    AdjustKey.Brightness -> R.string.ta_adjust_brightness
+    AdjustKey.Light -> R.string.ta_adjust_light
+    AdjustKey.Contrast -> R.string.ta_adjust_contrast
+    AdjustKey.Highlights -> R.string.ta_adjust_highlights
+    AdjustKey.Shadows -> R.string.ta_adjust_shadows
+    AdjustKey.Whites -> R.string.ta_adjust_whites
+    AdjustKey.Blacks -> R.string.ta_adjust_blacks
+    AdjustKey.Temperature -> R.string.ta_adjust_temperature
+    AdjustKey.Tint -> R.string.ta_adjust_tint
+    AdjustKey.Vibrance -> R.string.ta_adjust_vibrance
+    AdjustKey.Saturation -> R.string.ta_adjust_saturation
+    AdjustKey.Texture -> R.string.ta_adjust_texture
+    AdjustKey.Clarity -> R.string.ta_adjust_clarity
+    AdjustKey.Structure -> R.string.ta_adjust_structure
+    AdjustKey.Sharpen -> R.string.ta_adjust_sharpen
+    AdjustKey.Dehaze -> R.string.ta_adjust_dehaze
+    AdjustKey.Fade -> R.string.ta_adjust_fade
+    AdjustKey.Grain -> R.string.ta_adjust_grain
+    AdjustKey.Vignette -> R.string.ta_adjust_vignette
+    AdjustKey.VignetteRoundness -> R.string.ta_adjust_vignette_roundness
+    AdjustKey.VignetteFeather -> R.string.ta_adjust_vignette_feather
+}
+
+@StringRes
+internal fun hslBandRes(b: HslBand): Int = when (b) {
+    HslBand.Red -> R.string.ta_hsl_red
+    HslBand.Orange -> R.string.ta_hsl_orange
+    HslBand.Yellow -> R.string.ta_hsl_yellow
+    HslBand.Green -> R.string.ta_hsl_green
+    HslBand.Aqua -> R.string.ta_hsl_aqua
+    HslBand.Blue -> R.string.ta_hsl_blue
+    HslBand.Purple -> R.string.ta_hsl_purple
+    HslBand.Magenta -> R.string.ta_hsl_magenta
+}
 
 @Composable
 fun AdjustPanel(state: EditState, vm: EditorViewModel) {
@@ -74,14 +124,14 @@ fun AdjustPanel(state: EditState, vm: EditorViewModel) {
                             analysing = false
                         }
                     },
-                ) { Text("Tự động") }
-                OutlinedButton(onClick = { vm.applyStep { it.copy(adjust = Adjustments()) } }) { Text("Đặt lại") }
+                ) { Text(stringResource(R.string.ta_auto)) }
+                OutlinedButton(onClick = { vm.applyStep { it.copy(adjust = Adjustments()) } }) { Text(stringResource(R.string.ta_reset)) }
             }
         }
         AdjustGroup.entries.forEach { group ->
             item(key = "group-${group.name}") {
                 Text(
-                    group.label,
+                    stringResource(adjustGroupRes(group)),
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp),
@@ -89,7 +139,7 @@ fun AdjustPanel(state: EditState, vm: EditorViewModel) {
             }
             items(AdjustKey.entries.filter { it.group == group }, key = { it.name }) { key ->
                 LabeledSlider(
-                    label = key.label,
+                    label = stringResource(adjustKeyRes(key)),
                     value = state.adjust[key],
                     range = key.min..key.max,
                     onChange = { v -> vm.update { it.copy(adjust = it.adjust.with(key, v)) } },

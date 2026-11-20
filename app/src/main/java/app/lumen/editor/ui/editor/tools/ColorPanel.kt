@@ -55,6 +55,8 @@ import app.lumen.editor.model.HslBand
 import kotlin.math.roundToInt
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 /** Colour tab: HSL per band, or split toning. */
 @Composable
@@ -63,7 +65,7 @@ fun ColorPanel(state: EditState, vm: EditorViewModel) {
     Column(Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
             FilterChip(selected = !split, onClick = { split = false }, label = { Text("HSL") })
-            FilterChip(selected = split, onClick = { split = true }, label = { Text("Tách tông") })
+            FilterChip(selected = split, onClick = { split = true }, label = { Text(stringResource(R.string.ta_color_split)) })
         }
         if (split) SplitTonePanel(state, vm) else HslBandsPanel(state, vm)
     }
@@ -80,30 +82,30 @@ private fun SplitTonePanel(state: EditState, vm: EditorViewModel) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
                 ColorWheelControl(
-                    "Vùng tối", t.shadowHue, t.shadowAmount,
+                    stringResource(R.string.ta_adjust_shadows), t.shadowHue, t.shadowAmount,
                     onChange = { h, a -> set { it.copy(shadowHue = h, shadowAmount = a) } },
                     onCommit = vm::commit,
                     onReset = { set { it.copy(shadowHue = 0.6f, shadowAmount = 0f) }; vm.commit() },
                 )
                 ColorWheelControl(
-                    "Trung tông", t.midHue, t.midAmount,
+                    stringResource(R.string.ta_color_midtones), t.midHue, t.midAmount,
                     onChange = { h, a -> set { it.copy(midHue = h, midAmount = a) } },
                     onCommit = vm::commit,
                     onReset = { set { it.copy(midHue = 0.08f, midAmount = 0f) }; vm.commit() },
                 )
                 ColorWheelControl(
-                    "Vùng sáng", t.highlightHue, t.highlightAmount,
+                    stringResource(R.string.ta_adjust_highlights), t.highlightHue, t.highlightAmount,
                     onChange = { h, a -> set { it.copy(highlightHue = h, highlightAmount = a) } },
                     onCommit = vm::commit,
                     onReset = { set { it.copy(highlightHue = 0.1f, highlightAmount = 0f) }; vm.commit() },
                 )
             }
         }
-        item { HueSlider("Màu vùng tối", t.shadowHue, { v -> set { it.copy(shadowHue = v) } }, vm::commit) }
-        item { LabeledSlider("Độ mạnh vùng tối", t.shadowAmount, 0f..1f, { v -> set { it.copy(shadowAmount = v) } }, vm::commit) }
-        item { HueSlider("Màu vùng sáng", t.highlightHue, { v -> set { it.copy(highlightHue = v) } }, vm::commit) }
-        item { LabeledSlider("Độ mạnh vùng sáng", t.highlightAmount, 0f..1f, { v -> set { it.copy(highlightAmount = v) } }, vm::commit) }
-        item { LabeledSlider("Cân bằng", t.balance, -1f..1f, { v -> set { it.copy(balance = v) } }, vm::commit) }
+        item { HueSlider(stringResource(R.string.ta_color_shadow_hue), t.shadowHue, { v -> set { it.copy(shadowHue = v) } }, vm::commit) }
+        item { LabeledSlider(stringResource(R.string.ta_color_shadow_amount), t.shadowAmount, 0f..1f, { v -> set { it.copy(shadowAmount = v) } }, vm::commit) }
+        item { HueSlider(stringResource(R.string.ta_color_highlight_hue), t.highlightHue, { v -> set { it.copy(highlightHue = v) } }, vm::commit) }
+        item { LabeledSlider(stringResource(R.string.ta_color_highlight_amount), t.highlightAmount, 0f..1f, { v -> set { it.copy(highlightAmount = v) } }, vm::commit) }
+        item { LabeledSlider(stringResource(R.string.ta_color_balance), t.balance, -1f..1f, { v -> set { it.copy(balance = v) } }, vm::commit) }
     }
 }
 
@@ -121,12 +123,13 @@ private fun ColorWheelControl(
     val change by rememberUpdatedState(onChange)
     val commit by rememberUpdatedState(onCommit)
     val reset by rememberUpdatedState(onReset)
+    val wheelDesc = stringResource(R.string.ta_color_wheel_desc, label, (hue * 360).roundToInt(), (amount * 100).roundToInt())
     val ring = remember { List(13) { i -> Color.hsv(((1f - i / 12f) * 360f) % 360f, 1f, 1f) } }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(
             Modifier
                 .size(72.dp)
-                .semantics { contentDescription = "Bánh xe màu $label, sắc ${(hue * 360).roundToInt()} độ, độ mạnh ${(amount * 100).roundToInt()}" }
+                .semantics { contentDescription = wheelDesc }
                 .pointerInput(Unit) {
                     var lastTap = 0L
                     awaitEachGesture {
@@ -192,6 +195,7 @@ private fun HueSlider(label: String, hue: Float, onChange: (Float) -> Unit, onCo
 private fun HslBandsPanel(state: EditState, vm: EditorViewModel) {
     var band by remember { mutableStateOf(HslBand.Red) }
     val i = band.ordinal
+    val bandName = stringResource(hslBandRes(band))
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -202,16 +206,16 @@ private fun HslBandsPanel(state: EditState, vm: EditorViewModel) {
                     Modifier
                         .size(if (b == band) 30.dp else 24.dp)
                         .background(Color(b.color), CircleShape)
-                        .border(if (b == band) 2.dp else 0.dp, Color.White, CircleShape)
+                        .border(if (b == band) 2.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                         .clickable { band = b },
                 )
             }
         }
-        LabeledSlider("Sắc độ ${band.label}", state.hsl.hue[i], -1f..1f,
+        LabeledSlider(stringResource(R.string.ta_hsl_hue, bandName), state.hsl.hue[i], -1f..1f,
             onChange = { v -> vm.update { s -> s.copy(hsl = s.hsl.copy(hue = s.hsl.hue.replace(i, v))) } }, onCommit = vm::commit)
-        LabeledSlider("Bão hoà ${band.label}", state.hsl.saturation[i], -1f..1f,
+        LabeledSlider(stringResource(R.string.ta_hsl_saturation, bandName), state.hsl.saturation[i], -1f..1f,
             onChange = { v -> vm.update { s -> s.copy(hsl = s.hsl.copy(saturation = s.hsl.saturation.replace(i, v))) } }, onCommit = vm::commit)
-        LabeledSlider("Độ sáng ${band.label}", state.hsl.luminance[i], -1f..1f,
+        LabeledSlider(stringResource(R.string.ta_hsl_luminance, bandName), state.hsl.luminance[i], -1f..1f,
             onChange = { v -> vm.update { s -> s.copy(hsl = s.hsl.copy(luminance = s.hsl.luminance.replace(i, v))) } }, onCommit = vm::commit)
     }
 }

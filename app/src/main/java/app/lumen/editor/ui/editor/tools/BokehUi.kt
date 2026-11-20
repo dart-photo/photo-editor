@@ -1,16 +1,17 @@
 package app.lumen.editor.ui.editor.tools
 
+import app.lumen.editor.R
 import app.lumen.editor.model.BokehState
 
-/** Kernel id to Vietnamese label; ids match [BokehState.shape]. */
-internal val BOKEH_SHAPES: List<Pair<String, String>> = listOf(
-    "disc" to "Tròn",
-    "hexagon" to "Lục giác",
-    "heart" to "Tim",
-    "star" to "Sao",
-    "cateye" to "Mắt mèo",
-    "swirl" to "Xoáy",
-    "bubble" to "Bong bóng",
+/** Kernel id to label string-resource id; ids match [BokehState.shape]. */
+internal val BOKEH_SHAPES: List<Pair<String, Int>> = listOf(
+    "disc" to R.string.ta_bokeh_shape_disc,
+    "hexagon" to R.string.ta_bokeh_shape_hexagon,
+    "heart" to R.string.ta_bokeh_shape_heart,
+    "star" to R.string.ta_bokeh_shape_star,
+    "cateye" to R.string.ta_bokeh_shape_cateye,
+    "swirl" to R.string.ta_bokeh_shape_swirl,
+    "bubble" to R.string.ta_bokeh_shape_bubble,
 )
 
 /** Source uv of a tap at normalised OUTPUT (nx, ny), or null when it is outside the photo or maps outside the source. */
