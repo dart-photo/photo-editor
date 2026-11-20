@@ -7,6 +7,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import android.content.Context
+import app.lumen.editor.ui.i18n.AppLocale
+import app.lumen.editor.ui.i18n.Strings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -39,17 +44,42 @@ private sealed interface Screen {
 }
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        // Language and theme are read once per activity; the settings screen recreates the activity after a change.
+        val settings = (newBase.applicationContext as LumenApp).settings.load()
+        val wrapped = AppLocale.wrap(newBase, settings.language)
+        Strings.init(wrapped)
+        super.attachBaseContext(wrapped)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val store = (application as LumenApp).drafts
+        val app = application as LumenApp
+        val store = app.drafts
+        val theme = app.settings.load().theme
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFF4B860))) {
+            val dark = when (theme) {
+                "dark" -> true
+                "light" -> false
+                else -> isSystemInDarkTheme()
+            }
+            MaterialTheme(colorScheme = if (dark) DARK_COLORS else LIGHT_COLORS) {
                 AppRoot(store)
             }
         }
     }
 }
+
+private val DARK_COLORS = darkColorScheme(primary = Color(0xFFF4B860))
+
+// Light theme (10 §10.7): same amber accent, darkened so it reads on white.
+private val LIGHT_COLORS = lightColorScheme(
+    primary = Color(0xFFB0741E),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFE2B8),
+    onPrimaryContainer = Color(0xFF2B1700),
+)
 
 @Composable
 private fun AppRoot(store: DraftStore) {

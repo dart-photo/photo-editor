@@ -29,6 +29,8 @@ class LumenApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // View-model messages need strings before any activity exists (e.g. a restore after process death).
+        app.lumen.editor.ui.i18n.Strings.init(app.lumen.editor.ui.i18n.AppLocale.wrap(this, settings.load().language))
         // Imported LUTs must be in the look cache before the first render.
         for (e in luts.list()) luts.load(e.id)?.let { Looks.registerCustom(e.id, it.toLooksTexture()) }
     }

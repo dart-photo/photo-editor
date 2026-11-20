@@ -11,6 +11,10 @@ data class AppSettings(
     /** Long side for edited photos; Int.MAX_VALUE keeps the original size. */
     val editorExportSize: Int = Int.MAX_VALUE,
     val collageExportSize: Int = 3000,
+    /** system | vi | en (10 §10.7). */
+    val language: String = "system",
+    /** system | dark | light. */
+    val theme: String = "system",
 )
 
 /** User preferences as one small JSON file in app-private storage. */
