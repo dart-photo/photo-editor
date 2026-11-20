@@ -90,4 +90,7 @@ object BokehLook {
             else -> r2 <= 1f
         }
     }
+
+    /** True when depths [lo]..[hi] around a texel lie on both sides of the sharp band: the texel is an interpolated step, not in focus. */
+    fun crossesFocus(lo: Float, hi: Float, focus: Float, range: Float): Boolean = lo < focus - range / 2 && hi > focus + range / 2
 }

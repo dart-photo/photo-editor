@@ -471,6 +471,17 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
     if (!uBokehOn) return c;
     vec4 f0 = textureLod(uBokehField, uv, 0.0);
     float coc0 = bokehCoc(f0);
+    // A depth step across the focus plane interpolates through it and would leave a thin sharp ring (BokehLook.crossesFocus).
+    vec2 nd = vec2(0.006 * uShort) / uSrcSize;
+    float dLo = f0.r, dHi = f0.r, cMax = coc0;
+    for (int k = 0; k < 4; k++) {
+        vec2 off = k == 0 ? vec2(nd.x, 0.0) : k == 1 ? vec2(-nd.x, 0.0) : k == 2 ? vec2(0.0, nd.y) : vec2(0.0, -nd.y);
+        vec4 fn = textureLod(uBokehField, clamp(uv + off, vec2(0.0), vec2(1.0)), 0.0);
+        dLo = min(dLo, fn.r);
+        dHi = max(dHi, fn.r);
+        cMax = max(cMax, bokehCoc(fn));
+    }
+    if (dLo < uBokehFocus - uBokehRange * 0.5 && dHi > uBokehFocus + uBokehRange * 0.5) coc0 = max(coc0, cMax * (1.0 - f0.b));
     gBokehKeep = 1.0 - coc0;
 
     // Radii are fractions of the output short side, so the preview and the export blur the same way.
@@ -481,8 +492,10 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
     float rMax = uBokehAmount * BOKEH_MAX_RADIUS;
     vec3 outC = c;
     if (rMax * outShort >= 0.25) {
-        // Coarser mip so the gaps between the few samples are filtered smooth.
-        float lod = max(log2(rMax * uShort / 8.0), 0.0);
+        // Mip matched to the gap between neighbouring samples (about 0.22 of the radius for 64 samples), so no gaps show.
+        float lod = max(log2(rMax * uShort * 0.22), 0.0);
+        // Per-pixel rotation of the spiral: the fixed pattern would print itself as a dotted ball around each point light.
+        float spin = 6.2831853 * hash(o * outPx);
 
         vec2 toC = (vec2(0.5) - o) * outPx;
         float toCLen = length(toC);
@@ -490,13 +503,18 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
         vec2 tangent = vec2(-radial.y, radial.x);
         vec2 catShift = radial * (0.6 * length(o - vec2(0.5)));
 
-        float hs0 = smoothstep(0.7, 1.0, dot(c, LUMA));
-        float w0 = 1.0 + uBokehHighlight * 8.0 * hs0 * hs0;
-        vec3 acc = c * w0;
-        float wsum = w0;
+        // Field mip matching the colour LOD: a coarse sample that straddles a sharp subject then reads a smaller blur and
+        // gets less weight, instead of smearing the subject's colour into the background.
+        ivec2 fSize = textureSize(uBokehField, 0);
+        float fieldLod = max(lod - log2(uShort / float(max(min(fSize.x, fSize.y), 1))), 0.0);
+        // Highlights as light, not paint: expand each sample with e = x / (1 - a·max), average, then compress with the exact
+        // inverse. An even area comes back unchanged while a bright spot keeps its energy and blooms into a ball.
+        float hk = 0.85 * uBokehHighlight;
+        vec3 acc = c / max(1.0 - hk * max(c.r, max(c.g, c.b)), 0.05);
+        float wsum = 1.0;
         for (int i = 0; i < BOKEH_SAMPLES; i++) {
             float t = (float(i) + 0.5) / float(BOKEH_SAMPLES);
-            float ang = float(i) * 2.39996323;
+            float ang = float(i) * 2.39996323 + spin;
             vec2 p = sqrt(t) * vec2(cos(ang), sin(ang));
             if (!bokehInside(uBokehShape, p)) continue;
             if (uBokehShape == 4 && length(p - catShift) > 1.0) continue;
@@ -504,18 +522,18 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
             vec2 q = uBokehShape == 5 ? tangent * p.x + radial * (p.y * 0.35) : p;
             float dist = length(q) * rMax;
             vec2 su = outToSrc(o + q * (rMax * toO));
-            float rs = bokehCoc(textureLod(uBokehField, su, 0.0)) * rMax;
+            float rs = bokehCoc(textureLod(uBokehField, su, fieldLod)) * rMax;
             // Scatter-as-gather: a sample only lands here if its own blur reaches this far, so a sharp subject never bleeds into the blurred background.
             float w = dist <= 1e-6 ? 1.0 : clamp((rs - dist * 0.85) / (dist * 0.15), 0.0, 1.0);
             if (w <= 0.0) continue;
             vec3 sc = textureLod(uSrc, su, lod).rgb;
-            float hs = smoothstep(0.7, 1.0, dot(sc, LUMA));
-            w *= 1.0 + uBokehHighlight * 8.0 * hs * hs;
+            sc /= max(1.0 - hk * max(sc.r, max(sc.g, sc.b)), 0.05);
             if (uBokehShape == 6 && length(p) > 0.75) w *= 3.0;
             acc += sc * w;
             wsum += w;
         }
-        vec3 blurred = wsum > 0.0 ? acc / wsum : c;
+        vec3 e = acc / wsum;
+        vec3 blurred = clamp(e / (1.0 + hk * max(e.r, max(e.g, e.b))), 0.0, 1.0);
         // Below this the pixel keeps its exact source sample.
         outC = mix(c, blurred, smoothstep(0.0, 0.15, coc0 * uBokehAmount));
     }

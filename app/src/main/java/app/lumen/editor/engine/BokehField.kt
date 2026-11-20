@@ -52,11 +52,11 @@ object BokehFieldMath {
         var subjectDepth = -1
         val red = ByteArray(n)
         if (dslr) {
-            val d = depth!!.alpha
+            val d = depth.alpha
             if (hasSubject) {
                 val hist = IntArray(256)
                 var count = 0
-                for (i in 0 until n) if ((subj!![i].toInt() and 255) > 127) { hist[d[i].toInt() and 255]++; count++ }
+                for (i in 0 until n) if ((subj[i].toInt() and 255) > 127) { hist[d[i].toInt() and 255]++; count++ }
                 var acc = 0
                 subjectDepth = 255
                 for (v in 0..255) { acc += hist[v]; if (acc * 2 >= count) { subjectDepth = v; break } }

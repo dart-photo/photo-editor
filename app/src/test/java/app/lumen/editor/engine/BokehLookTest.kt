@@ -110,4 +110,13 @@ class BokehLookTest {
         assertFalse(BokehLook.inside(hex, 0.7f, 0.7f))
         assertTrue(BokehLook.inside(hex, 0f, 0.8f))
     }
+
+    @Test
+    fun crossesFocusOnlyWhenTheStepSpansTheSharpBand() {
+        // Subject at the focus next to a far background: a real edge, stays sharp.
+        assertFalse(BokehLook.crossesFocus(lo = 0.1f, hi = 0.8f, focus = 0.8f, range = 0.15f))
+        // Near subject next to a far background with the focus in between: the interpolated step must blur.
+        assertTrue(BokehLook.crossesFocus(lo = 0.1f, hi = 0.9f, focus = 0.5f, range = 0.15f))
+        assertFalse(BokehLook.crossesFocus(lo = 0.45f, hi = 0.55f, focus = 0.5f, range = 0.15f))
+    }
 }

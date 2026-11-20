@@ -104,6 +104,10 @@ fun BokehPanel(state: EditState, vm: EditorViewModel, brush: Stroke?, onBrush: (
                 OutlinedButton(onClick = { step { it.copy(strokes = emptyList()) } }) { Text("Xoá nét cọ") }
             }
             OutlinedButton(onClick = { vm.runBokeh(b.mode) }, enabled = !busy) { Text("Chạy lại") }
+            // Switching mode needs the models again (classic drops the depth map), so it re-runs instead of flipping a flag.
+            FilterChip(selected = b.mode == "dslr", enabled = !busy, onClick = { if (b.mode != "dslr") vm.runBokeh("dslr") }, label = { Text("DSLR") })
+            FilterChip(selected = b.mode == "classic", enabled = !busy, onClick = { if (b.mode != "classic") vm.runBokeh("classic") }, label = { Text("Cổ điển") })
+            if (busy) CircularProgressIndicator(Modifier.size(24.dp).align(Alignment.CenterVertically), strokeWidth = 2.dp)
         }
     }
 }

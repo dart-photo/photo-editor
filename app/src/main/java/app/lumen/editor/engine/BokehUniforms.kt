@@ -27,13 +27,14 @@ object BokehUniforms {
         return buf
     }
 
-    // Plain RGBA8, no mipmaps: the shader reads it with textureLod(..., 0.0) and the blur radius is already in the data.
+    // Mipmapped so a coarse kernel sample reads the same footprint of the field as of the colour (see the bokeh block).
     private fun upload(w: Int, h: Int, data: ByteBuffer) {
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
         GLES30.glTexImage2D(
             GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0,
             GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, data,
         )
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
     }
 
     /** [field] is null until the model has run; [showMask] tints the area kept sharp (bokeh brush in use, on screen). */
@@ -41,7 +42,7 @@ object BokehUniforms {
         // Created here, on the GL thread, because this object has no other GL entry point.
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + UNIT)
         if (tex == 0) {
-            tex = GlUtil.newTexture(linear = true, mipmap = false)
+            tex = GlUtil.newTexture(linear = true, mipmap = true)
             upload(1, 1, direct(ByteArray(4)))
             uploaded = null
         }

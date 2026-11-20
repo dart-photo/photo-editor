@@ -115,10 +115,8 @@ class EditorViewModel(
                     return@launch
                 }
                 val depth = if (mode == "dslr") DepthEstimator.estimate(runner, photo) else null
-                val depthId = depth?.let { withContext(Dispatchers.IO) { store.save(it) } }
-                val maskId = subject?.let { withContext(Dispatchers.IO) { store.save(it) } }
-                if (depthId != null && depth != null) bokehMaskCache[depthId] = depth
-                if (maskId != null && subject != null) bokehMaskCache[maskId] = subject
+                val depthId = depth?.let { d -> withContext(Dispatchers.IO) { store.save(d) }.also { bokehMaskCache[it] = d } }
+                val maskId = subject?.let { m -> withContext(Dispatchers.IO) { store.save(m) }.also { bokehMaskCache[it] = m } }
                 applyStep {
                     val b = it.bokeh
                     it.copy(bokeh = b.copy(
