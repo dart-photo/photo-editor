@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tap_select">Chạm chọn</string>
+    <string name="tap_hint">Chạm vào vật muốn chọn</string>
+    <string name="tap_analysing">Đang phân tích ảnh…</string>
+    <string name="tap_add">Thêm</string>
+    <string name="tap_remove">Bớt</string>
+    <string name="tap_undo_point">Bỏ điểm cuối</string>
+</resources>

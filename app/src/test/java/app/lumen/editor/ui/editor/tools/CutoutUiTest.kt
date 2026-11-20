@@ -42,4 +42,23 @@ class CutoutUiTest {
             CutoutGroup.entries.map { it.label },
         )
     }
+
+    @Test fun tapBrushIdsAreRecognisedAndDistinctFromStrokeBrushes() {
+        assertTrue(isTapBrush(TAP_BRUSH))
+        assertTrue(isTapBrush(TAP_REMOVE_BRUSH))
+        assertTrue(listOf("solid", "quick", "eraser", "").none { isTapBrush(it) })
+        // A tap id must never be stored on a stroke as such.
+        assertEquals("solid", cutoutStrokeBrush(TAP_BRUSH))
+    }
+
+    @Test fun tapDotsParseTriplesAndIgnoreATrailingPartOne() {
+        assertEquals(listOf(Triple(0.1f, 0.2f, true), Triple(0.3f, 0.4f, false)), tapDots(listOf(0.1f, 0.2f, 1f, 0.3f, 0.4f, 0f, 0.9f)))
+        assertTrue(tapDots(emptyList()).isEmpty())
+    }
+
+    @Test fun tapOutsideThePhotoIsRejected() {
+        assertTrue(tapInsidePhoto(0f, 1f))
+        assertTrue(!tapInsidePhoto(-0.01f, 0.5f))
+        assertTrue(!tapInsidePhoto(0.5f, 1.01f))
+    }
 }
