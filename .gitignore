@@ -7,3 +7,14 @@ local.properties
 captures/
 .DS_Store
 .claude/
+
+# graphify: keep the shareable graph, ignore machine-local state.
+# graph.json (queried by `graphify query`), GRAPH_REPORT.md (readable summary),
+# manifest.json (relative paths; lets `graphify --update` re-scan only changed files),
+# .graphify_labels.json (community names). Everything else is cache, absolute paths,
+# token-cost log or the regenerable HTML viewer.
+graphify-out/*
+!graphify-out/graph.json
+!graphify-out/GRAPH_REPORT.md
+!graphify-out/manifest.json
+!graphify-out/.graphify_labels.json

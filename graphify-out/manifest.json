@@ -1,0 +1,884 @@
+{
+  "app/build.gradle.kts": {
+    "mtime": 1795076499.5867317,
+    "seen": 1795103176.700664,
+    "ast_hash": "9f98b1e9fa4c2f50964cd8d5c3fecd24",
+    "semantic_hash": "9f98b1e9fa4c2f50964cd8d5c3fecd24"
+  },
+  "app/src/main/java/app/lumen/editor/LumenApp.kt": {
+    "mtime": 1795081591.3974016,
+    "seen": 1795103176.7006679,
+    "ast_hash": "a43bc8a175d417907ecd5932727e5842",
+    "semantic_hash": "a43bc8a175d417907ecd5932727e5842"
+  },
+  "app/src/main/java/app/lumen/editor/MainActivity.kt": {
+    "mtime": 1795082993.2263932,
+    "seen": 1795103176.70067,
+    "ast_hash": "773d8ebb86ae31d4f9d950965a684ff5",
+    "semantic_hash": "773d8ebb86ae31d4f9d950965a684ff5"
+  },
+  "app/src/main/java/app/lumen/editor/collage/CollageBackground.kt": {
+    "mtime": 1795080813.4588256,
+    "seen": 1795103176.700671,
+    "ast_hash": "da8b595d28fcb1f702f1bb811a9d6621",
+    "semantic_hash": "da8b595d28fcb1f702f1bb811a9d6621"
+  },
+  "app/src/main/java/app/lumen/editor/collage/CollageLayout.kt": {
+    "mtime": 1795064807.007883,
+    "seen": 1795103176.700671,
+    "ast_hash": "c6449bdbc1e542ce9c2d23cf5a8fa873",
+    "semantic_hash": "c6449bdbc1e542ce9c2d23cf5a8fa873"
+  },
+  "app/src/main/java/app/lumen/editor/collage/CollageRenderer.kt": {
+    "mtime": 1795101165.6348262,
+    "seen": 1795103176.700672,
+    "ast_hash": "d91cff627158e6096bdaec73c74b7205",
+    "semantic_hash": "d91cff627158e6096bdaec73c74b7205"
+  },
+  "app/src/main/java/app/lumen/editor/collage/CollageTemplates.kt": {
+    "mtime": 1795101165.6354465,
+    "seen": 1795103176.700673,
+    "ast_hash": "6e2a19fc77ab37fcb86dcd7121101f81",
+    "semantic_hash": "6e2a19fc77ab37fcb86dcd7121101f81"
+  },
+  "app/src/main/java/app/lumen/editor/collage/FreeLayout.kt": {
+    "mtime": 1795079857.3520477,
+    "seen": 1795103176.700674,
+    "ast_hash": "77526beadc7d127928dad43005172c6a",
+    "semantic_hash": "77526beadc7d127928dad43005172c6a"
+  },
+  "app/src/main/java/app/lumen/editor/collage/PolyLayout.kt": {
+    "mtime": 1795101165.635847,
+    "seen": 1795103176.700674,
+    "ast_hash": "d297f76725b4f6233c1413b1c6b4eb5c",
+    "semantic_hash": "d297f76725b4f6233c1413b1c6b4eb5c"
+  },
+  "app/src/main/java/app/lumen/editor/collage/StitchLayout.kt": {
+    "mtime": 1795080813.4596314,
+    "seen": 1795103176.700675,
+    "ast_hash": "d043831ca5195671453d30a8426cb644",
+    "semantic_hash": "d043831ca5195671453d30a8426cb644"
+  },
+  "app/src/main/java/app/lumen/editor/collage/TemplateRanking.kt": {
+    "mtime": 1795077387.5932693,
+    "seen": 1795103176.7006762,
+    "ast_hash": "9735e8ddb0db3c7069c29d5bbce1dd23",
+    "semantic_hash": "9735e8ddb0db3c7069c29d5bbce1dd23"
+  },
+  "app/src/main/java/app/lumen/editor/data/BatchPlan.kt": {
+    "mtime": 1795082993.2266836,
+    "seen": 1795103176.7006762,
+    "ast_hash": "3c69d656dce22280321a84233ac103f5",
+    "semantic_hash": "3c69d656dce22280321a84233ac103f5"
+  },
+  "app/src/main/java/app/lumen/editor/data/CollageTemplateStore.kt": {
+    "mtime": 1795081591.3977308,
+    "seen": 1795103176.7006772,
+    "ast_hash": "8ba90b8550fe23327f0dd576475cdf76",
+    "semantic_hash": "8ba90b8550fe23327f0dd576475cdf76"
+  },
+  "app/src/main/java/app/lumen/editor/data/CubeLut.kt": {
+    "mtime": 1795077410.999972,
+    "seen": 1795103176.7006772,
+    "ast_hash": "855342e9cdd7bb26049bd44eeb8e33c8",
+    "semantic_hash": "855342e9cdd7bb26049bd44eeb8e33c8"
+  },
+  "app/src/main/java/app/lumen/editor/data/DraftStore.kt": {
+    "mtime": 1795077378.373099,
+    "seen": 1795103176.7006779,
+    "ast_hash": "3f5c5751741628552254ecabe63815a5",
+    "semantic_hash": "3f5c5751741628552254ecabe63815a5"
+  },
+  "app/src/main/java/app/lumen/editor/data/EditClipboard.kt": {
+    "mtime": 1795100643.8094652,
+    "seen": 1795103176.7006788,
+    "ast_hash": "0f34fcea71b0b17f27bda18bc6dfeea3",
+    "semantic_hash": "0f34fcea71b0b17f27bda18bc6dfeea3"
+  },
+  "app/src/main/java/app/lumen/editor/data/HintStore.kt": {
+    "mtime": 1795101167.1163783,
+    "seen": 1795103176.7006788,
+    "ast_hash": "dcc32b79771a5e7f4f511367ef9e361a",
+    "semantic_hash": "dcc32b79771a5e7f4f511367ef9e361a"
+  },
+  "app/src/main/java/app/lumen/editor/data/ImageIO.kt": {
+    "mtime": 1795075737.232988,
+    "seen": 1795103176.70068,
+    "ast_hash": "b77750cf6ce7a964492977aa51d06259",
+    "semantic_hash": "b77750cf6ce7a964492977aa51d06259"
+  },
+  "app/src/main/java/app/lumen/editor/data/LutStore.kt": {
+    "mtime": 1795077411.0002496,
+    "seen": 1795103176.70068,
+    "ast_hash": "5788cfdc778050b968f9eb5211548e68",
+    "semantic_hash": "5788cfdc778050b968f9eb5211548e68"
+  },
+  "app/src/main/java/app/lumen/editor/data/PresetStore.kt": {
+    "mtime": 1795080814.7179763,
+    "seen": 1795103176.700681,
+    "ast_hash": "897e7fed2a1dc13b4db8c92c7194864b",
+    "semantic_hash": "897e7fed2a1dc13b4db8c92c7194864b"
+  },
+  "app/src/main/java/app/lumen/editor/data/SettingsStore.kt": {
+    "mtime": 1795079853.3202739,
+    "seen": 1795103176.700682,
+    "ast_hash": "8be47da9cb4a6da39bc9d9968c1fddd4",
+    "semantic_hash": "8be47da9cb4a6da39bc9d9968c1fddd4"
+  },
+  "app/src/main/java/app/lumen/editor/engine/AutoEnhance.kt": {
+    "mtime": 1795079851.9003718,
+    "seen": 1795103176.700682,
+    "ast_hash": "2c7271036d11d2d82e3a5332d5a5d52f",
+    "semantic_hash": "2c7271036d11d2d82e3a5332d5a5d52f"
+  },
+  "app/src/main/java/app/lumen/editor/engine/CloneMath.kt": {
+    "mtime": 1795082997.7413876,
+    "seen": 1795103176.700683,
+    "ast_hash": "c954645ecbc7132a58a7ae5433a15f4e",
+    "semantic_hash": "c954645ecbc7132a58a7ae5433a15f4e"
+  },
+  "app/src/main/java/app/lumen/editor/engine/ClonePatch.kt": {
+    "mtime": 1795082997.7418032,
+    "seen": 1795103176.700684,
+    "ast_hash": "21fecfd1ec6ece44d971e539c9585c4d",
+    "semantic_hash": "21fecfd1ec6ece44d971e539c9585c4d"
+  },
+  "app/src/main/java/app/lumen/editor/engine/ColorWheel.kt": {
+    "mtime": 1795102377.4158769,
+    "seen": 1795103176.700684,
+    "ast_hash": "b228e55006c8e1ccf7d696d8767a5bfb",
+    "semantic_hash": "b228e55006c8e1ccf7d696d8767a5bfb"
+  },
+  "app/src/main/java/app/lumen/editor/engine/Curves.kt": {
+    "mtime": 1795064573.0317488,
+    "seen": 1795103176.700685,
+    "ast_hash": "fb1ca095689ab2d9e1c51edd8e83d90c",
+    "semantic_hash": "fb1ca095689ab2d9e1c51edd8e83d90c"
+  },
+  "app/src/main/java/app/lumen/editor/engine/EditRenderer.kt": {
+    "mtime": 1795102119.553841,
+    "seen": 1795103176.700685,
+    "ast_hash": "57a5fb5f5aed8c42808644d64b199de4",
+    "semantic_hash": "57a5fb5f5aed8c42808644d64b199de4"
+  },
+  "app/src/main/java/app/lumen/editor/engine/Effects.kt": {
+    "mtime": 1795081601.0198562,
+    "seen": 1795103176.700686,
+    "ast_hash": "5c9e52cff3a9766bba97ad6c076ffc95",
+    "semantic_hash": "5c9e52cff3a9766bba97ad6c076ffc95"
+  },
+  "app/src/main/java/app/lumen/editor/engine/FrameMath.kt": {
+    "mtime": 1795101171.1528826,
+    "seen": 1795103176.7006872,
+    "ast_hash": "c780dc64abb384eca1f229e3232ed83a",
+    "semantic_hash": "c780dc64abb384eca1f229e3232ed83a"
+  },
+  "app/src/main/java/app/lumen/editor/engine/FrameRenderer.kt": {
+    "mtime": 1795101171.153567,
+    "seen": 1795103176.7006872,
+    "ast_hash": "c7207a5dc0cccdf4fdc4356bc3facfe3",
+    "semantic_hash": "c7207a5dc0cccdf4fdc4356bc3facfe3"
+  },
+  "app/src/main/java/app/lumen/editor/engine/Geometry.kt": {
+    "mtime": 1795101174.164123,
+    "seen": 1795103176.700688,
+    "ast_hash": "f739053e2e19f94ba5a71b6b04e90912",
+    "semantic_hash": "f739053e2e19f94ba5a71b6b04e90912"
+  },
+  "app/src/main/java/app/lumen/editor/engine/GlUtil.kt": {
+    "mtime": 1795075704.4077902,
+    "seen": 1795103176.700688,
+    "ast_hash": "46c8dacda519105db6afba35424b4fbe",
+    "semantic_hash": "46c8dacda519105db6afba35424b4fbe"
+  },
+  "app/src/main/java/app/lumen/editor/engine/Histogram.kt": {
+    "mtime": 1795101167.1167068,
+    "seen": 1795103176.7006888,
+    "ast_hash": "0205e3ba597530b7623dbb5270153b8f",
+    "semantic_hash": "0205e3ba597530b7623dbb5270153b8f"
+  },
+  "app/src/main/java/app/lumen/editor/engine/LayerMask.kt": {
+    "mtime": 1795082994.6884553,
+    "seen": 1795103176.70069,
+    "ast_hash": "c1cf0731062595e819c7c323b9c640fd",
+    "semantic_hash": "c1cf0731062595e819c7c323b9c640fd"
+  },
+  "app/src/main/java/app/lumen/editor/engine/LayerMath.kt": {
+    "mtime": 1795082994.6889522,
+    "seen": 1795103176.70069,
+    "ast_hash": "02919380fa3bc1190945d3035feb02a6",
+    "semantic_hash": "02919380fa3bc1190945d3035feb02a6"
+  },
+  "app/src/main/java/app/lumen/editor/engine/LayerRenderer.kt": {
+    "mtime": 1795101824.5840394,
+    "seen": 1795103176.700691,
+    "ast_hash": "a2427a3641f5825b80a54076cb4424f5",
+    "semantic_hash": "a2427a3641f5825b80a54076cb4424f5"
+  },
+  "app/src/main/java/app/lumen/editor/engine/LensUniforms.kt": {
+    "mtime": 1795101174.1644382,
+    "seen": 1795103176.700691,
+    "ast_hash": "7988776187285927849b19ee53f9a768",
+    "semantic_hash": "7988776187285927849b19ee53f9a768"
+  },
+  "app/src/main/java/app/lumen/editor/engine/LightFx.kt": {
+    "mtime": 1795101218.7425005,
+    "seen": 1795103176.700692,
+    "ast_hash": "376f7cf8dfb9c5d5431360cc5e2e5682",
+    "semantic_hash": "376f7cf8dfb9c5d5431360cc5e2e5682"
+  },
+  "app/src/main/java/app/lumen/editor/engine/LightUniforms.kt": {
+    "mtime": 1795101218.7428584,
+    "seen": 1795103176.700693,
+    "ast_hash": "936ae309d18df9ee2807e5d068fa57d6",
+    "semantic_hash": "936ae309d18df9ee2807e5d068fa57d6"
+  },
+  "app/src/main/java/app/lumen/editor/engine/LocalMath.kt": {
+    "mtime": 1795077419.9323852,
+    "seen": 1795103176.700693,
+    "ast_hash": "26aa27f6d562d995658325553bc47624",
+    "semantic_hash": "26aa27f6d562d995658325553bc47624"
+  },
+  "app/src/main/java/app/lumen/editor/engine/Looks.kt": {
+    "mtime": 1795077411.0016499,
+    "seen": 1795103176.700694,
+    "ast_hash": "c4855817181c1e8c06a250ec7bad40a5",
+    "semantic_hash": "c4855817181c1e8c06a250ec7bad40a5"
+  },
+  "app/src/main/java/app/lumen/editor/engine/MosaicMask.kt": {
+    "mtime": 1795080817.2564967,
+    "seen": 1795103176.700694,
+    "ast_hash": "68634ff29b6f8d09f74f6d51859fd7cc",
+    "semantic_hash": "68634ff29b6f8d09f74f6d51859fd7cc"
+  },
+  "app/src/main/java/app/lumen/editor/engine/PreviewView.kt": {
+    "mtime": 1795064623.713775,
+    "seen": 1795103176.700695,
+    "ast_hash": "31e3823f42951b22d5b295629f547939",
+    "semantic_hash": "31e3823f42951b22d5b295629f547939"
+  },
+  "app/src/main/java/app/lumen/editor/engine/RegionMask.kt": {
+    "mtime": 1795102573.730509,
+    "seen": 1795103176.700696,
+    "ast_hash": "88f598261a333f5390091a8e6f9f6af0",
+    "semantic_hash": "88f598261a333f5390091a8e6f9f6af0"
+  },
+  "app/src/main/java/app/lumen/editor/engine/RegionUniforms.kt": {
+    "mtime": 1795102573.730916,
+    "seen": 1795103176.700696,
+    "ast_hash": "15bbdb51cd99772544a04781c53f6a3a",
+    "semantic_hash": "15bbdb51cd99772544a04781c53f6a3a"
+  },
+  "app/src/main/java/app/lumen/editor/engine/Shaders.kt": {
+    "mtime": 1795102573.7311924,
+    "seen": 1795103176.7006972,
+    "ast_hash": "be5a420e454f5bfdfc4374b08b999a66",
+    "semantic_hash": "be5a420e454f5bfdfc4374b08b999a66"
+  },
+  "app/src/main/java/app/lumen/editor/engine/ShapeMath.kt": {
+    "mtime": 1795081593.1893778,
+    "seen": 1795103176.7006981,
+    "ast_hash": "b6e184abde285832ad36ef4eb91da97e",
+    "semantic_hash": "b6e184abde285832ad36ef4eb91da97e"
+  },
+  "app/src/main/java/app/lumen/editor/engine/StickerPack.kt": {
+    "mtime": 1795081593.1897478,
+    "seen": 1795103176.7006981,
+    "ast_hash": "02e659f5aa50c03eaf704b48e4654e64",
+    "semantic_hash": "02e659f5aa50c03eaf704b48e4654e64"
+  },
+  "app/src/main/java/app/lumen/editor/engine/StrokeMath.kt": {
+    "mtime": 1795079862.4652698,
+    "seen": 1795103176.7006989,
+    "ast_hash": "326027c93523cd23b5daeb7d0e63aeb2",
+    "semantic_hash": "326027c93523cd23b5daeb7d0e63aeb2"
+  },
+  "app/src/main/java/app/lumen/editor/engine/TextStyles.kt": {
+    "mtime": 1795081593.1901293,
+    "seen": 1795103176.7006989,
+    "ast_hash": "227ee815f5cd2171629b563d3cc289eb",
+    "semantic_hash": "227ee815f5cd2171629b563d3cc289eb"
+  },
+  "app/src/main/java/app/lumen/editor/engine/WarpField.kt": {
+    "mtime": 1795083375.7478776,
+    "seen": 1795103176.7006998,
+    "ast_hash": "065163bd5e4fc3f40a8c2a2507651b8e",
+    "semantic_hash": "065163bd5e4fc3f40a8c2a2507651b8e"
+  },
+  "app/src/main/java/app/lumen/editor/engine/WheelUniforms.kt": {
+    "mtime": 1795102377.4168434,
+    "seen": 1795103176.700701,
+    "ast_hash": "fe7b51b9730463ff468551cabf2b937b",
+    "semantic_hash": "fe7b51b9730463ff468551cabf2b937b"
+  },
+  "app/src/main/java/app/lumen/editor/model/Collage.kt": {
+    "mtime": 1795101165.636368,
+    "seen": 1795103176.700701,
+    "ast_hash": "92c271780c5fee29b06ffb5fd21e71d1",
+    "semantic_hash": "92c271780c5fee29b06ffb5fd21e71d1"
+  },
+  "app/src/main/java/app/lumen/editor/model/EditState.kt": {
+    "mtime": 1795102119.553144,
+    "seen": 1795103176.700702,
+    "ast_hash": "ac3398375a28ad78911e17845de7e42b",
+    "semantic_hash": "ac3398375a28ad78911e17845de7e42b"
+  },
+  "app/src/main/java/app/lumen/editor/model/History.kt": {
+    "mtime": 1795064509.9071949,
+    "seen": 1795103176.700702,
+    "ast_hash": "a347b6499e248eada0ca16e70a451521",
+    "semantic_hash": "a347b6499e248eada0ca16e70a451521"
+  },
+  "app/src/main/java/app/lumen/editor/model/Layers.kt": {
+    "mtime": 1795082664.0526145,
+    "seen": 1795103176.700703,
+    "ast_hash": "88f3f08c8501d1902bf5f0e6811397c9",
+    "semantic_hash": "88f3f08c8501d1902bf5f0e6811397c9"
+  },
+  "app/src/main/java/app/lumen/editor/ui/batch/BatchScreen.kt": {
+    "mtime": 1795082993.2270498,
+    "seen": 1795103176.700704,
+    "ast_hash": "224cc0aebb386ae9cc142af4c7d0d533",
+    "semantic_hash": "224cc0aebb386ae9cc142af4c7d0d533"
+  },
+  "app/src/main/java/app/lumen/editor/ui/batch/BatchViewModel.kt": {
+    "mtime": 1795082993.227661,
+    "seen": 1795103176.700704,
+    "ast_hash": "0fd8f6d8c7e209f90775c955268e405d",
+    "semantic_hash": "0fd8f6d8c7e209f90775c955268e405d"
+  },
+  "app/src/main/java/app/lumen/editor/ui/collage/CollageScreen.kt": {
+    "mtime": 1795102375.9656324,
+    "seen": 1795103176.700705,
+    "ast_hash": "01f4ed05afc1d715a0a0364702b4cec7",
+    "semantic_hash": "01f4ed05afc1d715a0a0364702b4cec7"
+  },
+  "app/src/main/java/app/lumen/editor/ui/collage/CollageViewModel.kt": {
+    "mtime": 1795101165.6374755,
+    "seen": 1795103176.700705,
+    "ast_hash": "dd86275a578939eabdcbdb53a654b92f",
+    "semantic_hash": "dd86275a578939eabdcbdb53a654b92f"
+  },
+  "app/src/main/java/app/lumen/editor/ui/common/ExportDialog.kt": {
+    "mtime": 1795079626.9294596,
+    "seen": 1795103176.700706,
+    "ast_hash": "2c1f39d3fefb816cd335c05784ce1663",
+    "semantic_hash": "2c1f39d3fefb816cd335c05784ce1663"
+  },
+  "app/src/main/java/app/lumen/editor/ui/common/HintBanner.kt": {
+    "mtime": 1795101167.1171114,
+    "seen": 1795103176.700707,
+    "ast_hash": "1f8b170aa6846c6b681709f07a5ae8c5",
+    "semantic_hash": "1f8b170aa6846c6b681709f07a5ae8c5"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/CropOverlay.kt": {
+    "mtime": 1795064690.2965899,
+    "seen": 1795103176.700707,
+    "ast_hash": "bf05ef5c39d84b649735f434a85248e0",
+    "semantic_hash": "bf05ef5c39d84b649735f434a85248e0"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/CurveEditor.kt": {
+    "mtime": 1795075704.408271,
+    "seen": 1795103176.7007082,
+    "ast_hash": "82d5e4fbf76c44f3597daefb68233d0a",
+    "semantic_hash": "82d5e4fbf76c44f3597daefb68233d0a"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/EditorPanels.kt": {
+    "mtime": 1795102375.96637,
+    "seen": 1795103176.7007082,
+    "ast_hash": "de66a05286f32a136da309ceb0bdfe73",
+    "semantic_hash": "de66a05286f32a136da309ceb0bdfe73"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/EditorScreen.kt": {
+    "mtime": 1795102375.9670675,
+    "seen": 1795103176.700709,
+    "ast_hash": "0c89e5f5098dc7a4b6c810c369b471fd",
+    "semantic_hash": "0c89e5f5098dc7a4b6c810c369b471fd"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/EditorViewModel.kt": {
+    "mtime": 1795082997.7422092,
+    "seen": 1795103176.7007098,
+    "ast_hash": "54a496e2a1a8a4c2a1cc5e7a77756d67",
+    "semantic_hash": "54a496e2a1a8a4c2a1cc5e7a77756d67"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/HistogramStrip.kt": {
+    "mtime": 1795101875.7883008,
+    "seen": 1795103176.7007098,
+    "ast_hash": "49da7a9683855a1f201d88934ab9c76f",
+    "semantic_hash": "49da7a9683855a1f201d88934ab9c76f"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/PreviewBox.kt": {
+    "mtime": 1795100590.2719607,
+    "seen": 1795103176.700711,
+    "ast_hash": "eb4c2be4a0b30428392c55991709ec18",
+    "semantic_hash": "eb4c2be4a0b30428392c55991709ec18"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/AdjustPanel.kt": {
+    "mtime": 1795079851.9009926,
+    "seen": 1795103176.700711,
+    "ast_hash": "f5735dc68f108268a544763ac035ac4a",
+    "semantic_hash": "f5735dc68f108268a544763ac035ac4a"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/CloneOverlay.kt": {
+    "mtime": 1795082997.7427177,
+    "seen": 1795103176.700712,
+    "ast_hash": "1320821156f3bcac62614f55abcfc14f",
+    "semantic_hash": "1320821156f3bcac62614f55abcfc14f"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/ClonePanel.kt": {
+    "mtime": 1795083843.6904562,
+    "seen": 1795103176.700712,
+    "ast_hash": "54fb6af524f7d115e7f13e749d0b540b",
+    "semantic_hash": "54fb6af524f7d115e7f13e749d0b540b"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/ColorPanel.kt": {
+    "mtime": 1795102377.4174094,
+    "seen": 1795103176.700713,
+    "ast_hash": "6915a6a15709340212cdf08c8a57189e",
+    "semantic_hash": "6915a6a15709340212cdf08c8a57189e"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/CropPanel.kt": {
+    "mtime": 1795079860.6347537,
+    "seen": 1795103176.7007139,
+    "ast_hash": "4194769b332b357080336e441f552453",
+    "semantic_hash": "4194769b332b357080336e441f552453"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/CurvesPanel.kt": {
+    "mtime": 1795076580.004053,
+    "seen": 1795103176.7007139,
+    "ast_hash": "d62035d9432841e8f81c1082ef872fe4",
+    "semantic_hash": "d62035d9432841e8f81c1082ef872fe4"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/EffectPanel.kt": {
+    "mtime": 1795081601.020732,
+    "seen": 1795103176.700715,
+    "ast_hash": "410e431d7b827324851a041b5c3e0c1c",
+    "semantic_hash": "410e431d7b827324851a041b5c3e0c1c"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/FilterPanel.kt": {
+    "mtime": 1795080814.718813,
+    "seen": 1795103176.700716,
+    "ast_hash": "1f0bd4a91f8baf5c975725874e1bfbb1",
+    "semantic_hash": "1f0bd4a91f8baf5c975725874e1bfbb1"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/FramePanel.kt": {
+    "mtime": 1795101171.153967,
+    "seen": 1795103176.700716,
+    "ast_hash": "5c8d65b55b3bb69162f0b9ee95227891",
+    "semantic_hash": "5c8d65b55b3bb69162f0b9ee95227891"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/LayerOverlay.kt": {
+    "mtime": 1795081070.9002295,
+    "seen": 1795103176.700717,
+    "ast_hash": "a3ecaba3ddf988399642d100e57cb347",
+    "semantic_hash": "a3ecaba3ddf988399642d100e57cb347"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/LayersPanel.kt": {
+    "mtime": 1795082994.6903992,
+    "seen": 1795103176.700717,
+    "ast_hash": "cc50a7d0528b700ae35cc1c172d7ab5f",
+    "semantic_hash": "cc50a7d0528b700ae35cc1c172d7ab5f"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/LensPanel.kt": {
+    "mtime": 1795101174.1652691,
+    "seen": 1795103176.7007182,
+    "ast_hash": "24ad0dd591394c0f35fa9853499f94b2",
+    "semantic_hash": "24ad0dd591394c0f35fa9853499f94b2"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/LightOverlay.kt": {
+    "mtime": 1795101218.7434618,
+    "seen": 1795103176.700719,
+    "ast_hash": "5fc1365b706ade73b1e4dab92252a907",
+    "semantic_hash": "5fc1365b706ade73b1e4dab92252a907"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/LightPanel.kt": {
+    "mtime": 1795101384.5216267,
+    "seen": 1795103176.700719,
+    "ast_hash": "08dffc79fbb2707ee01ccae537d42df4",
+    "semantic_hash": "08dffc79fbb2707ee01ccae537d42df4"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/LiquifyOverlay.kt": {
+    "mtime": 1795083375.7476473,
+    "seen": 1795103176.70072,
+    "ast_hash": "a12f7a21228c899568a82fa0b5229e53",
+    "semantic_hash": "a12f7a21228c899568a82fa0b5229e53"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/LiquifyPanel.kt": {
+    "mtime": 1795083001.0224104,
+    "seen": 1795103176.7007208,
+    "ast_hash": "73085e594642dacccc0dec443ee40853",
+    "semantic_hash": "73085e594642dacccc0dec443ee40853"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/LocalOverlay.kt": {
+    "mtime": 1795077419.9337828,
+    "seen": 1795103176.7007208,
+    "ast_hash": "bb82b34964ad8aa839bc9c92ef57506f",
+    "semantic_hash": "bb82b34964ad8aa839bc9c92ef57506f"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/LocalPanel.kt": {
+    "mtime": 1795077419.9340847,
+    "seen": 1795103176.700722,
+    "ast_hash": "1271d0f2b8da857af2c799b06ea84221",
+    "semantic_hash": "1271d0f2b8da857af2c799b06ea84221"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/MosaicOverlay.kt": {
+    "mtime": 1795080817.2574167,
+    "seen": 1795103176.700723,
+    "ast_hash": "b9b4a0c5fcd2293e9de749ccc1bd2e25",
+    "semantic_hash": "b9b4a0c5fcd2293e9de749ccc1bd2e25"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/MosaicPanel.kt": {
+    "mtime": 1795080817.2577121,
+    "seen": 1795103176.700724,
+    "ast_hash": "a7225014271cc3c7b29e528181a38078",
+    "semantic_hash": "a7225014271cc3c7b29e528181a38078"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/PaintOverlay.kt": {
+    "mtime": 1795079862.465813,
+    "seen": 1795103176.700724,
+    "ast_hash": "405656a1c8b02c31fe5c41ce15e1cd17",
+    "semantic_hash": "405656a1c8b02c31fe5c41ce15e1cd17"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/PaintPanel.kt": {
+    "mtime": 1795079862.4662418,
+    "seen": 1795103176.700725,
+    "ast_hash": "57242b36ba0ee6362bcef7c8ec30e617",
+    "semantic_hash": "57242b36ba0ee6362bcef7c8ec30e617"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/RegionOverlay.kt": {
+    "mtime": 1795102573.7315,
+    "seen": 1795103176.700725,
+    "ast_hash": "6fbd447b490197fd233e001eff36cc05",
+    "semantic_hash": "6fbd447b490197fd233e001eff36cc05"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/RegionPanel.kt": {
+    "mtime": 1795102573.7317247,
+    "seen": 1795103176.700726,
+    "ast_hash": "44801ba832079dd67b9965f4db9e55e4",
+    "semantic_hash": "44801ba832079dd67b9965f4db9e55e4"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/ReshapeOverlay.kt": {
+    "mtime": 1795083745.007373,
+    "seen": 1795103176.700727,
+    "ast_hash": "683585f22b96e723f6b74a11219b887d",
+    "semantic_hash": "683585f22b96e723f6b74a11219b887d"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/ReshapePanel.kt": {
+    "mtime": 1795101375.362197,
+    "seen": 1795103176.700727,
+    "ast_hash": "98c6ef5839df7e47fd98ceb7e43a7aeb",
+    "semantic_hash": "98c6ef5839df7e47fd98ceb7e43a7aeb"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/SelectivePanel.kt": {
+    "mtime": 1795077419.9343722,
+    "seen": 1795103176.7007282,
+    "ast_hash": "c4e9ae28fcb972268415fe92e542b3fc",
+    "semantic_hash": "c4e9ae28fcb972268415fe92e542b3fc"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/StretchOverlay.kt": {
+    "mtime": 1795101174.1656265,
+    "seen": 1795103176.7007282,
+    "ast_hash": "b6493ac9d5bad7192e3039ea8f744a6d",
+    "semantic_hash": "b6493ac9d5bad7192e3039ea8f744a6d"
+  },
+  "app/src/main/java/app/lumen/editor/ui/editor/tools/StretchPanel.kt": {
+    "mtime": 1795101174.1659446,
+    "seen": 1795103176.7007291,
+    "ast_hash": "69eb9aadf76c6fe20fcdbaab1cae64bf",
+    "semantic_hash": "69eb9aadf76c6fe20fcdbaab1cae64bf"
+  },
+  "app/src/main/java/app/lumen/editor/ui/home/HomeScreen.kt": {
+    "mtime": 1795102375.9675908,
+    "seen": 1795103176.7007291,
+    "ast_hash": "5f9335742435d7d86220cb43dcd94521",
+    "semantic_hash": "5f9335742435d7d86220cb43dcd94521"
+  },
+  "app/src/main/java/app/lumen/editor/ui/settings/SettingsScreen.kt": {
+    "mtime": 1795079853.3218262,
+    "seen": 1795103176.70073,
+    "ast_hash": "0cba452d8daee3692230f3d69d4a52a7",
+    "semantic_hash": "0cba452d8daee3692230f3d69d4a52a7"
+  },
+  "app/src/test/java/app/lumen/editor/collage/CollageBackgroundTest.kt": {
+    "mtime": 1795080813.4610846,
+    "seen": 1795103176.7007308,
+    "ast_hash": "cd77f490b0c989492f66852ecf276b42",
+    "semantic_hash": "cd77f490b0c989492f66852ecf276b42"
+  },
+  "app/src/test/java/app/lumen/editor/collage/FreeLayoutTest.kt": {
+    "mtime": 1795079857.353622,
+    "seen": 1795103176.7007308,
+    "ast_hash": "4885d719fc5d85a96ccd3a1d6b983a50",
+    "semantic_hash": "4885d719fc5d85a96ccd3a1d6b983a50"
+  },
+  "app/src/test/java/app/lumen/editor/collage/PolyLayoutTest.kt": {
+    "mtime": 1795101165.6378999,
+    "seen": 1795103176.700732,
+    "ast_hash": "b936c2a3ace530747e1bdf487d8a7aab",
+    "semantic_hash": "b936c2a3ace530747e1bdf487d8a7aab"
+  },
+  "app/src/test/java/app/lumen/editor/collage/StitchLayoutTest.kt": {
+    "mtime": 1795080813.4613516,
+    "seen": 1795103176.700733,
+    "ast_hash": "a006e5813d0bc7e488ea80bd761a0ecf",
+    "semantic_hash": "a006e5813d0bc7e488ea80bd761a0ecf"
+  },
+  "app/src/test/java/app/lumen/editor/collage/TemplateRankingTest.kt": {
+    "mtime": 1795077387.5958517,
+    "seen": 1795103176.700733,
+    "ast_hash": "9984a97eae91c7b1f0c1c96642e5921b",
+    "semantic_hash": "9984a97eae91c7b1f0c1c96642e5921b"
+  },
+  "app/src/test/java/app/lumen/editor/data/BatchPlanTest.kt": {
+    "mtime": 1795082993.2284446,
+    "seen": 1795103176.700734,
+    "ast_hash": "1107ece58db83f34a8561ab3ba4cc17d",
+    "semantic_hash": "1107ece58db83f34a8561ab3ba4cc17d"
+  },
+  "app/src/test/java/app/lumen/editor/data/CollageTemplateStoreTest.kt": {
+    "mtime": 1795081591.3984687,
+    "seen": 1795103176.700734,
+    "ast_hash": "02edb926fb0f89bcbc09a83acb05caee",
+    "semantic_hash": "02edb926fb0f89bcbc09a83acb05caee"
+  },
+  "app/src/test/java/app/lumen/editor/data/CubeLutTest.kt": {
+    "mtime": 1795077411.0022726,
+    "seen": 1795103176.700735,
+    "ast_hash": "7057e6ad99f01069484b30c8db6f556a",
+    "semantic_hash": "7057e6ad99f01069484b30c8db6f556a"
+  },
+  "app/src/test/java/app/lumen/editor/data/DraftStoreTest.kt": {
+    "mtime": 1795077378.3740015,
+    "seen": 1795103176.700736,
+    "ast_hash": "86983757033f7fc904c00ec40bd65705",
+    "semantic_hash": "86983757033f7fc904c00ec40bd65705"
+  },
+  "app/src/test/java/app/lumen/editor/data/EditClipboardTest.kt": {
+    "mtime": 1795100643.8098702,
+    "seen": 1795103176.700736,
+    "ast_hash": "767abe8c508380bd320008b86eb587d6",
+    "semantic_hash": "767abe8c508380bd320008b86eb587d6"
+  },
+  "app/src/test/java/app/lumen/editor/data/HintStoreTest.kt": {
+    "mtime": 1795101167.117963,
+    "seen": 1795103176.700737,
+    "ast_hash": "0594be29e9c0280bee534bf5caa28d92",
+    "semantic_hash": "0594be29e9c0280bee534bf5caa28d92"
+  },
+  "app/src/test/java/app/lumen/editor/data/PresetStoreTest.kt": {
+    "mtime": 1795080814.7196903,
+    "seen": 1795103176.700737,
+    "ast_hash": "94e67736e143a3e831605889f748e5dd",
+    "semantic_hash": "94e67736e143a3e831605889f748e5dd"
+  },
+  "app/src/test/java/app/lumen/editor/data/SettingsStoreTest.kt": {
+    "mtime": 1795079853.3221493,
+    "seen": 1795103176.700738,
+    "ast_hash": "2957bff756d760f562e7bbe6a1fbf141",
+    "semantic_hash": "2957bff756d760f562e7bbe6a1fbf141"
+  },
+  "app/src/test/java/app/lumen/editor/engine/AutoEnhanceTest.kt": {
+    "mtime": 1795079851.9013743,
+    "seen": 1795103176.7007391,
+    "ast_hash": "cdf6760f312220a5bac28de2e6ab778e",
+    "semantic_hash": "cdf6760f312220a5bac28de2e6ab778e"
+  },
+  "app/src/test/java/app/lumen/editor/engine/CloneMathTest.kt": {
+    "mtime": 1795082997.7435286,
+    "seen": 1795103176.7007391,
+    "ast_hash": "4953c24ac7eecbae07691731e4c068ea",
+    "semantic_hash": "4953c24ac7eecbae07691731e4c068ea"
+  },
+  "app/src/test/java/app/lumen/editor/engine/ColorWheelTest.kt": {
+    "mtime": 1795102377.4177995,
+    "seen": 1795103176.70074,
+    "ast_hash": "003948452649dee5e1bf3339bced29e9",
+    "semantic_hash": "003948452649dee5e1bf3339bced29e9"
+  },
+  "app/src/test/java/app/lumen/editor/engine/EffectsTest.kt": {
+    "mtime": 1795081601.0210214,
+    "seen": 1795103176.700741,
+    "ast_hash": "46cde17ddc38dd95906ddc64e7953c8a",
+    "semantic_hash": "46cde17ddc38dd95906ddc64e7953c8a"
+  },
+  "app/src/test/java/app/lumen/editor/engine/FrameMathTest.kt": {
+    "mtime": 1795101171.1545796,
+    "seen": 1795103176.700741,
+    "ast_hash": "416b75aabb45b8327802bf21bb7df57d",
+    "semantic_hash": "416b75aabb45b8327802bf21bb7df57d"
+  },
+  "app/src/test/java/app/lumen/editor/engine/GeometryMappingTest.kt": {
+    "mtime": 1795077419.9347508,
+    "seen": 1795103176.700742,
+    "ast_hash": "a7692f326987189ebf2c92b81c6a3459",
+    "semantic_hash": "a7692f326987189ebf2c92b81c6a3459"
+  },
+  "app/src/test/java/app/lumen/editor/engine/HistogramTest.kt": {
+    "mtime": 1795101167.1182508,
+    "seen": 1795103176.700742,
+    "ast_hash": "bcc45f7828f80c844d62eee01f0d4857",
+    "semantic_hash": "bcc45f7828f80c844d62eee01f0d4857"
+  },
+  "app/src/test/java/app/lumen/editor/engine/LayerMaskTest.kt": {
+    "mtime": 1795082994.6908603,
+    "seen": 1795103176.700743,
+    "ast_hash": "5ea66edccd7a03edcb5e0fde656b6e8c",
+    "semantic_hash": "5ea66edccd7a03edcb5e0fde656b6e8c"
+  },
+  "app/src/test/java/app/lumen/editor/engine/LayerMathTest.kt": {
+    "mtime": 1795080819.784388,
+    "seen": 1795103176.700744,
+    "ast_hash": "05b3fd26fd8c7996df9a19d62570591f",
+    "semantic_hash": "05b3fd26fd8c7996df9a19d62570591f"
+  },
+  "app/src/test/java/app/lumen/editor/engine/LensStretchTest.kt": {
+    "mtime": 1795101174.1663947,
+    "seen": 1795103176.700744,
+    "ast_hash": "c8d08561f31a4855b19911306e532c20",
+    "semantic_hash": "c8d08561f31a4855b19911306e532c20"
+  },
+  "app/src/test/java/app/lumen/editor/engine/LightFxTest.kt": {
+    "mtime": 1795101218.744142,
+    "seen": 1795103176.7007449,
+    "ast_hash": "324766ddcd4f5a29988ec80977ef5f62",
+    "semantic_hash": "324766ddcd4f5a29988ec80977ef5f62"
+  },
+  "app/src/test/java/app/lumen/editor/engine/LocalMathTest.kt": {
+    "mtime": 1795077419.9349842,
+    "seen": 1795103176.700746,
+    "ast_hash": "fb305f85229aee9dfb38ebe4ff0ab4f7",
+    "semantic_hash": "fb305f85229aee9dfb38ebe4ff0ab4f7"
+  },
+  "app/src/test/java/app/lumen/editor/engine/MosaicMaskTest.kt": {
+    "mtime": 1795080817.2580295,
+    "seen": 1795103176.700746,
+    "ast_hash": "0e2c0a00bcda7d7c06a76781f1ec1be1",
+    "semantic_hash": "0e2c0a00bcda7d7c06a76781f1ec1be1"
+  },
+  "app/src/test/java/app/lumen/editor/engine/PerspectiveTest.kt": {
+    "mtime": 1795079860.635177,
+    "seen": 1795103176.700747,
+    "ast_hash": "e992a071c044daeee9eab59beca6e184",
+    "semantic_hash": "e992a071c044daeee9eab59beca6e184"
+  },
+  "app/src/test/java/app/lumen/editor/engine/RegionMaskTest.kt": {
+    "mtime": 1795102573.7319264,
+    "seen": 1795103176.700747,
+    "ast_hash": "167f81e2aa988fc7815b31b7033a8075",
+    "semantic_hash": "167f81e2aa988fc7815b31b7033a8075"
+  },
+  "app/src/test/java/app/lumen/editor/engine/ShapeMathTest.kt": {
+    "mtime": 1795081593.1908247,
+    "seen": 1795103176.700748,
+    "ast_hash": "581dae1df089830b2d5b77cf39680f67",
+    "semantic_hash": "581dae1df089830b2d5b77cf39680f67"
+  },
+  "app/src/test/java/app/lumen/editor/engine/StickerPackTest.kt": {
+    "mtime": 1795081593.1911123,
+    "seen": 1795103176.7007492,
+    "ast_hash": "2740b52c7a2294639035a9f5e11368b8",
+    "semantic_hash": "2740b52c7a2294639035a9f5e11368b8"
+  },
+  "app/src/test/java/app/lumen/editor/engine/StrokeMathTest.kt": {
+    "mtime": 1795079862.4666362,
+    "seen": 1795103176.7007492,
+    "ast_hash": "903cd0f7c479b8368067697948ec2d79",
+    "semantic_hash": "903cd0f7c479b8368067697948ec2d79"
+  },
+  "app/src/test/java/app/lumen/editor/engine/TextStylesTest.kt": {
+    "mtime": 1795081593.1914077,
+    "seen": 1795103176.70075,
+    "ast_hash": "e80140967989174e985ddd011171a3c1",
+    "semantic_hash": "e80140967989174e985ddd011171a3c1"
+  },
+  "app/src/test/java/app/lumen/editor/engine/WarpFieldTest.kt": {
+    "mtime": 1795083182.590646,
+    "seen": 1795103176.700751,
+    "ast_hash": "3579db2223212c8efeaa14314b27fa96",
+    "semantic_hash": "3579db2223212c8efeaa14314b27fa96"
+  },
+  "app/src/test/java/app/lumen/editor/model/EditStateCompatTest.kt": {
+    "mtime": 1795076506.8082144,
+    "seen": 1795103176.700751,
+    "ast_hash": "71b3e39fb4ee518334f4739999645fe3",
+    "semantic_hash": "71b3e39fb4ee518334f4739999645fe3"
+  },
+  "app/src/test/java/app/lumen/editor/ui/A11yLabelsTest.kt": {
+    "mtime": 1795102375.9679415,
+    "seen": 1795103176.7007518,
+    "ast_hash": "4bf516ec506f8a96258955613e8104da",
+    "semantic_hash": "4bf516ec506f8a96258955613e8104da"
+  },
+  "build.gradle.kts": {
+    "mtime": 1795064459.630443,
+    "seen": 1795103176.700753,
+    "ast_hash": "2f1df9005df7916217db80a27fac621e",
+    "semantic_hash": "2f1df9005df7916217db80a27fac621e"
+  },
+  "gradlew": {
+    "mtime": 1795070523.2655358,
+    "seen": 1795103176.700753,
+    "ast_hash": "a43be8432bac3ffd05b3769aa42fe996",
+    "semantic_hash": "a43be8432bac3ffd05b3769aa42fe996"
+  },
+  "scripts/gradle.sh": {
+    "mtime": 1795076499.5544562,
+    "seen": 1795103176.700754,
+    "ast_hash": "4c77f31b4810347db5acf42ca8fa03de",
+    "semantic_hash": "4c77f31b4810347db5acf42ca8fa03de"
+  },
+  "settings.gradle.kts": {
+    "mtime": 1795064459.6094584,
+    "seen": 1795103176.700754,
+    "ast_hash": "b313985b6f96855c7c14ee1919a00333",
+    "semantic_hash": "b313985b6f96855c7c14ee1919a00333"
+  },
+  "README.md": {
+    "mtime": 1795102846.2097397,
+    "seen": 1795103176.700755,
+    "ast_hash": "9a62292a9c9106b5038e2654365f6f89",
+    "semantic_hash": "9a62292a9c9106b5038e2654365f6f89"
+  },
+  "docs/superpowers/plans/2026-11-19-lumen-p1-batch3.md": {
+    "mtime": 1795079644.3432436,
+    "seen": 1795103176.700756,
+    "ast_hash": "6d6951ba2994dadf94847380ec1257f8",
+    "semantic_hash": "6d6951ba2994dadf94847380ec1257f8"
+  },
+  "docs/superpowers/plans/2026-11-19-lumen-p1-batch4.md": {
+    "mtime": 1795080509.6838145,
+    "seen": 1795103176.700756,
+    "ast_hash": "243b5fe1698328263c4d65253b39b14e",
+    "semantic_hash": "243b5fe1698328263c4d65253b39b14e"
+  },
+  "docs/superpowers/plans/2026-11-19-lumen-p1-batch5.md": {
+    "mtime": 1795081352.1988683,
+    "seen": 1795103176.700757,
+    "ast_hash": "6c22b0c51fa59b10b28925d9a1498aa7",
+    "semantic_hash": "6c22b0c51fa59b10b28925d9a1498aa7"
+  },
+  "docs/superpowers/plans/2026-11-19-lumen-p1-batch6.md": {
+    "mtime": 1795082626.054746,
+    "seen": 1795103176.700757,
+    "ast_hash": "98fc9120a8a2491874d2d554f44df7d7",
+    "semantic_hash": "98fc9120a8a2491874d2d554f44df7d7"
+  },
+  "docs/superpowers/plans/2026-11-19-lumen-p1-batch7.md": {
+    "mtime": 1795100855.0707576,
+    "seen": 1795103176.700758,
+    "ast_hash": "b9cc092fbd6610600052c3988d3e1035",
+    "semantic_hash": "b9cc092fbd6610600052c3988d3e1035"
+  },
+  "docs/superpowers/plans/2026-11-19-lumen-p1-batch8.md": {
+    "mtime": 1795102214.4985356,
+    "seen": 1795103176.700759,
+    "ast_hash": "1688f5a932d0ae9d118433dbc5cd431b",
+    "semantic_hash": "1688f5a932d0ae9d118433dbc5cd431b"
+  },
+  "docs/superpowers/plans/2026-11-19-lumen-p1-parallel.md": {
+    "mtime": 1795076445.3815835,
+    "seen": 1795103176.700759,
+    "ast_hash": "f56f1ffa28f0e2f09be3b1643f60eb40",
+    "semantic_hash": "f56f1ffa28f0e2f09be3b1643f60eb40"
+  }
+}
