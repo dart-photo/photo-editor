@@ -23,8 +23,8 @@ class HairUiTest {
     }
 
     @Test fun pickColorFromZeroAmountTurnsItOn() {
-        assertEquals(0.7f, pickHairColor(HairState(amount = 0f), 0, 0xFFFF0000L).amount, 0f)
-        assertEquals(0.7f, pickHairColor(HairState(amount = 0f), 1, 0xFFFF0000L).amount, 0f)
+        assertEquals(HAIR_PICK_AMOUNT, pickHairColor(HairState(amount = 0f), 0, 0xFFFF0000L).amount, 0f)
+        assertEquals(HAIR_PICK_AMOUNT, pickHairColor(HairState(amount = 0f), 1, 0xFFFF0000L).amount, 0f)
     }
 
     @Test fun pickColorKeepsOtherFields() {

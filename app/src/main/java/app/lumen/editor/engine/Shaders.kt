@@ -749,15 +749,15 @@ vec3 hairFx(vec3 c, vec2 uv) {
     float amount = uHairA.a * cov;
     if (amount > 0.0) {
         vec3 tg = hairTarget(uHairA.rgb, uHairB.rgb, uHairC.x, f.g);
-        float ratio = clamp(dot(tg, LUMA) / max(uHairC.y, 0.04), 0.35, 4.0);
-        float nl = clamp(dot(c, LUMA) * mix(1.0, ratio, 0.75), 0.0, 1.0);
+        float ratio = clamp(dot(tg, LUMA) / max(uHairC.y, 0.04), 0.15, 4.0);
+        float nl = clamp(dot(c, LUMA) * mix(1.0, ratio, 0.85), 0.0, 1.0);
         c = mix(c, hairSetLum(tg, nl), amount);
     }
     float gl = uHairB.a * cov;
     if (gl > 0.0) {
         vec3 blurred = textureLod(uSrc, uv, lodFor(0.01)).rgb;
         float d = dot(c, LUMA) - dot(blurred, LUMA);
-        c = clamp(c + vec3(d * 1.2 * gl + max(d, 0.0) * 1.5 * gl), 0.0, 1.0);
+        c = clamp(c + vec3(d * 0.8 * gl + max(d, 0.0) * 1.8 * gl), 0.0, 1.0);
     }
     if (uHairC.z > 0.5 && cov > 0.5) c = mix(c, vec3(0.2, 0.9, 0.3), 0.3);
     return c;

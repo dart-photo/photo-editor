@@ -7,7 +7,7 @@ import app.lumen.editor.model.Stroke
 // Pure helpers behind the hair panel and overlay, kept free of Compose so they run in plain JVM tests.
 
 /** Amount a colour pick switches the effect on with, so a first swatch tap is visible. */
-internal const val HAIR_PICK_AMOUNT = 0.7f
+internal const val HAIR_PICK_AMOUNT = 0.85f
 
 /** Sets colour (slot 0) or colour 2 (slot 1, gradient tips); a pick while amount is 0 turns the effect on. */
 internal fun pickHairColor(s: HairState, slot: Int, color: Long): HairState {

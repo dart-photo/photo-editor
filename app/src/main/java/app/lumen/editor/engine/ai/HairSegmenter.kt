@@ -27,16 +27,17 @@ class HairSegmenter(context: Context) {
     suspend fun segment(source: Bitmap): Mask = withContext(Dispatchers.Default) {
         lock.withLock {
             val model = segmenter ?: create().also { segmenter = it }
-            // MediaPipe wants ARGB_8888; convert (and later recycle) a copy of anything else.
-            val argb = if (source.config == Bitmap.Config.ARGB_8888) source else source.copy(Bitmap.Config.ARGB_8888, false)
+            // Closing a bitmap-backed MPImage recycles its bitmap, so MediaPipe always gets a private ARGB_8888 copy:
+            // handing it the caller's bitmap (the editor preview) would recycle the preview.
+            val argb = source.copy(Bitmap.Config.ARGB_8888, false)
             try {
                 val (conf, cw, ch) = hairConfidence(model, argb)
                 val (small, gw, gh) = HairMath.downscale(conf, cw, ch, HairMath.MAX_SIDE)
                 // No pixel the model believes in: skip the refine and return the honest empty mask.
                 if (small.none { it > 0.02f }) return@withLock Mask(gw, gh, ByteArray(gw * gh))
-                Mask(gw, gh, HairMath.refine(small, lumaOn(argb, gw, gh), gw, gh))
+                Mask(gw, gh, HairMath.refine(small, lumaOn(source, gw, gh), gw, gh))
             } finally {
-                if (argb !== source) argb.recycle()
+                if (!argb.isRecycled) argb.recycle()
             }
         }
     }

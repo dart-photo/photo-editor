@@ -61,8 +61,8 @@ object HairLook {
     /** Recolour with the target's hue and saturation, keeping each strand's light and shade; [amount] = coverage x slider. */
     fun recolour(c: FloatArray, target: FloatArray, meanLuma: Float, amount: Float): FloatArray {
         if (amount <= 0f) return c.copyOf(3)
-        val ratio = (lum(target) / maxOf(meanLuma, 0.04f)).coerceIn(0.35f, 4f)
-        val nl = (lum(c) * (1f + (ratio - 1f) * 0.75f)).coerceIn(0f, 1f)
+        val ratio = (lum(target) / maxOf(meanLuma, 0.04f)).coerceIn(0.15f, 4f)
+        val nl = (lum(c) * (1f + (ratio - 1f) * 0.85f)).coerceIn(0f, 1f)
         val r = setLum(target, nl)
         return FloatArray(3) { c[it] + (r[it] - c[it]) * amount }
     }
@@ -71,7 +71,7 @@ object HairLook {
     fun gloss(c: FloatArray, blurred: FloatArray, gloss: Float): FloatArray {
         if (gloss <= 0f) return c.copyOf(3)
         val d = lum(c) - lum(blurred)
-        val add = d * 1.2f * gloss + maxOf(d, 0f) * 1.5f * gloss
+        val add = d * 0.8f * gloss + maxOf(d, 0f) * 1.8f * gloss
         return FloatArray(3) { (c[it] + add).coerceIn(0f, 1f) }
     }
 }

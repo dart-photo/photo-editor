@@ -29,6 +29,7 @@ Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research
 - **Thêm từ đợt 10 (P2):** xoá phông trên máy: DSLR (độ sâu Depth Anything V2 Small, Apache-2.0, fp16, + mask chủ thể) hoặc cổ điển (chỉ mask), chạm để đổi điểm nét, vùng nét, mềm viền, 7 kiểu đốm sáng (điểm sáng nhỏ được vẽ thành đốm có hình), lấp nền sau chủ thể để không có quầng, cọ giữ nét / làm mờ. APK release ~120 MB.
 - **Thêm từ đợt 11 (P2):** pipeline khuôn mặt (MediaPipe Tasks Vision 1.2.2 + Face Landmarker, Apache-2.0): làm đẹp tự động, làm mịn / đều màu / tông da, sáng mắt, quầng thâm, trắng răng, chỉnh dáng mặt (8 thanh), chọn mặt, áp cho tất cả, che mặt. Thống kê sử dụng mà MediaPipe định gửi qua Google Datatransport đã bị vô hiệu hoá trong manifest. APK release ~142 MB.
 - **Thêm từ đợt 12 (P2):** trang điểm theo từng mặt: 6 bộ trang điểm, nền, son (lì / bóng / nhũ / ombré), má hồng, tạo khối, bắt sáng, lông mày, phấn mắt, kẻ mắt, mi, mí đôi, bọng mắt cười, đèn mắt, lens, nốt ruồi / tàn nhang; cọ trang điểm (màu, bắt sáng, tạo khối, tẩy, hạt nhũ). Không cần tải thêm model.
+- **Thêm từ đợt 13 (P2):** tóc: tách tóc trên máy (MediaPipe Multiclass Selfie Segmentation, Apache-2.0, 16,4 MB), đổi màu tóc (một màu / chuyển màu chân → ngọn / cầu vồng), bóng tóc, cọ thêm / bớt tóc, thanh "Chân tóc".
 - **Ghép ảnh** 2–9 ảnh
   - Khoảng 35 layout dạng cây chia ô; kéo chấm tròn để đổi kích thước ô.
   - Kéo/chụm để chỉnh ảnh trong ô.
@@ -104,7 +105,7 @@ Ba tham số `-Djavax.net.ssl.*` là bắt buộc trên máy này vì hai lý do
 Gradle 9.9.1 · AGP 9.5.1 (Kotlin tích hợp sẵn) · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.09.00 · minSdk 29 · target/compileSdk 37.
 
 ## Chưa làm / bước tiếp theo
-- **Trạng thái kiểm thử** (20/11/2026, sau đợt 12): 443 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
+- **Trạng thái kiểm thử** (20/11/2026, sau đợt 13): 481 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
 - **P2 còn lại:** trang điểm (dùng pipeline mặt), chạm chọn vật (cần MobileSAM).
 - **Xuất ảnh** render một lần, tối đa `GL_MAX_TEXTURE_SIZE` và 8192 px; không chia tile.
 - **Chỉnh thẳng** tự đặt lại vùng cắt về khung lớn nhất không có viền đen; chưa giữ được vùng cắt người dùng đã chọn.
