@@ -15,10 +15,24 @@ object CutoutUniforms {
     // Reference compare, like the other uploads: the refined mask is rebuilt as a new object whenever it changes.
     private var uploaded: Mask? = null
 
+    // Outline centroid (source uv) and equivalent radius of the uploaded mask; measured with the distance field.
+    private var shape = CutoutDistance.Shape(0.5f, 0.5f, 0.25f)
+
     /** A new GL context: forget the texture id and the cached upload. */
     fun onContextCreated() {
         tex = 0
         uploaded = null
+    }
+
+    // R = mask, G = distance outside the subject (CutoutDistance), interleaved for GL_RG8.
+    private fun packRg(mask: Mask): ByteArray {
+        val dist = CutoutDistance.outside(mask)
+        val rg = ByteArray(mask.alpha.size * 2)
+        for (i in mask.alpha.indices) {
+            rg[2 * i] = mask.alpha[i]
+            rg[2 * i + 1] = dist[i]
+        }
+        return rg
     }
 
     private fun direct(bytes: ByteArray): ByteBuffer {
@@ -31,8 +45,8 @@ object CutoutUniforms {
     private fun upload(w: Int, h: Int, data: ByteBuffer) {
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
         GLES30.glTexImage2D(
-            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, w, h, 0,
-            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, data,
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RG8, w, h, 0,
+            GLES30.GL_RG, GLES30.GL_UNSIGNED_BYTE, data,
         )
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
     }
@@ -50,12 +64,13 @@ object CutoutUniforms {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + UNIT)
         if (tex == 0) {
             tex = GlUtil.newTexture(linear = true, mipmap = true)
-            upload(1, 1, direct(ByteArray(1)))
+            upload(1, 1, direct(ByteArray(2)))
             uploaded = null
         }
         if (mask != null && mask !== uploaded) {
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
-            upload(mask.width, mask.height, direct(mask.alpha))
+            upload(mask.width, mask.height, direct(packRg(mask)))
+            shape = CutoutDistance.shape(mask) ?: CutoutDistance.Shape(0.5f, 0.5f, 0.25f)
             uploaded = mask
         } else {
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
@@ -81,5 +96,10 @@ object CutoutUniforms {
         GLES30.glUniform1f(loc("uOutlineW"), c.outlineWidth)
         setColor(loc, "uOutlineColor", c.outlineColor)
         GLES30.glUniform1f(loc("uShadow"), c.shadow)
+        // Packed to stay inside the uniform budget: (style index, outline 2 width, centroid uv) and (shadow offset, softness, outline radius).
+        GLES30.glUniform4f(loc("uOutlineP"), CutoutLook.styleIndex(c.outlineStyle).toFloat(), c.outline2Width, shape.cx, shape.cy)
+        setColor(loc, "uOutlineColor2", c.outline2Color)
+        GLES30.glUniform4f(loc("uShadowP"), c.shadowX, c.shadowY, c.shadowBlur, shape.radius)
+        setColor(loc, "uShadowColor", c.shadowColor)
     }
 }

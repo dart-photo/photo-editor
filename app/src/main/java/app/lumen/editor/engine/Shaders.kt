@@ -824,7 +824,7 @@ vec3 makeupFx(vec3 c, vec2 uv) {
 // >>> cutout block (batch 9 task 2): its uniforms (texture unit 6) and cutoutFx only.
 // Final colour -> RGBA: new background behind the subject, outline, shadow; alpha < 1 only for a transparent background
 // (premultiplied when offscreen, checkerboard on screen). c: graded colour; uv: source uv (after warp); o: output coordinate.
-uniform sampler2D uCutoutMask;   // R8, source uv, mipmapped (soft samples for the shadow)
+uniform sampler2D uCutoutMask;   // RG8, source uv, mipmapped: R = mask (soft samples for the shadow), G = distance outside the subject (CutoutDistance)
 uniform bool uCutoutOn;          // false: no mask or nothing to draw -> exactly vec4(c, 1.0)
 uniform bool uCutoutShow;        // on screen with the cutout tool open: tint outside the mask
 uniform int uCutoutBg;           // 0 keep, 1 transparent, 2 color, 3 gradient, 4 blur
@@ -836,10 +836,42 @@ uniform float uCutoutShort;      // mask short side in texels
 uniform float uOutlineW;         // 0..1
 uniform vec3 uOutlineColor;
 uniform float uShadow;           // 0..1
+uniform vec4 uOutlineP;          // style index (CutoutLook.STYLES), outline 2 width 0..1, subject centroid (source uv)
+uniform vec3 uOutlineColor2;
+uniform vec4 uShadowP;           // offset x / y (output short-side fractions), softness 0..1, equivalent radius of the outline (mask short sides)
+uniform vec3 uShadowColor;
 
-// Mask value at an output coordinate (goes through the same warp as the picture).
-float cutoutMaskAt(vec2 p) {
-    return textureLod(uCutoutMask, outToSrc(p), 0.0).r;
+const float CUT_DIST_MAX = 0.12;   // = CutoutDistance.MAX_FRACTION: G = 255 means this fraction of the mask short side
+
+float cutoutHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// One-pixel antialiased step (mirror of CutoutLook.edge).
+float cutEdge(float x) {
+    return clamp(x + 0.5, 0.0, 1.0);
+}
+
+// Coverage of outline 1 at distance d (output pixels) outside the subject (mirror of CutoutLook.outlineCoverage).
+float cutoutCover(int style, float d, float w, float turn, float count, float cellLen, float na, float nb) {
+    if (d <= 0.0 || w <= 0.0) return 0.0;
+    if (style == 2) return d < w ? pow(1.0 - d / w, 2.0) : 0.0;
+    if (style == 3) return max(cutEdge(w / 3.0 - d), cutEdge(d - 2.0 * w / 3.0) * cutEdge(w - d));
+    if (style == 4) return cutEdge(w * (0.8 + 0.4 * na) - d) * (nb > 0.3 ? 1.0 : 0.55);
+    if (style == 5) {
+        float u = (fract(turn * count) - 0.5) * cellLen;
+        return cutEdge(0.5 * w - length(vec2(u, d - 0.5 * w)));
+    }
+    float k = cutEdge(w - d);
+    if (style == 1) k *= 1.0 - step(0.5, fract(turn * count));
+    return k;
+}
+
+// Straight-alpha "over": a transparent background keeps its own (empty) weight instead of darkening the colour.
+void cutoutOver(inout vec3 bg, inout float bgA, vec3 col, float k) {
+    float na = mix(bgA, 1.0, k);
+    bg = (bg * bgA * (1.0 - k) + col * k) / max(na, 1e-4);
+    bgA = na;
 }
 
 vec4 cutoutFx(vec3 c, vec2 uv, vec2 o) {
@@ -864,31 +896,41 @@ vec4 cutoutFx(vec3 c, vec2 uv, vec2 o) {
         bgA = 0.0;
     }
 
-    // Shadow: the blurred mask shifted down-right, darkening what lies behind the subject.
+    // Shadow: the blurred mask shifted by the chosen offset, tinted with the shadow colour behind the subject.
     if (uShadow > 0.0) {
-        float lod = max(log2(0.03 * uCutoutShort), 0.0);
-        float sa = textureLod(uCutoutMask, outToSrc(o - vec2(0.01, 0.015)), lod).r;
-        float k = 0.6 * uShadow * sa * (1.0 - a);
-        if (uCutoutBg == 1) {
-            bgA = max(bgA, k);
-        } else {
-            bg *= 1.0 - k;
-        }
+        float lod = max(log2(max(0.06 * uCutoutShort * uShadowP.z, 1.0)), 0.0);
+        vec2 off = uShadowP.xy * outShort / outPx;
+        float sa = textureLod(uCutoutMask, outToSrc(o - off), lod).r;
+        cutoutOver(bg, bgA, uShadowColor, 0.6 * uShadow * sa * (1.0 - a));
     }
 
-    // Outline: the widest mask value on a ring around the pixel, kept only outside the subject.
-    if (uOutlineW > 0.0) {
-        vec2 r = vec2(uOutlineW * 0.02 * outShort) / outPx;
-        float ring = 0.0;
-        for (int i = 0; i < 8; i++) {
-            float ang = float(i) * 0.7853982;
-            ring = max(ring, cutoutMaskAt(o + vec2(cos(ang), sin(ang)) * r));
+    // Outlines: bands of the distance field outside the subject (distance in output pixels, so the width follows crop and zoom).
+    if (uOutlineW > 0.0 || uOutlineP.y > 0.0) {
+        vec2 m = vec2(textureSize(uCutoutMask, 0));
+        float pxScale = max(0.5 * (length(dFdx(uv * m)) + length(dFdy(uv * m))), 1e-4);   // mask pixels per output pixel
+        float g = textureLod(uCutoutMask, uv, 0.0).g;
+        float d = g > 0.999 ? 1e6 : g * CUT_DIST_MAX * uCutoutShort / pxScale;
+        int style = int(uOutlineP.x + 0.5);
+        float w1 = uOutlineW * 0.04 * outShort;
+        float w2 = uOutlineP.y * 0.04 * outShort;
+        float gap = style == 3 ? 0.15 * w1 : 0.0;
+        float inv = 1.0 - a;
+        if (w2 > 0.0 && d > 0.0) {
+            float start = w1 + gap;
+            cutoutOver(bg, bgA, uOutlineColor2, cutEdge(d - start) * cutEdge(start + w2 - d) * inv);
         }
-        float band = ring * (1.0 - a);
-        // Straight-alpha "over": a transparent background keeps its own (empty) weight instead of darkening the colour.
-        float na = mix(bgA, 1.0, band);
-        bg = (bg * bgA * (1.0 - band) + uOutlineColor * band) / max(na, 1e-4);
-        bgA = na;
+        if (w1 > 0.0) {
+            // Angle around the centroid, in output-pixel units, for the dashes and dots; counts are whole so the seam closes.
+            vec2 v = (uv - uOutlineP.zw) * m / pxScale;
+            float turn = atan(v.y, v.x) * 0.15915494 + 0.5;
+            float rOut = max(uShadowP.w * uCutoutShort / pxScale, 1.0);
+            float period = style == 5 ? 2.0 * w1 : 6.0 * w1;
+            float count = max(floor(6.2831853 * rOut / max(period, 1e-3)), 3.0);
+            float cellLen = 6.2831853 * rOut / count;
+            vec2 q = floor(o * outPx / outShort * 300.0);
+            float k = cutoutCover(style, d, w1, turn, count, cellLen, cutoutHash(floor(q / 3.0)), cutoutHash(q + 7.0));
+            cutoutOver(bg, bgA, uOutlineColor, k * inv);
+        }
     }
 
     // Premultiplied composite of the subject over the background.
