@@ -1,6 +1,11 @@
 package app.lumen.editor.ui.home
 
 import android.graphics.BitmapFactory
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -60,13 +65,9 @@ import app.lumen.editor.model.CollageState
 import app.lumen.editor.model.EditState
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-// Spoken form of a draft's last-edit time for TalkBack.
-private val draftTimeFormat = SimpleDateFormat("HH:mm 'ngày' dd/MM/yyyy", Locale.forLanguageTag("vi"))
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -78,6 +79,10 @@ fun HomeScreen(
     onOpenBatch: (List<String>) -> Unit = {},
 ) {
     val context = LocalContext.current
+    // Spoken form of a draft's last-edit time for TalkBack, in the chosen language.
+    val draftTimeFormat = SimpleDateFormat(stringResource(R.string.home_draft_time_pattern), LocalConfiguration.current.locales[0])
+    val editDraftDesc = stringResource(R.string.home_draft_edit_desc)
+    val collageDraftDesc = stringResource(R.string.home_draft_collage_desc)
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
     var drafts by remember { mutableStateOf<List<Draft>>(emptyList()) }
@@ -109,7 +114,7 @@ fun HomeScreen(
                 store.save(draft)
                 onOpenEditor(draft.id, pendingTool)
             } catch (e: Exception) {
-                Toast.makeText(context, "Không nhập được ảnh: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, Strings.t(R.string.home_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
             } finally {
                 importing = false
                 pendingTool = null
@@ -119,7 +124,7 @@ fun HomeScreen(
 
     val pickMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(9)) { uris ->
         if (uris.size < 2) {
-            if (uris.isNotEmpty()) Toast.makeText(context, "Chọn từ 2 đến 9 ảnh để ghép", Toast.LENGTH_SHORT).show()
+            if (uris.isNotEmpty()) Toast.makeText(context, Strings.t(R.string.home_pick_collage_range), Toast.LENGTH_SHORT).show()
             return@rememberLauncherForActivityResult
         }
         importing = true
@@ -132,7 +137,7 @@ fun HomeScreen(
                 store.save(draft)
                 onOpenCollage(draft.id)
             } catch (e: Exception) {
-                Toast.makeText(context, "Không nhập được ảnh: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, Strings.t(R.string.home_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
             } finally {
                 importing = false
             }
@@ -147,7 +152,7 @@ fun HomeScreen(
                 // A photo that cannot be copied is skipped; the rest still run.
                 val paths = uris.take(BatchPlan.MAX_PHOTOS).mapNotNull { runCatching { store.importSource(it) }.getOrNull() }
                 if (paths.isEmpty()) {
-                    Toast.makeText(context, "Không nhập được ảnh nào", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, Strings.t(R.string.home_import_none), Toast.LENGTH_LONG).show()
                 } else {
                     onOpenBatch(paths)
                 }
@@ -157,26 +162,26 @@ fun HomeScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF121214)).safeDrawingPadding().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Lumen", style = MaterialTheme.typography.headlineMedium, color = Color.White, modifier = Modifier.weight(1f))
-            TextButton(onClick = onOpenSettings) { Text("Cài đặt") }
+            Text("Lumen", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.home_settings)) }
         }
-        Text("Chỉnh và ghép ảnh — hoạt động hoàn toàn offline", color = Color.White.copy(alpha = 0.6f))
+        Text(stringResource(R.string.home_tagline), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 16.dp)) {
             Button(enabled = !importing, onClick = { pickOne.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                Text("Chỉnh ảnh")
+                Text(stringResource(R.string.home_edit_photo))
             }
             Button(enabled = !importing, onClick = { pickMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                Text("Ghép ảnh")
+                Text(stringResource(R.string.home_collage))
             }
         }
         Button(
             enabled = !importing,
             onClick = { pickBatch.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             modifier = Modifier.padding(bottom = 8.dp),
-        ) { Text("Sửa hàng loạt") }
-        Text("Công cụ", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        ) { Text(stringResource(R.string.home_batch)) }
+        Text(stringResource(R.string.home_tools), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         // Tool ids match the editor's Tool enum names.
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
@@ -184,64 +189,66 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.heightIn(max = 140.dp).padding(vertical = 8.dp),
         ) {
-            items(HOME_TOOLS, key = { it.first }) { (tool, label) ->
+            items(HOME_TOOLS, key = { it.first }) { (tool, labelRes) ->
+                val label = stringResource(labelRes)
+                val openLabel = stringResource(R.string.home_open_tool, label)
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .background(Color(0xFF26262A))
-                        .clickable(enabled = !importing, role = Role.Button, onClickLabel = "Mở công cụ $label") {
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(enabled = !importing, role = Role.Button, onClickLabel = openLabel) {
                             pendingTool = tool
                             pickOne.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         },
                     contentAlignment = Alignment.Center,
-                ) { Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium) }
+                ) { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) }
             }
         }
         if (selected.isEmpty()) {
-            Text("Bản nháp", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text(stringResource(R.string.home_drafts_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "${drafts.size} bản nháp · ${formatMb(storageBytes)}",
-                    color = Color.White.copy(alpha = 0.6f),
+                    pluralStringResource(R.plurals.home_drafts, drafts.size, drafts.size, formatMb(storageBytes)),
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = {
                     scope.launch {
                         val freed = store.cleanOrphanSources()
-                        Toast.makeText(context, "Đã giải phóng ${formatMb(freed)}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, Strings.t(R.string.home_freed, formatMb(freed)), Toast.LENGTH_SHORT).show()
                         refresh++
                     }
-                }) { Text("Dọn bộ nhớ") }
+                }) { Text(stringResource(R.string.home_clean_storage)) }
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Đã chọn ${selected.size}", style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.home_selected_count, selected.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
                 if (selected.size == 1) {
                     TextButton(onClick = {
                         val id = selected.first()
                         scope.launch {
                             if (store.duplicate(id) == null) {
-                                Toast.makeText(context, "Không nhân bản được bản nháp", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, Strings.t(R.string.home_duplicate_failed), Toast.LENGTH_SHORT).show()
                             }
                             selected = emptySet()
                             refresh++
                         }
-                    }) { Text("Nhân bản") }
+                    }) { Text(stringResource(R.string.home_duplicate)) }
                 }
-                TextButton(onClick = { pendingDelete = selected }) { Text("Xoá") }
-                TextButton(onClick = { selected = emptySet() }) { Text("Huỷ") }
+                TextButton(onClick = { pendingDelete = selected }) { Text(stringResource(R.string.home_delete)) }
+                TextButton(onClick = { selected = emptySet() }) { Text(stringResource(R.string.home_cancel)) }
             }
         }
         if (damaged.isNotEmpty()) {
             Text(
-                "${damaged.size} bản nháp bị hỏng và đã được giữ lại dưới dạng tệp .bad.",
-                color = Color(0xFFFFB74D),
+                stringResource(R.string.home_damaged, damaged.size),
+                color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         if (drafts.isEmpty()) {
-            Text("Chưa có bản nháp. Mọi thay đổi được tự lưu.", color = Color.White.copy(alpha = 0.5f), modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.home_no_drafts), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f), modifier = Modifier.padding(top = 8.dp))
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(110.dp),
@@ -259,10 +266,10 @@ fun HomeScreen(
                     Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .background(Color(0xFF26262A))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .semantics {
-                            val kindLabel = if (d.kind == DraftKind.Edit) "Nháp chỉnh ảnh" else "Nháp ghép ảnh"
-                            contentDescription = "$kindLabel, sửa lúc ${draftTimeFormat.format(Date(d.updatedAt))}"
+                            val kindLabel = if (d.kind == DraftKind.Edit) editDraftDesc else collageDraftDesc
+                            contentDescription = Strings.t(R.string.home_draft_desc, kindLabel, draftTimeFormat.format(Date(d.updatedAt)))
                             this.selected = d.id in selected
                         }
                         .combinedClickable(
@@ -282,12 +289,12 @@ fun HomeScreen(
                         Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.25f)))
                         Text(
                             "✓",
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.align(Alignment.TopEnd).background(MaterialTheme.colorScheme.primary).padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
                     Text(
-                        if (d.kind == DraftKind.Edit) "Chỉnh" else "Ghép",
+                        stringResource(if (d.kind == DraftKind.Edit) R.string.home_badge_edit else R.string.home_badge_collage),
                         color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.background(Color.Black.copy(alpha = 0.5f)).padding(4.dp),
@@ -300,8 +307,8 @@ fun HomeScreen(
     pendingDelete?.let { ids ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Xoá bản nháp?") },
-            text = { Text("Xoá ${ids.size} bản nháp? Ảnh gốc trong thư viện và ảnh đã lưu không bị ảnh hưởng.") },
+            title = { Text(stringResource(R.string.home_delete_title)) },
+            text = { Text(stringResource(R.string.home_delete_message, ids.size)) },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
@@ -310,16 +317,16 @@ fun HomeScreen(
                         selected = emptySet()
                         refresh++
                     }
-                }) { Text("Xoá") }
+                }) { Text(stringResource(R.string.home_delete)) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Huỷ") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.home_cancel)) } },
         )
     }
 }
 
 private fun formatMb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576.0)
 
-private val HOME_TOOLS = listOf(
-    "Crop" to "Cắt", "Adjust" to "Chỉnh", "Filter" to "Bộ lọc", "Color" to "Màu",
-    "Local" to "Cục bộ", "Layers" to "Chữ & ảnh", "Paint" to "Vẽ", "Curves" to "Đường cong",
+private val HOME_TOOLS: List<Pair<String, Int>> = listOf(
+    "Crop" to R.string.home_tool_crop, "Adjust" to R.string.home_tool_adjust, "Filter" to R.string.home_tool_filter, "Color" to R.string.home_tool_color,
+    "Local" to R.string.home_tool_local, "Layers" to R.string.home_tool_layers, "Paint" to R.string.home_tool_paint, "Curves" to R.string.home_tool_curves,
 )

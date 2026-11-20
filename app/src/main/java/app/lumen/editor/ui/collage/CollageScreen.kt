@@ -62,6 +62,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -96,12 +99,12 @@ import app.lumen.editor.ui.editor.LabeledSlider
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 
-private enum class CollageTool(val label: String) { Layout("Bố cục"), Ratio("Tỉ lệ"), Border("Viền"), Photo("Ảnh") }
+private enum class CollageTool(val label: Int) { Layout(R.string.collage_tool_layout), Ratio(R.string.collage_tool_ratio), Border(R.string.collage_tool_border), Photo(R.string.collage_tool_photo) }
 
-private val MODES = listOf(CollageMode.Grid to "Lưới", CollageMode.StitchVertical to "Nối dọc", CollageMode.StitchHorizontal to "Nối ngang", CollageMode.Free to "Tự do")
+private val MODES = listOf(CollageMode.Grid to R.string.collage_mode_grid, CollageMode.StitchVertical to R.string.collage_mode_stitch_v, CollageMode.StitchHorizontal to R.string.collage_mode_stitch_h, CollageMode.Free to R.string.collage_mode_free)
 private val RATIOS = listOf(1 to 1, 4 to 5, 3 to 4, 9 to 16, 16 to 9, 3 to 2)
 private val EXPORT_SIZES = listOf(SizeOption("2000", 2000), SizeOption("3000", 3000), SizeOption("4000", 4000), SizeOption("6000", 6000))
-private val BACKGROUND_KINDS = listOf("color" to "Màu", "gradient" to "Chuyển màu", "blur" to "Ảnh mờ")
+private val BACKGROUND_KINDS = listOf("color" to R.string.collage_bg_color, "gradient" to R.string.collage_bg_gradient, "blur" to R.string.collage_bg_blur)
 private val BACKGROUNDS = listOf(0xFFFFFFFF, 0xFF000000, 0xFFF5EFE6, 0xFF2B2B2B, 0xFFE8D5C4, 0xFFC9D6DF)
 
 @Composable
@@ -140,9 +143,9 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
         scope.launch {
             try {
                 val out = vm.export(context, options)
-                Toast.makeText(context, "Đã lưu vào Ảnh › Lumen (${out.width}×${out.height})", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, Strings.t(R.string.collage_saved, out.width, out.height), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
-                Toast.makeText(context, "Lưu thất bại: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, Strings.t(R.string.collage_save_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
             } finally {
                 busy = false
             }
@@ -150,6 +153,9 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
     }
 
     BackHandler { close() }
+    val doneCd = stringResource(R.string.collage_done_cd)
+    val undoCd = stringResource(R.string.collage_undo)
+    val redoCd = stringResource(R.string.collage_redo)
 
     if (askExport) {
         val settings = remember { (context.applicationContext as LumenApp).settings.load() }
@@ -159,13 +165,13 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF121214)).safeDrawingPadding()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::close, modifier = Modifier.semantics { contentDescription = "Xong" }) { Text("‹ Xong") }
+            TextButton(onClick = ::close, modifier = Modifier.semantics { contentDescription = doneCd }) { Text(stringResource(R.string.collage_done)) }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = vm::undo, enabled = vm.canUndo, modifier = Modifier.semantics { contentDescription = "Hoàn tác" }) { Text("↶", style = MaterialTheme.typography.headlineSmall) }
-            TextButton(onClick = vm::redo, enabled = vm.canRedo, modifier = Modifier.semantics { contentDescription = "Làm lại" }) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
-            TextButton(onClick = { askExport = true }, enabled = !busy && state != null) { Text("Lưu ảnh") }
+            TextButton(onClick = vm::undo, enabled = vm.canUndo, modifier = Modifier.semantics { contentDescription = undoCd }) { Text("↶", style = MaterialTheme.typography.headlineSmall) }
+            TextButton(onClick = vm::redo, enabled = vm.canRedo, modifier = Modifier.semantics { contentDescription = redoCd }) { Text("↷", style = MaterialTheme.typography.headlineSmall) }
+            TextButton(onClick = { askExport = true }, enabled = !busy && state != null) { Text(stringResource(R.string.collage_save)) }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -187,22 +193,22 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
         }
 
         if (state != null) {
-            if (state.mode == CollageMode.Grid) HintBanner("collage-divider", "Kéo chấm tròn để đổi cỡ ô.", Modifier.padding(horizontal = 16.dp))
+            if (state.mode == CollageMode.Grid) HintBanner("collage-divider", stringResource(R.string.collage_hint_divider), Modifier.padding(horizontal = 16.dp))
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 when (activeTool) {
                     CollageTool.Layout -> Column(Modifier.heightIn(max = 270.dp).verticalScroll(rememberScrollState())) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
                             items(MODES) { (mode, label) ->
-                                FilterChip(selected = state.mode == mode, onClick = { vm.setMode(mode) }, label = { Text(label) })
+                                FilterChip(selected = state.mode == mode, onClick = { vm.setMode(mode) }, label = { Text(stringResource(label)) })
                             }
                             if (state.mode == CollageMode.Grid) {
-                                item { OutlinedButton(onClick = { suggested = !suggested }) { Text(if (suggested) "Gợi ý ✓" else "Gợi ý") } }
+                                item { OutlinedButton(onClick = { suggested = !suggested }) { Text(stringResource(if (suggested) R.string.collage_suggest_on else R.string.collage_suggest)) } }
                             }
-                            if (free) item { OutlinedButton(onClick = vm::rearrangeFree) { Text("Xếp lại") } }
+                            if (free) item { OutlinedButton(onClick = vm::rearrangeFree) { Text(stringResource(R.string.collage_rearrange)) } }
                         }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
-                            item { FilterChip(selected = !mine, onClick = { mine = false }, label = { Text("Mẫu có sẵn") }) }
-                            item { FilterChip(selected = mine, onClick = { mine = true }, label = { Text("Mẫu của tôi") }) }
+                            item { FilterChip(selected = !mine, onClick = { mine = false }, label = { Text(stringResource(R.string.collage_templates_builtin)) }) }
+                            item { FilterChip(selected = mine, onClick = { mine = true }, label = { Text(stringResource(R.string.collage_templates_mine)) }) }
                         }
                         if (mine) {
                             MyTemplates(state, vm)
@@ -222,25 +228,25 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                     }
                     CollageTool.Border -> Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
                         if (free) {
-                            LabeledSlider("Viền ảnh", state.freeBorder / 0.05f, 0f..1f,
+                            LabeledSlider(stringResource(R.string.collage_free_border), state.freeBorder / 0.05f, 0f..1f,
                                 onChange = { v -> vm.update { it.copy(freeBorder = v * 0.05f) } }, onCommit = vm::commit)
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
-                                Text("Bóng đổ", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
+                                Text(stringResource(R.string.collage_shadow), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
                                 Switch(checked = state.freeShadow, onCheckedChange = { on -> vm.applyStep { it.copy(freeShadow = on) } })
                             }
                         } else {
-                            LabeledSlider("Khoảng cách", state.spacing / 0.05f, 0f..1f,
+                            LabeledSlider(stringResource(R.string.collage_spacing), state.spacing / 0.05f, 0f..1f,
                                 onChange = { v -> vm.update { it.copy(spacing = v * 0.05f) } }, onCommit = vm::commit)
-                            LabeledSlider("Bo góc", state.cornerRadius / 0.08f, 0f..1f,
+                            LabeledSlider(stringResource(R.string.collage_corner), state.cornerRadius / 0.08f, 0f..1f,
                                 onChange = { v -> vm.update { it.copy(cornerRadius = v * 0.08f) } }, onCommit = vm::commit)
                         }
                         if (state.mode == CollageMode.StitchVertical) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
-                                Text("Kiểu phụ đề phim", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
+                                Text(stringResource(R.string.collage_subtitle_style), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
                                 Switch(checked = state.subtitleBand > 0f, onCheckedChange = { on -> vm.applyStep { it.copy(subtitleBand = if (on) 0.2f else 0f) } })
                             }
                             if (state.subtitleBand > 0f) {
-                                LabeledSlider("Chiều cao dải", (state.subtitleBand - 0.08f) / 0.42f, 0f..1f,
+                                LabeledSlider(stringResource(R.string.collage_band_height), (state.subtitleBand - 0.08f) / 0.42f, 0f..1f,
                                     onChange = { v -> vm.update { it.copy(subtitleBand = 0.08f + v * 0.42f) } }, onCommit = vm::commit)
                             }
                         }
@@ -249,7 +255,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                                 FilterChip(
                                     selected = state.backgroundKind == kind,
                                     onClick = { vm.applyStep { it.copy(backgroundKind = kind, blurSlot = if (kind == "blur") (vm.selected ?: 0) else it.blurSlot) } },
-                                    label = { Text(label) },
+                                    label = { Text(stringResource(label)) },
                                 )
                             }
                         }
@@ -261,27 +267,27 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                                         val on = state.background == c1 && state.background2 == c2
                                         Box(
                                             Modifier.size(28.dp).background(Brush.linearGradient(listOf(Color(c1), Color(c2))), CircleShape)
-                                                .border(if (on) 2.dp else 1.dp, if (on) Color(0xFFF4B860) else Color.Gray, CircleShape)
+                                                .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
                                                 .clickable { vm.applyStep { it.copy(background = c1, background2 = c2) } },
                                         )
                                     }
                                 }
-                                LabeledSlider("Góc", (state.gradientAngle.coerceIn(0f, 360f)) / 360f, 0f..1f,
+                                LabeledSlider(stringResource(R.string.collage_angle), (state.gradientAngle.coerceIn(0f, 360f)) / 360f, 0f..1f,
                                     onChange = { v -> vm.update { it.copy(gradientAngle = v * 360f) } }, onCommit = vm::commit)
                             }
                             "blur" -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp, 8.dp)) {
-                                Text("Dùng ảnh của ô ${state.blurSlot + 1}", color = Color.White.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
+                                Text(stringResource(R.string.collage_use_cell_photo, state.blurSlot + 1), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
                                 OutlinedButton(
                                     enabled = vm.selected != null && vm.selected != state.blurSlot,
                                     onClick = { vm.selected?.let { slot -> vm.applyStep { it.copy(blurSlot = slot) } } },
-                                ) { Text("Dùng ô đang chọn") }
+                                ) { Text(stringResource(R.string.collage_use_selected)) }
                             }
                             else -> {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp, 8.dp)) {
                                 BACKGROUNDS.forEach { c ->
                                     Box(
                                         Modifier.size(28.dp).background(Color(c), CircleShape)
-                                            .border(if (state.background == c) 2.dp else 1.dp, if (state.background == c) Color(0xFFF4B860) else Color.Gray, CircleShape)
+                                            .border(if (state.background == c) 2.dp else 1.dp, if (state.background == c) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
                                             .clickable { vm.applyStep { it.copy(background = c) } },
                                     )
                                 }
@@ -291,17 +297,17 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                     }
                     CollageTool.Photo -> Column(Modifier.padding(horizontal = 16.dp)) {
                         Text(
-                            if (vm.selected == null) "Chạm vào một ô để chọn. Giữ lâu rồi kéo sang ô khác để đổi chỗ. Kéo/chụm để chỉnh ảnh trong ô, kéo chấm tròn để đổi kích thước ô."
-                            else "Ô ${vm.selected!! + 1} đang chọn.",
-                            color = Color.White.copy(alpha = 0.7f),
+                            if (vm.selected == null) stringResource(R.string.collage_photo_hint)
+                            else stringResource(R.string.collage_cell_selected, vm.selected!! + 1),
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                             OutlinedButton(
                                 enabled = vm.selected != null,
                                 onClick = { replacePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                            ) { Text("Thay ảnh") }
-                            OutlinedButton(enabled = vm.selected != null, onClick = { vm.selected?.let(vm::rotateSlot) }) { Text("Xoay 90°") }
-                            OutlinedButton(enabled = vm.selected != null, onClick = { vm.selected?.let(vm::flipSlot) }) { Text("Lật") }
+                            ) { Text(stringResource(R.string.collage_replace)) }
+                            OutlinedButton(enabled = vm.selected != null, onClick = { vm.selected?.let(vm::rotateSlot) }) { Text(stringResource(R.string.collage_rotate)) }
+                            OutlinedButton(enabled = vm.selected != null, onClick = { vm.selected?.let(vm::flipSlot) }) { Text(stringResource(R.string.collage_flip)) }
                         }
                     }
                 }
@@ -312,8 +318,8 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
             // The ratio is decided by the photos in stitch modes, so that tab goes away.
             CollageTool.entries.filter { !(stitch && it == CollageTool.Ratio) }.forEach { t ->
                 Text(
-                    t.label,
-                    color = if (t == activeTool)Color(0xFFF4B860) else Color.White.copy(alpha = 0.7f),
+                    stringResource(t.label),
+                    color = if (t == activeTool) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .semantics { role = Role.Tab; selected = t == activeTool }
@@ -477,6 +483,7 @@ private fun distanceToHandle(d: Divider, p: Offset, w: Float, h: Float): Float {
 
 @Composable
 private fun LayoutPicker(state: CollageState, vm: CollageViewModel, suggested: Boolean) {
+    val cellFill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
     val templates = remember(state.images.size, suggested, vm.bitmaps, state.aspectW, state.aspectH) {
         if (suggested) vm.suggestedTemplates() else CollageTemplates.forCount(state.images.size)
     }
@@ -485,7 +492,7 @@ private fun LayoutPicker(state: CollageState, vm: CollageViewModel, suggested: B
             val selected = t.id == state.templateId
             Canvas(
                 Modifier.size(56.dp)
-                    .border(if (selected) 2.dp else 1.dp, if (selected) Color(0xFFF4B860) else Color.Gray)
+                    .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Gray)
                     .clickable { vm.setTemplate(t) }
                     .padding(4.dp),
             ) {
@@ -494,13 +501,13 @@ private fun LayoutPicker(state: CollageState, vm: CollageViewModel, suggested: B
                 if (poly != null) {
                     poly.cells.indices.forEach { i ->
                         val p = PolyLayouts.cellPolygon(poly, i, 1f, gap / size.minDimension)
-                        if (p.size >= 6) drawPath(CollageRenderer.polyPath(FloatArray(p.size) { k -> p[k] * size.width }, 0f).asComposePath(), Color.White.copy(alpha = 0.75f))
+                        if (p.size >= 6) drawPath(CollageRenderer.polyPath(FloatArray(p.size) { k -> p[k] * size.width }, 0f).asComposePath(), cellFill)
                     }
                     return@Canvas
                 }
                 CollageLayout.compute(t.root).cells.forEach { c ->
                     drawRect(
-                        Color.White.copy(alpha = 0.75f),
+                        cellFill,
                         topLeft = Offset(c.left * size.width + gap / 2, c.top * size.height + gap / 2),
                         size = androidx.compose.ui.geometry.Size(c.width * size.width - gap, c.height * size.height - gap),
                     )
@@ -520,43 +527,44 @@ private fun MyTemplates(state: CollageState, vm: CollageViewModel) {
     var version by remember { mutableStateOf(0) }
     var askName by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<CollageTemplate?>(null) }
+    val cellFill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
     val templates = remember(count, version) { store.list(count) }
 
     if (askName) {
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { askName = false },
-            title = { Text("Lưu bố cục hiện tại") },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, singleLine = true, label = { Text("Tên mẫu") }) },
+            title = { Text(stringResource(R.string.collage_save_layout)) },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, singleLine = true, label = { Text(stringResource(R.string.collage_template_name)) }) },
             confirmButton = {
                 TextButton(onClick = {
                     askName = false
                     val saved = runCatching { store.save(name, vm.state ?: state) }.isSuccess
-                    if (saved) version++ else Toast.makeText(context, "Không lưu được mẫu", Toast.LENGTH_SHORT).show()
-                }) { Text("Lưu") }
+                    if (saved) version++ else Toast.makeText(context, Strings.t(R.string.collage_template_save_failed), Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.collage_save_layout_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { askName = false }) { Text("Huỷ") } },
+            dismissButton = { TextButton(onClick = { askName = false }) { Text(stringResource(R.string.collage_cancel)) } },
         )
     }
     toDelete?.let { t ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Xoá mẫu \"${t.name}\"?") },
-            confirmButton = { TextButton(onClick = { store.delete(t.id); toDelete = null; version++ }) { Text("Xoá") } },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Huỷ") } },
+            title = { Text(stringResource(R.string.collage_delete_template, t.name)) },
+            confirmButton = { TextButton(onClick = { store.delete(t.id); toDelete = null; version++ }) { Text(stringResource(R.string.collage_delete)) } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.collage_cancel)) } },
         )
     }
 
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         // Saved templates only store a split tree, so polygon layouts cannot be kept there yet.
         if (state.poly != null) {
-            Text("Bố cục đa giác chưa lưu được vào Mẫu của tôi.", color = Color.White.copy(alpha = 0.7f))
+            Text(stringResource(R.string.collage_poly_unsaved), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
         } else {
-            OutlinedButton(onClick = { askName = true }) { Text("Lưu bố cục hiện tại") }
+            OutlinedButton(onClick = { askName = true }) { Text(stringResource(R.string.collage_save_layout)) }
         }
         Spacer(Modifier.size(8.dp))
         if (templates.isEmpty()) {
-            Text("Chưa có mẫu nào cho $count ảnh.", color = Color.White.copy(alpha = 0.7f))
+            Text(stringResource(R.string.collage_no_templates, count), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(templates, key = { it.id }) { t ->
@@ -571,13 +579,13 @@ private fun MyTemplates(state: CollageState, vm: CollageViewModel) {
                             val gap = 2.dp.toPx()
                             CollageLayout.compute(t.style.root).cells.forEach { c ->
                                 drawRect(
-                                    Color.White.copy(alpha = 0.75f),
+                                    cellFill,
                                     topLeft = Offset(c.left * size.width + gap / 2, c.top * size.height + gap / 2),
                                     size = androidx.compose.ui.geometry.Size(c.width * size.width - gap, c.height * size.height - gap),
                                 )
                             }
                         }
-                        Text(t.name, color = Color.White.copy(alpha = 0.7f), maxLines = 1, style = MaterialTheme.typography.labelSmall)
+                        Text(t.name, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f), maxLines = 1, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
