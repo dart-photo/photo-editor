@@ -26,6 +26,7 @@ data class EditState(
     val regions: List<MaskedRegion> = emptyList(),
     val cutout: CutoutState = CutoutState(),
     val bokeh: BokehState = BokehState(),
+    val face: FaceState = FaceState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -478,4 +479,37 @@ data class BokehState(
     val highlight: Float = 0.4f,
     /** Brush: "solid" keeps an area sharp, "eraser" forces blur; points SOURCE uv, width = fraction of the source short side. */
     val strokes: List<Stroke> = emptyList(),
+)
+
+/** Face pipeline edits (03): detected faces live in FaceStore under [dataId]; [edits] holds one entry per face index. */
+@Serializable
+data class FaceState(
+    /** FaceStore id of the detected faces (landmarks), null until detection has run. */
+    val dataId: String? = null,
+    val edits: List<FaceEdit> = emptyList(),
+)
+
+/** Per-face beauty and reshape values. All 0 = no change. */
+@Serializable
+data class FaceEdit(
+    /** Index into the detected faces (sorted left to right). */
+    val index: Int = 0,
+    /** Auto-beauty slider position 0..1 (03 §3.1); the values below hold what it set. */
+    val auto: Float = 0f,
+    // Skin and features, 0..1 (tone −1 darker/warmer .. 1 fairer).
+    val smooth: Float = 0f,
+    val even: Float = 0f,
+    val tone: Float = 0f,
+    val eyeBright: Float = 0f,
+    val darkCircles: Float = 0f,
+    val teeth: Float = 0f,
+    // Reshape, −1..1 (03 §3.4).
+    val slim: Float = 0f,
+    val jaw: Float = 0f,
+    val chin: Float = 0f,
+    val forehead: Float = 0f,
+    val eyeSize: Float = 0f,
+    val eyeDistance: Float = 0f,
+    val nose: Float = 0f,
+    val mouth: Float = 0f,
 )

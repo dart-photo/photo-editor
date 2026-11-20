@@ -27,6 +27,7 @@ class EditRenderer {
     @Volatile var bokehField: BokehField? = null
     // On-screen only: tint the area kept sharp while the bokeh brush is in use.
     @Volatile var showBokehMask: Boolean = false
+    @Volatile var faceRender: FaceRender? = null
 
     @Volatile private var bitmap: Bitmap? = null
     @Volatile private var bitmapVersion = 0
@@ -78,6 +79,8 @@ class EditRenderer {
         RegionUniforms.onContextCreated()
         CutoutUniforms.onContextCreated()
         BokehUniforms.onContextCreated()
+        FaceWarpUniforms.onContextCreated()
+        BeautyUniforms.onContextCreated()
     }
 
     fun drawToScreen(viewW: Int, viewH: Int) {
@@ -280,6 +283,8 @@ class EditRenderer {
         WheelUniforms.bind(::loc, s)
         CutoutUniforms.bind(::loc, s, cutoutMask, offscreen, showMask = showCutoutMask && !offscreen)
         BokehUniforms.bind(::loc, s, bokehField, offscreen, showMask = showBokehMask && !offscreen)
+        FaceWarpUniforms.bind(::loc, s, faceRender)
+        BeautyUniforms.bind(::loc, s, faceRender)
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glEnableVertexAttribArray(0)

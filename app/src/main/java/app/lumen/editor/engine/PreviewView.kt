@@ -51,6 +51,12 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun setFaceRender(render: FaceRender?) {
+        if (renderer.faceRender === render) return
+        renderer.faceRender = render
+        requestRender()
+    }
+
     fun setState(state: EditState, showFullCanvas: Boolean) {
         renderer.state = state
         renderer.showFullCanvas = showFullCanvas

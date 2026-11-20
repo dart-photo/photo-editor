@@ -45,6 +45,8 @@ class EditorViewModel(
     private val draftId: String,
     private val masks: MaskStore? = null,
     private val models: ModelRunner? = null,
+    private val faceDetector: app.lumen.editor.engine.ai.FaceDetector? = null,
+    private val faceStore: app.lumen.editor.data.FaceStore? = null,
 ) : ViewModel() {
 
     private var draft: Draft? = null
@@ -92,6 +94,19 @@ class EditorViewModel(
             }
         }
     }
+
+    /** Detected faces for state.face.dataId (null = detection has not run), and what the face shader blocks read. */
+    var faces by mutableStateOf<List<app.lumen.editor.engine.ai.Face>?>(null); private set
+    var faceRender by mutableStateOf<app.lumen.editor.engine.FaceRender?>(null); private set
+    var faceBusy by mutableStateOf(false); private set
+
+    /** Detects faces on the preview, saves them and records state.face (dataId + one FaceEdit per face) as one step (Task 1). */
+    fun detectFaces() {
+        error = "Chưa dùng được tính năng khuôn mặt"
+    }
+
+    /** Reloads faces for state.face.dataId and rebuilds [faceRender] when state.face changes (Task 1). */
+    private fun refreshFace() {}
 
     /** Bokeh field (BokehFieldMath.compose of the stored depth + subject masks) for the renderer; null until the model has run. */
     var bokehField by mutableStateOf<app.lumen.editor.engine.BokehField?>(null); private set
@@ -236,6 +251,7 @@ class EditorViewModel(
             refreshPreview()
             refreshCutout()
             refreshBokeh()
+            refreshFace()
         }
     }
 
@@ -243,6 +259,7 @@ class EditorViewModel(
         state = transform(state)
         refreshCutout()
         refreshBokeh()
+        refreshFace()
     }
 
     fun commit() {
@@ -268,6 +285,7 @@ class EditorViewModel(
         state = history.current
         refreshCutout()
         refreshBokeh()
+        refreshFace()
     }
 
     private val layerBitmaps = HashMap<String, Bitmap?>()
@@ -312,6 +330,7 @@ class EditorViewModel(
         refreshPreview()
         refreshCutout()
         refreshBokeh()
+        refreshFace()
         val d = draft ?: return
         // Keep every image a layer still uses next to the base photo so the draft stays self-contained.
         val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source }

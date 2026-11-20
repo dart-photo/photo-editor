@@ -48,7 +48,7 @@ android {
 
     // ONNX models are read whole from assets; storing them uncompressed avoids an inflate copy.
     androidResources {
-        noCompress += "onnx"
+        noCompress += listOf("onnx", "task")
     }
 }
 
@@ -66,6 +66,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // On-device inference for background removal (MIT).
     implementation(libs.onnxruntime.android)
+    implementation(libs.mediapipe.tasks.vision)
 
     testImplementation(libs.junit)
 }

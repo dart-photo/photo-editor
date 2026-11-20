@@ -277,10 +277,17 @@ vec3 regrade(vec3 s) {
     return clamp(mix(vec3(l), s, 1.0 + uSaturation), 0.0, 1.0);
 }
 
-// Applies the liquify field to an in-image source UV; clamped so dragged samples never leave the image.
+// >>> face warp block (batch 11 task 2): its uniforms (texture unit 11) and faceWarp only.
+// Source uv -> source uv: the reshape sliders, applied after the liquify field.
+vec2 faceWarp(vec2 u) {
+    return u;
+}
+// <<< face warp block
+
+// Applies the liquify field, then the face reshape, to an in-image source UV; clamped so samples never leave the image.
 vec2 warpUv(vec2 u) {
     if (uUseWarp) u = clamp(u + texture(uWarp, u).rg, vec2(0.0), vec2(1.0));
-    return u;
+    return clamp(faceWarp(u), vec2(0.0), vec2(1.0));
 }
 
 // Source UV for an output coordinate; clamped so shifted samples never read outside the image.
@@ -586,6 +593,16 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
 }
 // <<< bokeh block
 
+// >>> beauty block (batch 11 task 3): its uniforms (texture units 9, 10), gBeautyKeep and beautyFx only.
+// 1 = untouched, lower on smoothed skin; read by main to fade the detail passes, which would put the skin texture back.
+float gBeautyKeep = 1.0;
+
+// c = the source colour after bokeh, before any grading; uv = source uv.
+vec3 beautyFx(vec3 c, vec2 uv) {
+    return c;
+}
+// <<< beauty block
+
 // >>> cutout block (batch 9 task 2): its uniforms (texture unit 6) and cutoutFx only.
 // Final colour -> RGBA: new background behind the subject, outline, shadow; alpha < 1 only for a transparent background
 // (premultiplied when offscreen, checkerboard on screen). c: graded colour; uv: source uv (after warp); o: output coordinate.
@@ -822,7 +839,7 @@ void main() {
     // After the outside-image test, so the black fill of a rotated canvas is not pulled into the picture.
     uv = warpUv(uv);
 
-    vec3 c = lensTone(bokehFx(textureLod(uSrc, uv, 0.0).rgb, uv, o), uv);
+    vec3 c = lensTone(beautyFx(bokehFx(textureLod(uSrc, uv, 0.0).rgb, uv, o), uv), uv);
 
     if (uTexture != 0.0 || uClarity != 0.0 || uStructure != 0.0 || uDehaze != 0.0) {
         vec3 fine = textureLod(uSrc, uv, lodFor(0.004)).rgb;
@@ -842,14 +859,14 @@ void main() {
         // Soft-limit the coarse band so strong edges do not grow halos.
         dCoarse = dCoarse / (1.0 + 4.0 * abs(dCoarse));
         float midtone = 1.0 - abs(2.0 * l0 - 1.0) * 0.6;
-        c = clamp(c + (dFine * uTexture * 1.6 + dMid * uClarity * midtone + dCoarse * uStructure * 1.2) * gBokehKeep, 0.0, 1.0);
+        c = clamp(c + (dFine * uTexture * 1.6 + dMid * uClarity * midtone + dCoarse * uStructure * 1.2) * gBokehKeep * gBeautyKeep, 0.0, 1.0);
     }
 
     if (uSharpen > 0.0) {
         vec2 px = 1.0 / uSrcSize;
         vec3 blur = (textureLod(uSrc, uv + vec2(px.x, 0.0), 0.0).rgb + textureLod(uSrc, uv - vec2(px.x, 0.0), 0.0).rgb +
                      textureLod(uSrc, uv + vec2(0.0, px.y), 0.0).rgb + textureLod(uSrc, uv - vec2(0.0, px.y), 0.0).rgb) * 0.25;
-        c = clamp(c + (c - blur) * uSharpen * 1.5 * gBokehKeep, 0.0, 1.0);
+        c = clamp(c + (c - blur) * uSharpen * 1.5 * gBokehKeep * gBeautyKeep, 0.0, 1.0);
     }
 
     // Cover-up brush: runs after the detail passes (they would re-add the hidden detail) and before every colour step.

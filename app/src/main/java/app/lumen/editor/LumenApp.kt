@@ -3,11 +3,13 @@ package app.lumen.editor
 import android.app.Application
 import app.lumen.editor.data.CollageTemplateStore
 import app.lumen.editor.data.DraftStore
+import app.lumen.editor.data.FaceStore
 import app.lumen.editor.data.LutStore
 import app.lumen.editor.data.MaskStore
 import app.lumen.editor.data.PresetStore
 import app.lumen.editor.data.SettingsStore
 import app.lumen.editor.engine.Looks
+import app.lumen.editor.engine.ai.FaceDetector
 import app.lumen.editor.engine.ai.ModelRunner
 import java.io.File
 
@@ -20,6 +22,8 @@ class LumenApp : Application() {
     val masks: MaskStore by lazy { MaskStore(File(filesDir, "masks")) }
     // App-wide so the loaded model survives screen changes; it holds at most one session.
     val models: ModelRunner by lazy { ModelRunner(this) }
+    val faces: FaceStore by lazy { FaceStore(File(filesDir, "faces")) }
+    val faceDetector: FaceDetector by lazy { FaceDetector(this) }
 
     override fun onCreate() {
         super.onCreate()
