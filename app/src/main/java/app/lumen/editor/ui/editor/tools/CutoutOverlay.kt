@@ -27,7 +27,10 @@ import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.previewBox
 import kotlin.math.min
 
-/** Tints what is outside the mask and paints refine strokes with [brush] ("solid" adds, "eraser" removes). */
+/** Brush id stored on a stroke: unknown ids fall back to "solid" so a stray value never silently erases. */
+internal fun cutoutStrokeBrush(id: String) = if (id == "eraser" || id == "quick") id else "solid"
+
+/** Tints what is outside the mask and paints refine strokes with [brush] ("solid" adds, "quick" grows along colour and edges, "eraser" removes). */
 @Composable
 fun CutoutOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: Stroke, modifier: Modifier) {
     // Nothing to refine until the model has run; the shader tints the outside, so no mask is drawn here.
@@ -49,7 +52,7 @@ fun CutoutOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush:
                 if (box.width <= 0f || box.height <= 0f) return@awaitEachGesture
                 fun nx(px: Float) = (px - box.left) / box.width
                 fun ny(py: Float) = (py - box.top) / box.height
-                val base = brushNow.copy(brush = if (brushNow.brush == "eraser") "eraser" else "solid", points = emptyList())
+                val base = brushNow.copy(brush = cutoutStrokeBrush(brushNow.brush), points = emptyList())
                 var s = StrokeMath.append(base, nx(down.position.x), ny(down.position.y))
                 live = s
                 var cancelled = false
@@ -87,7 +90,11 @@ fun CutoutOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush:
                 i += 2
             }
             val dia = l.width * min(box.width, box.height)
-            val tint = if (l.brush == "eraser") Color.Red.copy(alpha = 0.4f) else Color(0xFF4CAF50).copy(alpha = 0.5f)
+            val tint = when (l.brush) {
+                "eraser" -> Color.Red.copy(alpha = 0.4f)
+                "quick" -> Color(0xFF29B6F6).copy(alpha = 0.5f)
+                else -> Color(0xFF4CAF50).copy(alpha = 0.5f)
+            }
             drawPath(path, tint, style = DrawStroke(width = dia, cap = StrokeCap.Round, join = StrokeJoin.Round))
             // Ring at the fingertip showing the brush size.
             val tip = Offset(box.left + l.points[l.points.size - 2] * box.width, box.top + l.points[l.points.size - 1] * box.height)
