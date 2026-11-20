@@ -38,6 +38,16 @@ import app.lumen.editor.ui.i18n.Strings
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.LumenApp
 import app.lumen.editor.data.ExportFormat
+import app.lumen.editor.data.ImportResult
+import app.lumen.editor.data.ModelPack
+import app.lumen.editor.data.ModelPacks
+import app.lumen.editor.ui.common.formatPackSize
+import app.lumen.editor.ui.common.openOfficialPage
+import app.lumen.editor.ui.common.packNameRes
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,6 +89,35 @@ fun SettingsScreen(onClose: () -> Unit) {
         }
     }
     LaunchedEffect(Unit) { refreshStorage() }
+
+    var installed by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var importing by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<ModelPack?>(null) }
+    suspend fun refreshPacks() {
+        installed = withContext(Dispatchers.IO) { ModelPacks.ALL.filter { app.modelStore.isInstalled(it) }.map { it.id }.toSet() }
+    }
+    LaunchedEffect(Unit) { refreshPacks() }
+    // Works without the editor: the file is hashed and copied off the main thread, then the result is toasted.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !importing) {
+            importing = true
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { context.contentResolver.openInputStream(uri)?.use { app.modelStore.import(it) } ?: ImportResult.Failed("?") }
+                        .getOrElse { ImportResult.Failed(it.message ?: "?") }
+                }
+                importing = false
+                refreshPacks()
+                val msg = when (result) {
+                    is ImportResult.Installed ->
+                        Strings.t(if (app.modelStore.isInstalled(result.pack)) R.string.core_model_installed else R.string.core_model_partial)
+                    ImportResult.Unknown -> Strings.t(R.string.core_model_unknown)
+                    is ImportResult.Failed -> Strings.t(R.string.core_model_failed, result.message)
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -129,6 +168,25 @@ fun SettingsScreen(onClose: () -> Unit) {
             }
         }) { Text(stringResource(R.string.home_clean_storage)) }
 
+        Section(stringResource(R.string.pack_settings_title))
+        Label(stringResource(R.string.pack_settings_note))
+        ModelPacks.ALL.forEach { pack ->
+            val isIn = pack.id in installed
+            Column(Modifier.fillMaxWidth()) {
+                Text(stringResource(packNameRes(pack.id)), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
+                Label(stringResource(if (isIn) R.string.pack_installed else R.string.pack_missing) + " · " + formatPackSize(pack.bytes) + " · " + pack.licence)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (!isIn) TextButton(onClick = { openOfficialPage(context, pack.sourceUrl) }) { Text(stringResource(R.string.pack_open_page)) }
+                    TextButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !importing) { Text(stringResource(R.string.pack_import)) }
+                    // Bundled files cannot be removed, so only a pack with an imported file offers Delete.
+                    if (pack.files.any { app.modelStore.file(it.name) != null }) {
+                        TextButton(onClick = { deleting = pack }) { Text(stringResource(R.string.pack_delete)) }
+                    }
+                }
+            }
+        }
+        if (importing) Label(stringResource(R.string.pack_importing))
+
         Section(stringResource(R.string.home_settings_language_section))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             LANGUAGE_LABELS.forEach { (code, labelRes) ->
@@ -146,6 +204,29 @@ fun SettingsScreen(onClose: () -> Unit) {
         Section(stringResource(R.string.home_settings_about_section))
         Label(stringResource(R.string.home_settings_version, versionName(context)))
         Label(stringResource(R.string.home_settings_offline))
+    }
+
+    deleting?.let { pack ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.pack_delete_title, stringResource(packNameRes(pack.id)))) },
+            text = { Text(stringResource(R.string.pack_delete_message, formatPackSize(pack.bytes))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = null
+                    scope.launch {
+                        withContext(Dispatchers.IO) { app.modelStore.delete(pack) }
+                        // Loaded sessions hold the old file; drop them so the next use asks for the pack again.
+                        app.hairSegmenter.close()
+                        app.poseDetector.close()
+                        app.models.close()
+                        refreshPacks()
+                        Toast.makeText(context, Strings.t(R.string.pack_deleted), Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text(stringResource(R.string.pack_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.core_cancel)) } },
+        )
     }
 }
 

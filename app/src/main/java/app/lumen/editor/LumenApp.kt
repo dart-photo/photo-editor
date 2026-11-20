@@ -27,8 +27,8 @@ class LumenApp : Application() {
     val patches: app.lumen.editor.data.PatchStore by lazy { app.lumen.editor.data.PatchStore(File(filesDir, "patches")) }
     val faces: FaceStore by lazy { FaceStore(File(filesDir, "faces")) }
     val faceDetector: FaceDetector by lazy { FaceDetector(this) }
-    val hairSegmenter: app.lumen.editor.engine.ai.HairSegmenter by lazy { app.lumen.editor.engine.ai.HairSegmenter(this) }
-    val poseDetector: app.lumen.editor.engine.ai.PoseDetector by lazy { app.lumen.editor.engine.ai.PoseDetector(this) }
+    val hairSegmenter: app.lumen.editor.engine.ai.HairSegmenter by lazy { app.lumen.editor.engine.ai.HairSegmenter(this, modelStore) }
+    val poseDetector: app.lumen.editor.engine.ai.PoseDetector by lazy { app.lumen.editor.engine.ai.PoseDetector(this, modelStore) }
 
     override fun onCreate() {
         super.onCreate()

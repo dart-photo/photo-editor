@@ -20,7 +20,12 @@ sealed interface ImportResult {
  * Where model files come from: bundled assets/models first, then imported files in [dir] (app-private). Import accepts any
  * known model file or a known pack zip, identified by SHA-256 only. Pure JVM except for [assets] (null in tests).
  */
-class ModelStore(private val dir: File, private val assets: AssetManager?) {
+class ModelStore(
+    private val dir: File,
+    private val assets: AssetManager?,
+    // Injectable so tests can use tiny packs instead of the real 25 MB files.
+    private val packs: List<ModelPack> = ModelPacks.ALL,
+) {
     private fun hasAsset(name: String): Boolean =
         assets?.let { a -> runCatching { a.open("models/$name").close(); true }.getOrDefault(false) } ?: false
 
@@ -46,12 +51,12 @@ class ModelStore(private val dir: File, private val assets: AssetManager?) {
         val tmp = File(dir, "import-${UUID.randomUUID()}.tmp")
         return try {
             val sha = copyHashing(input, tmp)
-            val match = ModelPacks.ALL.flatMap { p -> p.files.map { p to it } }.firstOrNull { it.second.sha256 == sha }
+            val match = packs.flatMap { p -> p.files.map { p to it } }.firstOrNull { it.second.sha256 == sha }
             if (match != null) {
                 moveInto(tmp, match.second.name)
                 return ImportResult.Installed(match.first, listOf(match.second.name))
             }
-            val zipPack = ModelPacks.ALL.firstOrNull { it.zipSha256 == sha }
+            val zipPack = packs.firstOrNull { it.zipSha256 == sha }
             if (zipPack != null) return installZip(tmp, zipPack)
             ImportResult.Unknown
         } catch (e: Exception) {
