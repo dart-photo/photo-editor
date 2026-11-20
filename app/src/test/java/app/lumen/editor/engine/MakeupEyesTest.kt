@@ -139,8 +139,9 @@ class MakeupEyesTest {
             for (k in 0..40) {
                 val x = ox + (ix - ox) * k / 40f
                 for (j in 0..16) {
-                    above += r.alpha(r.canvas.over, x, top - 0.01f - 0.0125f * j) / 255
-                    below += r.alpha(r.canvas.over, x, bottom + 0.03f + 0.0125f * j) / 255
+                    // Strands are anti-aliased, so count clearly visible pixels rather than fully opaque ones.
+                    if (r.alpha(r.canvas.over, x, top - 0.01f - 0.0125f * j) > 64) above++
+                    if (r.alpha(r.canvas.over, x, bottom + 0.03f + 0.0125f * j) > 64) below++
                 }
             }
             assertTrue("above @$a: $above", above > 10)

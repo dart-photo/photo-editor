@@ -35,7 +35,7 @@ object MakeupLook {
      */
     fun tint(c: FloatArray, col: FloatArray, a: Float): FloatArray {
         val l = luma(c)
-        val target = (l * (0.55f + 0.9f * luma(col))).coerceIn(0f, 1f)
+        val target = (l * (0.25f + 1.5f * luma(col)).coerceIn(0.3f, 1.15f)).coerceIn(0f, 1f)
         val t = setLum(col, target)
         return FloatArray(3) { c[it] + (t[it] - c[it]) * a }
     }

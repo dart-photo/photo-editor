@@ -347,12 +347,14 @@ object MakeupEyes {
             if (tail.first > 0f) {
                 val last = l.n - 1
                 val c = th(1f) / 2
-                var sx = l.x[last] + l.nx[last] * c
-                var sy = l.y[last] + l.ny[last] * c
+                val bx = l.x[last] + l.nx[last] * c
+                val by = l.y[last] + l.ny[last] * c
                 val ang = tail.second * PI.toFloat() / 180f
                 val dx = e.osign * cos(ang)
                 val dy = -sin(ang)
                 val len = tail.first * e.w
+                var sx = bx
+                var sy = by
                 val steps = 6
                 for (s in 0 until steps) {
                     val f0 = s.toFloat() / steps
@@ -362,10 +364,21 @@ object MakeupEyes {
                     seg(mask, sx, sy, ex, ey, max(0.75f, px(c * (1f - 0.75f * (f0 + f1) / 2))))
                     sx = ex; sy = ey
                 }
+                if (tail.second > 0f) {
+                    // Fill the notch between the lid line and an upswept tail, so the corner reads as one wing, not a V.
+                    val j = l.idx(0.75f)
+                    val cj = th(0.75f)
+                    poly(
+                        mask,
+                        floatArrayOf(l.x[j] + l.nx[j] * cj, bx + dx * 0.45f * len + l.nx[last] * c, bx),
+                        floatArrayOf(l.y[j] + l.ny[j] * cj, by + dy * 0.45f * len + l.ny[last] * c, by),
+                    )
+                }
             }
-            soft(mask, e, px(th(1f)) * 0.2f)
+            soft(mask, e, max(0.6f, px(th(1f)) * 0.2f))
             canvas.cut(mask, em)
-            canvas.paint(canvas.over, mask, argb, a)
+            // Liner and lashes read as grey at half alpha; they reach near-black well before full amount.
+            canvas.paint(canvas.over, mask, argb, sqrt(a))
             give(mask)
         }
 
@@ -431,8 +444,10 @@ object MakeupEyes {
                     }
                 }
             }
+            // Anti-alias only once strands are a few grid pixels thick; on a coarse grid a blur would smear them into a band.
+            soft(mask, e, rBase * 0.6f)
             canvas.cut(mask, em)
-            canvas.paint(canvas.over, mask, argb, a)
+            canvas.paint(canvas.over, mask, argb, sqrt(a))
             give(mask)
         }
 

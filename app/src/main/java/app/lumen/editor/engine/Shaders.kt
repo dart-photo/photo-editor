@@ -738,7 +738,7 @@ vec3 makeupFx(vec3 c, vec2 uv) {
     if (t.a > 0.004) {
         vec3 col = t.rgb / t.a;
         float l = dot(c, LUMA);
-        float target = clamp(l * (0.55 + 0.9 * dot(col, LUMA)), 0.0, 1.0);
+        float target = clamp(l * clamp(0.25 + 1.5 * dot(col, LUMA), 0.3, 1.15), 0.0, 1.0);
         c = mix(c, makeupSetLum(col, target), t.a);
     }
     vec4 g = texture(uMakeupLight, m);

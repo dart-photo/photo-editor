@@ -157,7 +157,10 @@ object MakeupFace {
                     else -> ell(m, ax, ay, 0.14f, 0.11f)
                 }
             }
-            c.paint(c.light, finishLight(m, 0f), col, 0.8f * amount(it))
+            // Soft light alone barely shows on fair skin; a light tint gives the cheek its colour.
+            val s = finishLight(m, 0f)
+            c.paint(c.tint, s, col, 0.3f * amount(it))
+            c.paint(c.light, s, col, 0.6f * amount(it))
         }
 
         fun contour(it: MakeupItem) {
@@ -226,7 +229,10 @@ object MakeupFace {
             }
             val soft = c.soften(m, 0.008f * fw)
             c.cut(soft, keepOut)
-            c.paint(c.tint, soft, color(it, MakeupCatalog.BROW_COLORS), 0.85f * amount(it))
+            // Tint alone turns half-covered skin a flat grey; soft light with the same colour darkens it warmly, like pencil.
+            val col = color(it, MakeupCatalog.BROW_COLORS)
+            c.paint(c.tint, soft, col, 0.7f * amount(it))
+            c.paint(c.light, soft, col, amount(it))
         }
 
         // Brow polygon: first half and reversed second half of the list make a ring (both edges run outer to inner).

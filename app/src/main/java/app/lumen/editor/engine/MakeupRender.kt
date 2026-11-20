@@ -151,7 +151,28 @@ class MakeupCanvas(
     fun soften(mask: FloatArray, radiusPx: Float): FloatArray {
         val r = radiusPx.roundToInt()
         if (r < 1) return mask.copyOf()
-        return SegmenterMath.boxMean(SegmenterMath.boxMean(mask, width, height, r), width, height, r)
+        // Only the part that holds anything, plus the reach of both passes: most items cover a small part of the grid.
+        var x0 = width; var y0 = height; var x1 = -1; var y1 = -1
+        for (y in 0 until height) {
+            val row = y * width
+            for (x in 0 until width) if (mask[row + x] > 0f) {
+                if (x < x0) x0 = x
+                if (x > x1) x1 = x
+                if (y < y0) y0 = y
+                y1 = y
+            }
+        }
+        val out = FloatArray(n)
+        if (x1 < 0) return out
+        x0 = max(0, x0 - 2 * r); y0 = max(0, y0 - 2 * r)
+        x1 = min(width - 1, x1 + 2 * r); y1 = min(height - 1, y1 + 2 * r)
+        val rw = x1 - x0 + 1
+        val rh = y1 - y0 + 1
+        val sub = FloatArray(rw * rh)
+        for (y in 0 until rh) System.arraycopy(mask, (y0 + y) * width + x0, sub, y * rw, rw)
+        val blurred = SegmenterMath.boxMean(SegmenterMath.boxMean(sub, rw, rh, r), rw, rh, r)
+        for (y in 0 until rh) System.arraycopy(blurred, y * rw, out, (y0 + y) * width + x0, rw)
+        return out
     }
 
     /** mask *= (1 − hole), in place. */
@@ -262,12 +283,17 @@ class MakeupCanvas(
 object MakeupBake {
     /** Longest side of the makeup grid. */
     const val MAX_SIDE = 1280
+    private const val MAX_UPSCALE = 4f
+    private const val FACE_PX = 420f
 
     /** Each face box grows by this fraction of its size on every side (lashes, brow tails, forehead highlight). */
     private const val FACE_MARGIN = 0.25f
 
-    /** Null when there is nothing to draw. [srcW] × [srcH] = source size in pixels (only proportions and the grid size depend on it). */
-    fun bake(faces: List<Face>, edits: List<FaceEdit>, strokes: List<MakeupStroke>, srcW: Int, srcH: Int): MakeupRender? {
+    /**
+     * Null when there is nothing to draw. [srcW] × [srcH] = source size in pixels (only proportions and the grid size depend on it).
+     * [detail] < 1 bakes a coarser grid (while a slider is dragged).
+     */
+    fun bake(faces: List<Face>, edits: List<FaceEdit>, strokes: List<MakeupStroke>, srcW: Int, srcH: Int, detail: Float = 1f): MakeupRender? {
         if (srcW <= 0 || srcH <= 0) return null
         val active = faces.withIndex().mapNotNull { (i, f) ->
             if (f.tooSmall) return@mapNotNull null
@@ -280,7 +306,12 @@ object MakeupBake {
         val box = box(active.map { it.first }, pen, srcW, srcH) ?: return null
         val bw = (box[2] - box[0]) * srcW
         val bh = (box[3] - box[1]) * srcH
-        val scale = min(1f, MAX_SIDE / max(bw, bh))
+        // Up to 4× the source: liner and lash strands are thinner than a source pixel on small photos. The widest face
+        // gets at most FACE_PX grid pixels: finer grids only cost bake time (every item makes several passes over the grid).
+        val widest = active.maxOfOrNull { (f, _) -> (f.right - f.left) * srcW } ?: 0f
+        var scale = min(MAX_UPSCALE, MAX_SIDE / max(bw, bh))
+        if (widest > 0f) scale = min(scale, FACE_PX / widest)
+        scale *= detail.coerceIn(0.1f, 1f)
         val w = max(1, (bw * scale).roundToInt())
         val h = max(1, (bh * scale).roundToInt())
         val aspect = srcW.toFloat() / srcH

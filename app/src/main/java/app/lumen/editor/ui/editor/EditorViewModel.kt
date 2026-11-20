@@ -194,12 +194,15 @@ class EditorViewModel(
     /** What the makeup block of the shader reads (per-face makeup + pen strokes); null when there is nothing to draw. */
     var makeupRender by mutableStateOf<MakeupRender?>(null); private set
     private var makeupFor: Pair<String?, Any>? = null
+    // True between a slider's first update and its commit: makeup bakes a coarser grid so dragging stays responsive.
+    private var makeupDraft = false
     private var makeupJob: Job? = null
 
     /** Rebakes [makeupRender] when per-face makeup or pen strokes change; cancels a stale bake like the face refresh. */
     private fun refreshMakeup() {
         val s = state
-        val key: Pair<String?, Any> = s.face.dataId to listOf(s.face.edits.map { it.index to it.makeup }, s.makeup)
+        val draft = makeupDraft
+        val key: Pair<String?, Any> = s.face.dataId to listOf(s.face.edits.map { it.index to it.makeup }, s.makeup, draft)
         if (key == makeupFor) return
         makeupFor = key
         makeupJob?.cancel()
@@ -217,7 +220,7 @@ class EditorViewModel(
                 return@launch
             }
             makeupRender = withContext(Dispatchers.Default) {
-                MakeupBake.bake(list, s.face.edits, s.makeup.strokes, photo.width, photo.height)
+                MakeupBake.bake(list, s.face.edits, s.makeup.strokes, photo.width, photo.height, if (draft) 0.5f else 1f)
             }
         }
     }
@@ -377,6 +380,7 @@ class EditorViewModel(
 
     fun update(transform: (EditState) -> EditState) {
         state = transform(state)
+        makeupDraft = true
         refreshCutout()
         refreshBokeh()
         refreshFace()
@@ -384,7 +388,9 @@ class EditorViewModel(
     }
 
     fun commit() {
+        makeupDraft = false
         if (history.commit(state)) afterChange()
+        refreshMakeup()
     }
 
     /** Update and commit in one step (buttons, chips). */
@@ -404,6 +410,7 @@ class EditorViewModel(
     /** Drops uncommitted slider movement (e.g. cancelled gesture). */
     fun revert() {
         state = history.current
+        makeupDraft = false
         refreshCutout()
         refreshBokeh()
         refreshFace()
