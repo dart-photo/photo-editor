@@ -32,6 +32,8 @@ class EditRenderer {
     @Volatile var hairField: HairField? = null
     /** Body reshape displacement (BodyWarp layout), added to the liquify field; null = none. */
     @Volatile var bodyWarp: FloatArray? = null
+    /** Screen background around the photo (follows the app theme). */
+    @Volatile var clearRgb: FloatArray = floatArrayOf(0.07f, 0.07f, 0.08f)
     // On-screen only: tint the hair while the hair brush is in use.
     @Volatile var showHairMask: Boolean = false
 
@@ -96,7 +98,7 @@ class EditRenderer {
     fun drawToScreen(viewW: Int, viewH: Int) {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, viewW, viewH)
-        GLES30.glClearColor(0.07f, 0.07f, 0.08f, 1f)
+        GLES30.glClearColor(clearRgb[0], clearRgb[1], clearRgb[2], 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         if (!syncSource()) return
         val s = state

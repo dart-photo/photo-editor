@@ -18,6 +18,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +44,28 @@ private sealed interface Screen {
     data class Collage(val draftId: String) : Screen
     data class Batch(val paths: List<String>) : Screen
 }
+
+/** Screen <-> a list of strings: kind first, then the screen's arguments. */
+private val ScreenSaver = Saver<Screen, List<String>>(
+    save = { s ->
+        when (s) {
+            Screen.Home -> listOf("home")
+            Screen.Settings -> listOf("settings")
+            is Screen.Editor -> listOf("editor", s.draftId, s.tool ?: "")
+            is Screen.Collage -> listOf("collage", s.draftId)
+            is Screen.Batch -> listOf("batch") + s.paths
+        }
+    },
+    restore = { l ->
+        when (l.firstOrNull()) {
+            "settings" -> Screen.Settings
+            "editor" -> Screen.Editor(l[1], l.getOrNull(2)?.takeIf { it.isNotEmpty() })
+            "collage" -> Screen.Collage(l[1])
+            "batch" -> Screen.Batch(l.drop(1))
+            else -> Screen.Home
+        }
+    },
+)
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
@@ -83,7 +107,8 @@ private val LIGHT_COLORS = lightColorScheme(
 
 @Composable
 private fun AppRoot(store: DraftStore) {
-    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    // Saveable so a language / theme change (activity recreate) or process restore returns to the same screen.
+    var screen by rememberSaveable(stateSaver = ScreenSaver) { mutableStateOf<Screen>(Screen.Home) }
     when (val s = screen) {
         Screen.Home -> HomeScreen(
             store = store,

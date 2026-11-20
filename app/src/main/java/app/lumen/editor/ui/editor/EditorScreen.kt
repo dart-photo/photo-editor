@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
@@ -246,6 +247,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             TextButton(onClick = { askExport = true }, enabled = !busy && preview != null) { Text(stringResource(R.string.core_save_photo)) }
         }
 
+        val clearArgb = MaterialTheme.colorScheme.background.toArgb()
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(
                 factory = { previewView },
@@ -254,6 +256,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                     v.setBokehField(vm.bokehField, visible = tool == Tool.Bokeh && bokehBrush != null)
                     v.setFaceRender(vm.faceRender)
                     v.setMakeupRender(vm.makeupRender)
+                    v.setClearColor(clearArgb)
                     v.setBodyWarp(vm.bodyWarp)
                     v.setHairField(vm.hairField, visible = tool == Tool.Hair && hairBrush != null)
                     v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop)

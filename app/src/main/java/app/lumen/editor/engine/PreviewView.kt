@@ -57,6 +57,13 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun setClearColor(argb: Int) {
+        val rgb = floatArrayOf(((argb shr 16) and 255) / 255f, ((argb shr 8) and 255) / 255f, (argb and 255) / 255f)
+        if (renderer.clearRgb.contentEquals(rgb)) return
+        renderer.clearRgb = rgb
+        requestRender()
+    }
+
     fun setBodyWarp(field: FloatArray?) {
         if (renderer.bodyWarp === field) return
         renderer.bodyWarp = field
