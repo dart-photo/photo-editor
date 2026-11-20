@@ -47,7 +47,7 @@ object CutoutLook {
     fun needsAlpha(c: CutoutState): Boolean = c.background == "transparent"
 
     /** Outline width as a fraction of the output short side at slider value 1 (both outlines). */
-    const val OUTLINE_SCALE = 0.04f
+    const val OUTLINE_SCALE = 0.02f
 
     fun styleIndex(style: String): Int = STYLES.indexOf(style).coerceAtLeast(0)
 

@@ -911,8 +911,8 @@ vec4 cutoutFx(vec3 c, vec2 uv, vec2 o) {
         float g = textureLod(uCutoutMask, uv, 0.0).g;
         float d = g > 0.999 ? 1e6 : g * CUT_DIST_MAX * uCutoutShort / pxScale;
         int style = int(uOutlineP.x + 0.5);
-        float w1 = uOutlineW * 0.04 * outShort;
-        float w2 = uOutlineP.y * 0.04 * outShort;
+        float w1 = uOutlineW * 0.02 * outShort;  // 0.02: the width old drafts were drawn with
+        float w2 = uOutlineP.y * 0.02 * outShort;
         float gap = style == 3 ? 0.15 * w1 : 0.0;
         float inv = 1.0 - a;
         if (w2 > 0.0 && d > 0.0) {
