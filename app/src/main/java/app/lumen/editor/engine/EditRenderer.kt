@@ -28,6 +28,7 @@ class EditRenderer {
     // On-screen only: tint the area kept sharp while the bokeh brush is in use.
     @Volatile var showBokehMask: Boolean = false
     @Volatile var faceRender: FaceRender? = null
+    @Volatile var makeupRender: MakeupRender? = null
 
     @Volatile private var bitmap: Bitmap? = null
     @Volatile private var bitmapVersion = 0
@@ -81,6 +82,7 @@ class EditRenderer {
         BokehUniforms.onContextCreated()
         FaceWarpUniforms.onContextCreated()
         BeautyUniforms.onContextCreated()
+        MakeupUniforms.onContextCreated()
     }
 
     fun drawToScreen(viewW: Int, viewH: Int) {
@@ -285,6 +287,7 @@ class EditRenderer {
         BokehUniforms.bind(::loc, s, bokehField, offscreen, showMask = showBokehMask && !offscreen)
         FaceWarpUniforms.bind(::loc, s, faceRender)
         BeautyUniforms.bind(::loc, s, faceRender)
+        MakeupUniforms.bind(::loc, s, makeupRender)
 
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glEnableVertexAttribArray(0)

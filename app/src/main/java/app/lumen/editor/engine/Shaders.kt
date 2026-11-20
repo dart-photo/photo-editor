@@ -705,6 +705,50 @@ vec3 beautyFx(vec3 c, vec2 uv) {
 }
 // <<< beauty block
 
+// >>> makeup block (batch 12): its uniforms (texture units 12, 13, 14) and makeupFx only. Mirrors MakeupLook.
+// Three premultiplied RGBA8 layers over the box uMakeupBox (l, t, r, b in source uv), see MakeupRender:
+// tint = hue/saturation with the pixel's own light and shade, light = soft light, over = normal alpha on top.
+uniform bool uMakeupOn;                 // false: no makeup render or nothing to draw -> makeupFx returns c
+uniform vec4 uMakeupBox;
+uniform highp sampler2D uMakeupTint;    // unit 12
+uniform highp sampler2D uMakeupLight;   // unit 13
+uniform highp sampler2D uMakeupOver;    // unit 14
+
+vec3 makeupSetLum(vec3 col, float l) {
+    vec3 c = col + vec3(l - dot(col, LUMA));
+    float ll = dot(c, LUMA);
+    float n = min(c.r, min(c.g, c.b));
+    float x = max(c.r, max(c.g, c.b));
+    if (n < 0.0) c = vec3(ll) + (c - vec3(ll)) * ll / (ll - n);
+    if (x > 1.0) c = vec3(ll) + (c - vec3(ll)) * (1.0 - ll) / (x - ll);
+    return c;
+}
+
+vec3 makeupSoftLight(vec3 b, vec3 s) {
+    vec3 d = mix(sqrt(b), ((16.0 * b - 12.0) * b + 4.0) * b, step(b, vec3(0.25)));
+    return mix(b - (1.0 - 2.0 * s) * b * (1.0 - b), b + (2.0 * s - 1.0) * (d - b), step(vec3(0.5), s));
+}
+
+// c = colour after beauty and the detail passes, before the cover-up brush and every colour step; uv = source uv.
+vec3 makeupFx(vec3 c, vec2 uv) {
+    if (!uMakeupOn) return c;
+    vec2 m = (uv - uMakeupBox.xy) / max(uMakeupBox.zw - uMakeupBox.xy, vec2(0.000001));
+    if (any(lessThan(m, vec2(0.0))) || any(greaterThan(m, vec2(1.0)))) return c;
+    vec4 t = texture(uMakeupTint, m);
+    if (t.a > 0.004) {
+        vec3 col = t.rgb / t.a;
+        float l = dot(c, LUMA);
+        float target = clamp(l * (0.55 + 0.9 * dot(col, LUMA)), 0.0, 1.0);
+        c = mix(c, makeupSetLum(col, target), t.a);
+    }
+    vec4 g = texture(uMakeupLight, m);
+    if (g.a > 0.004) c = mix(c, makeupSoftLight(c, clamp(g.rgb / g.a, 0.0, 1.0)), g.a);
+    vec4 o = texture(uMakeupOver, m);
+    if (o.a > 0.004) c = o.rgb + c * (1.0 - o.a);
+    return clamp(c, 0.0, 1.0);
+}
+// <<< makeup block
+
 // >>> cutout block (batch 9 task 2): its uniforms (texture unit 6) and cutoutFx only.
 // Final colour -> RGBA: new background behind the subject, outline, shadow; alpha < 1 only for a transparent background
 // (premultiplied when offscreen, checkerboard on screen). c: graded colour; uv: source uv (after warp); o: output coordinate.
@@ -970,6 +1014,9 @@ void main() {
                      textureLod(uSrc, uv + vec2(0.0, px.y), 0.0).rgb + textureLod(uSrc, uv - vec2(0.0, px.y), 0.0).rgb) * 0.25;
         c = clamp(c + (c - blur) * uSharpen * 1.5 * gBokehKeep * gBeautyKeep, 0.0, 1.0);
     }
+
+    // Makeup after the detail passes, which would otherwise sharpen the painted colour a second time.
+    c = makeupFx(c, uv);
 
     // Cover-up brush: runs after the detail passes (they would re-add the hidden detail) and before every colour step.
     if (uUseMosaic) {

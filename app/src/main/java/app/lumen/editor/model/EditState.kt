@@ -27,6 +27,7 @@ data class EditState(
     val cutout: CutoutState = CutoutState(),
     val bokeh: BokehState = BokehState(),
     val face: FaceState = FaceState(),
+    val makeup: MakeupState = MakeupState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -512,4 +513,6 @@ data class FaceEdit(
     val eyeDistance: Float = 0f,
     val nose: Float = 0f,
     val mouth: Float = 0f,
+    /** Makeup of this face (04 §4.1); baked separately from the beauty masks. */
+    val makeup: Makeup = Makeup(),
 )

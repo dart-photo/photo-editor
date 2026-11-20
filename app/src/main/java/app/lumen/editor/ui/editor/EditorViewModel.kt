@@ -36,6 +36,10 @@ import kotlinx.coroutines.withContext
 import app.lumen.editor.engine.FaceMasks
 import app.lumen.editor.engine.FaceRender
 import app.lumen.editor.engine.FaceWarp
+import app.lumen.editor.engine.MakeupBake
+import app.lumen.editor.engine.MakeupLook
+import app.lumen.editor.engine.MakeupRender
+import app.lumen.editor.model.Makeup
 import app.lumen.editor.engine.ai.Face
 import app.lumen.editor.model.FaceEdit
 import app.lumen.editor.model.FaceState
@@ -147,7 +151,8 @@ class EditorViewModel(
 
     /** Reloads faces for state.face.dataId and rebuilds [faceRender] when state.face changes; cancels a stale bake like the bokeh refresh. */
     private fun refreshFace() {
-        val f = state.face
+        // Makeup has its own bake (refreshMakeup), so a makeup change does not redo the masks.
+        val f = state.face.let { it.copy(edits = it.edits.map { e -> e.copy(makeup = Makeup()) }) }
         if (f == faceFor) return
         faceFor = f
         faceJob?.cancel()
@@ -181,6 +186,37 @@ class EditorViewModel(
             faceRender = withContext(Dispatchers.Default) {
                 val (a, b) = FaceMasks.bake(list, f.edits, gw, gh)
                 FaceRender(gw, gh, a, b, FaceWarp.primitives(list, f.edits, aspect))
+            }
+        }
+    }
+
+    /** What the makeup block of the shader reads (per-face makeup + pen strokes); null when there is nothing to draw. */
+    var makeupRender by mutableStateOf<MakeupRender?>(null); private set
+    private var makeupFor: Pair<String?, Any>? = null
+    private var makeupJob: Job? = null
+
+    /** Rebakes [makeupRender] when per-face makeup or pen strokes change; cancels a stale bake like the face refresh. */
+    private fun refreshMakeup() {
+        val s = state
+        val key: Pair<String?, Any> = s.face.dataId to listOf(s.face.edits.map { it.index to it.makeup }, s.makeup)
+        if (key == makeupFor) return
+        makeupFor = key
+        makeupJob?.cancel()
+        if (!MakeupLook.isActive(s)) {
+            makeupRender = null
+            return
+        }
+        makeupJob = viewModelScope.launch {
+            val id = s.face.dataId
+            val list = if (id == null) emptyList() else faceCache?.takeIf { it.first == id }?.second
+                ?: withContext(Dispatchers.IO) { faceStore?.load(id) }?.also { faceCache = id to it } ?: emptyList()
+            val photo = preview
+            if (photo == null) {
+                makeupRender = null
+                return@launch
+            }
+            makeupRender = withContext(Dispatchers.Default) {
+                MakeupBake.bake(list, s.face.edits, s.makeup.strokes, photo.width, photo.height)
             }
         }
     }
@@ -334,6 +370,7 @@ class EditorViewModel(
             refreshCutout()
             refreshBokeh()
             refreshFace()
+            refreshMakeup()
         }
     }
 
@@ -342,6 +379,7 @@ class EditorViewModel(
         refreshCutout()
         refreshBokeh()
         refreshFace()
+        refreshMakeup()
     }
 
     fun commit() {
@@ -368,6 +406,7 @@ class EditorViewModel(
         refreshCutout()
         refreshBokeh()
         refreshFace()
+        refreshMakeup()
     }
 
     private val layerBitmaps = HashMap<String, Bitmap?>()
@@ -413,6 +452,7 @@ class EditorViewModel(
         refreshCutout()
         refreshBokeh()
         refreshFace()
+        refreshMakeup()
         val d = draft ?: return
         // Keep every image a layer still uses next to the base photo so the draft stays self-contained.
         val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source }

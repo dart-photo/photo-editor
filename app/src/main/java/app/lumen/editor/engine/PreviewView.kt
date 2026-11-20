@@ -57,6 +57,12 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun setMakeupRender(render: MakeupRender?) {
+        if (renderer.makeupRender === render) return
+        renderer.makeupRender = render
+        requestRender()
+    }
+
     fun setState(state: EditState, showFullCanvas: Boolean) {
         renderer.state = state
         renderer.showFullCanvas = showFullCanvas
