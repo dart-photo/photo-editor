@@ -2,18 +2,103 @@ package app.lumen.editor.engine.ai
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.google.mediapipe.framework.image.BitmapImageBuilder
+import com.google.mediapipe.framework.image.ByteBufferExtractor
+import com.google.mediapipe.tasks.core.BaseOptions
+import com.google.mediapipe.tasks.vision.core.RunningMode
+import com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.nio.ByteOrder
+import kotlin.math.min
 
 /**
  * Hair mask with MediaPipe Multiclass Selfie Segmentation (assets/models/selfie_multiclass_256x256.tflite, class 1 = hair),
- * refined against the photo so single strands survive. Filled in by batch 13 task 1.
+ * refined against the photo so single strands survive. Runs fully on the device.
  */
 class HairSegmenter(context: Context) {
-    @Suppress("unused")
     private val appContext = context.applicationContext
+    private val lock = Mutex()
+    private var segmenter: ImageSegmenter? = null
 
     /** Refined hair mask laid out like [source] (long side ≤ 1024); all zero when there is no hair. Runs off the main thread. */
-    @Suppress("UNUSED_PARAMETER", "RedundantSuspendModifier")
-    suspend fun segment(source: Bitmap): Mask = throw UnsupportedOperationException("batch 13 task 1")
+    suspend fun segment(source: Bitmap): Mask = withContext(Dispatchers.Default) {
+        lock.withLock {
+            val model = segmenter ?: create().also { segmenter = it }
+            // MediaPipe wants ARGB_8888; convert (and later recycle) a copy of anything else.
+            val argb = if (source.config == Bitmap.Config.ARGB_8888) source else source.copy(Bitmap.Config.ARGB_8888, false)
+            try {
+                val (conf, cw, ch) = hairConfidence(model, argb)
+                val (small, gw, gh) = HairMath.downscale(conf, cw, ch, HairMath.MAX_SIDE)
+                // No pixel the model believes in: skip the refine and return the honest empty mask.
+                if (small.none { it > 0.02f }) return@withLock Mask(gw, gh, ByteArray(gw * gh))
+                Mask(gw, gh, HairMath.refine(small, lumaOn(argb, gw, gh), gw, gh))
+            } finally {
+                if (argb !== source) argb.recycle()
+            }
+        }
+    }
 
-    fun close() {}
+    /** Class 1 of the six confidence masks: float32 planes of the INPUT's size (the task resizes back), row-major, 0..1. */
+    private fun hairConfidence(model: ImageSegmenter, image: Bitmap): Triple<FloatArray, Int, Int> {
+        val input = BitmapImageBuilder(image).build()
+        try {
+            val result = model.segment(input)
+            val masks = result.confidenceMasks().orElse(null)
+            try {
+                if (masks == null || masks.size <= HAIR_CLASS) {
+                    return Triple(FloatArray(image.width * image.height), image.width, image.height)
+                }
+                val m = masks[HAIR_CLASS]
+                val w = m.width
+                val h = m.height
+                val buf = ByteBufferExtractor.extract(m).asReadOnlyBuffer().order(ByteOrder.nativeOrder()).asFloatBuffer()
+                val out = FloatArray(w * h)
+                buf.position(0)
+                buf.get(out, 0, min(out.size, buf.remaining()))
+                for (i in out.indices) out[i] = if (out[i].isNaN()) 0f else out[i].coerceIn(0f, 1f)
+                return Triple(out, w, h)
+            } finally {
+                masks?.forEach { it.close() }
+            }
+        } finally {
+            input.close()
+        }
+    }
+
+    private fun lumaOn(source: Bitmap, gw: Int, gh: Int): FloatArray {
+        val guide = if (gw == source.width && gh == source.height) source else Bitmap.createScaledBitmap(source, gw, gh, true)
+        try {
+            val px = IntArray(gw * gh)
+            guide.getPixels(px, 0, gw, 0, 0, gw, gh)
+            return FloatArray(gw * gh) {
+                val p = px[it]
+                (0.299f * ((p shr 16) and 255) + 0.587f * ((p shr 8) and 255) + 0.114f * (p and 255)) / 255f
+            }
+        } finally {
+            if (guide !== source) guide.recycle()
+        }
+    }
+
+    private fun create(): ImageSegmenter {
+        val options = ImageSegmenter.ImageSegmenterOptions.builder()
+            .setBaseOptions(BaseOptions.builder().setModelAssetPath("models/selfie_multiclass_256x256.tflite").build())
+            .setRunningMode(RunningMode.IMAGE)
+            .setOutputConfidenceMasks(true)
+            .setOutputCategoryMask(false)
+            .build()
+        return ImageSegmenter.createFromOptions(appContext, options)
+    }
+
+    fun close() {
+        segmenter?.close()
+        segmenter = null
+    }
+
+    private companion object {
+        /** Multiclass selfie classes: 0 background, 1 hair, 2 body skin, 3 face skin, 4 clothes, 5 others. */
+        const val HAIR_CLASS = 1
+    }
 }
