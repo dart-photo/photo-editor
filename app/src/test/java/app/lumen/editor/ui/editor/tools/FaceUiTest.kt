@@ -3,6 +3,8 @@ package app.lumen.editor.ui.editor.tools
 import app.lumen.editor.engine.ai.Face
 import app.lumen.editor.model.CropState
 import app.lumen.editor.model.FaceEdit
+import app.lumen.editor.model.Makeup
+import app.lumen.editor.model.MakeupItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,6 +37,21 @@ class FaceUiTest {
         assertEquals(0.3f, autoBeauty(FaceEdit(), 0.5f).smooth, 1e-6f)
         assertEquals(0.6f, autoBeauty(FaceEdit(), 7f).smooth, 1e-6f)
         assertEquals(0f, autoBeauty(FaceEdit(), Float.NaN).smooth, 0f)
+    }
+
+    @Test fun autoBeautyKeepsMakeup() {
+        val mk = Makeup(lips = MakeupItem(amount = 0.5f), look = "sweet")
+        assertEquals(mk, autoBeauty(FaceEdit(index = 1, makeup = mk), 0.7f).makeup)
+        assertEquals(mk, autoBeauty(FaceEdit(index = 1, makeup = mk), 0f).makeup)
+    }
+
+    @Test fun applyToAllKeepsEachTargetsMakeup() {
+        val a = Makeup(lips = MakeupItem(amount = 0.2f))
+        val b = Makeup(blush = MakeupItem(amount = 0.9f))
+        val edits = listOf(FaceEdit(index = 0, makeup = a), FaceEdit(index = 1, makeup = b), FaceEdit(index = 2))
+        val out = applyToAll(edits, FaceEdit(index = 0, smooth = 0.5f, makeup = Makeup(lips = MakeupItem(amount = 1f))))
+        assertEquals(listOf(a, b, Makeup()), out.map { it.makeup })
+        assertTrue(out.all { it.smooth == 0.5f })
     }
 
     @Test fun applyToAllKeepsIndex() {

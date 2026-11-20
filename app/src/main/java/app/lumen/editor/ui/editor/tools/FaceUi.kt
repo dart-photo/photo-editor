@@ -25,12 +25,14 @@ internal fun autoBeauty(e: FaceEdit, level: Float): FaceEdit {
         teeth = 0.3f * l,
         slim = 0.25f * l,
         eyeSize = 0.2f * l,
+        // Makeup has its own tool; the auto beauty slider must not wipe it.
+        makeup = e.makeup,
     )
 }
 
-/** Copies every value of [from] (not index) onto each edit — "Áp cho tất cả". */
+/** Copies every beauty value of [from] (not index, not makeup: that has its own "Áp cho tất cả") onto each edit. */
 internal fun applyToAll(edits: List<FaceEdit>, from: FaceEdit): List<FaceEdit> =
-    edits.map { from.copy(index = it.index) }
+    edits.map { from.copy(index = it.index, makeup = it.makeup) }
 
 /** Replaces the edit with [index] (adds it if missing). */
 internal fun withEdit(edits: List<FaceEdit>, index: Int, transform: (FaceEdit) -> FaceEdit): List<FaceEdit> {

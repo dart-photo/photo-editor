@@ -66,6 +66,9 @@ import app.lumen.editor.ui.editor.tools.BokehPanel
 import app.lumen.editor.ui.editor.tools.CloneOverlay
 import app.lumen.editor.ui.editor.tools.FaceOverlay
 import app.lumen.editor.ui.editor.tools.FacePanel
+import app.lumen.editor.ui.editor.tools.MakeupOverlay
+import app.lumen.editor.ui.editor.tools.MakeupPanel
+import app.lumen.editor.ui.editor.tools.MakeupUi
 import app.lumen.editor.ui.editor.tools.ClonePanel
 import app.lumen.editor.ui.editor.tools.CurvesPanel
 import app.lumen.editor.ui.editor.tools.EffectPanel
@@ -101,7 +104,7 @@ import kotlinx.coroutines.launch
 private enum class Tool(val label: String) {
     Crop("Cắt"), Adjust("Chỉnh"), Curves("Đường cong"), Color("Màu"), Selective("Màu chọn"),
     Local("Cục bộ"), Filter("Bộ lọc"), Layers("Chữ & ảnh"), Paint("Vẽ"), Mosaic("Che"), Effect("Hiệu ứng"), Frame("Khung"), Liquify("Hoá lỏng"), Reshape("Chỉnh dáng"), Clone("Sao chép"),
-    LightFx("Hiệu ứng sáng"), Lens("Ống kính"), Stretch("Kéo dài"), Region("Vùng"), Cutout("Tách nền"), Bokeh("Xoá phông"), Face("Khuôn mặt"),
+    LightFx("Hiệu ứng sáng"), Lens("Ống kính"), Stretch("Kéo dài"), Region("Vùng"), Cutout("Tách nền"), Bokeh("Xoá phông"), Face("Khuôn mặt"), Makeup("Trang điểm"),
 }
 
 private const val THUMB_SIDE = 360
@@ -128,6 +131,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     // null = tap to focus; a stroke = paint keep-sharp / force-blur areas.
     var bokehBrush by remember { mutableStateOf<Stroke?>(null) }
     var faceSelected by remember { mutableStateOf(0) }
+    // Shared by the makeup panel and overlay: group, pen, selected mole, eyedropper.
+    var makeupUi by remember { mutableStateOf(MakeupUi()) }
     var menuOpen by remember { mutableStateOf(false) }
     var comparing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -239,7 +244,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 modifier = Modifier.fillMaxSize(),
             )
             if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && tool != Tool.Liquify && tool != Tool.Reshape && tool != Tool.Clone &&
-                tool != Tool.LightFx && tool != Tool.Stretch && tool != Tool.Region && tool != Tool.Cutout && tool != Tool.Bokeh && tool != Tool.Face && !picking
+                tool != Tool.LightFx && tool != Tool.Stretch && tool != Tool.Region && tool != Tool.Cutout && tool != Tool.Bokeh && tool != Tool.Face && tool != Tool.Makeup && !picking
             ) {
                 // Press and hold to compare with the original.
                 Box(
@@ -274,6 +279,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 if (tool == Tool.Cutout) CutoutOverlay(state, vm, preview, cutoutBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Bokeh) BokehOverlay(state, vm, preview, bokehBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Face) FaceOverlay(state, vm, preview, faceSelected, onSelect = { faceSelected = it }, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
+                if (tool == Tool.Makeup) MakeupOverlay(state, vm, preview, makeupUi, onUi = { makeupUi = it }, selected = faceSelected, onSelect = { faceSelected = it }, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Region) RegionOverlay(state, vm, preview, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Clone) CloneOverlay(state, vm, preview, cloneBrush, onBrush = { cloneBrush = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Local || (tool == Tool.Selective && picking)) {
@@ -313,6 +319,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Cutout -> CutoutPanel(state, vm, cutoutBrush, onBrush = { cutoutBrush = it })
             Tool.Bokeh -> BokehPanel(state, vm, bokehBrush, onBrush = { bokehBrush = it })
             Tool.Face -> FacePanel(state, vm, faceSelected, onSelect = { faceSelected = it })
+            Tool.Makeup -> MakeupPanel(state, vm, makeupUi, onUi = { makeupUi = it }, selected = faceSelected, onSelect = { faceSelected = it })
             Tool.Region -> RegionPanel(state, vm, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, onBrush = { regionBrush = it })
         }
 
