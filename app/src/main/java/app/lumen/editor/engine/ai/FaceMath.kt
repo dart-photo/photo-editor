@@ -3,6 +3,7 @@ package app.lumen.editor.engine.ai
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Pure face helpers: MediaPipe landmark index groups, detector output clean-up, polygon fill. No Android types, so it runs in unit tests. */
 object FaceMath {
@@ -34,6 +35,50 @@ object FaceMath {
             val small = min((r - l) * imageW, (b - t) * imageH) < MIN_FACE_PX
             Face(p, l, t, r, b, small)
         }.sortedBy { it.left + it.right }
+
+    /**
+     * Overlapping crops (x, y, width, height in pixels) for a 2×2 and a 3×3 grid, each crop 1.5× the grid step so a face
+     * cut by one crop sits whole in its neighbour. Small faces are found in crops because the detector looks at a 128 px view.
+     */
+    fun tiles(w: Int, h: Int): List<IntArray> {
+        val out = ArrayList<IntArray>()
+        for (n in 2..3) {
+            val tw = min(w, (w * 1.5f / n).roundToInt()).coerceAtLeast(1)
+            val th = min(h, (h * 1.5f / n).roundToInt()).coerceAtLeast(1)
+            for (j in 0 until n) for (i in 0 until n) {
+                out += intArrayOf(((w - tw) * i / (n - 1f)).roundToInt(), ((h - th) * j / (n - 1f)).roundToInt(), tw, th)
+            }
+        }
+        return out
+    }
+
+    /** Landmarks found in [tile] (uv of the crop) mapped to uv of the whole w×h image; null when the face touches a crop edge that is not an image edge (it is cut off there). */
+    fun fromTile(p: FloatArray, tile: IntArray, w: Int, h: Int): FloatArray? {
+        var l = 1f; var t = 1f; var r = 0f; var b = 0f
+        for (i in 0 until p.size / 2) { l = min(l, p[i * 2]); r = max(r, p[i * 2]); t = min(t, p[i * 2 + 1]); b = max(b, p[i * 2 + 1]) }
+        val m = 0.01f
+        if ((l < m && tile[0] > 0) || (t < m && tile[1] > 0) || (r > 1 - m && tile[0] + tile[2] < w) || (b > 1 - m && tile[1] + tile[3] < h)) return null
+        return FloatArray(p.size) { k -> if (k % 2 == 0) (tile[0] + p[k] * tile[2]) / w else (tile[1] + p[k] * tile[3]) / h }
+    }
+
+    /** Drops later candidates that are the same face as an earlier one (box overlap > 30 % of the smaller box). */
+    fun dedupe(cands: List<FloatArray>): List<FloatArray> {
+        val kept = ArrayList<FloatArray>()
+        val boxes = ArrayList<FloatArray>()
+        for (p in cands) {
+            var l = Float.MAX_VALUE; var t = Float.MAX_VALUE; var r = -Float.MAX_VALUE; var b = -Float.MAX_VALUE
+            for (i in 0 until p.size / 2) { l = min(l, p[i * 2]); r = max(r, p[i * 2]); t = min(t, p[i * 2 + 1]); b = max(b, p[i * 2 + 1]) }
+            val box = floatArrayOf(l, t, r, b)
+            val dup = boxes.any { o ->
+                val iw = min(o[2], r) - max(o[0], l)
+                val ih = min(o[3], b) - max(o[1], t)
+                val inter = if (iw > 0 && ih > 0) iw * ih else 0f
+                inter > 0.3f * min((o[2] - o[0]) * (o[3] - o[1]), (r - l) * (b - t))
+            }
+            if (!dup) { kept += p; boxes += box }
+        }
+        return kept
+    }
 
     /** Even-odd scanline fill of a uv polygon into a w×h mask, keeping the larger of the old value and [value]; pixels are sampled at their centres. */
     fun fillPolygon(mask: FloatArray, w: Int, h: Int, xs: FloatArray, ys: FloatArray, value: Float) {

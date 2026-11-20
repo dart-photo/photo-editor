@@ -3,6 +3,7 @@ package app.lumen.editor.engine.ai
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FaceMathTest {
@@ -86,5 +87,42 @@ class FaceMathTest {
         assertEquals(36, FaceMath.OVAL.size)
         assertEquals(16, FaceMath.EYE_L.size)
         assertEquals(20, FaceMath.LIPS_OUTER.size)
+    }
+
+    private fun boxFace(l: Float, t: Float, r: Float, b: Float) = FloatArray(Face.COUNT * 2) { k ->
+        val i = k / 2
+        // Spread the points over the box so its bounds are exactly (l, t, r, b).
+        if (k % 2 == 0) l + (r - l) * (i % 2) else t + (b - t) * ((i / 2) % 2)
+    }
+
+    @Test
+    fun tilesCoverTheImageWithOverlap() {
+        val tiles = FaceMath.tiles(1000, 600)
+        assertEquals(4 + 9, tiles.size)
+        for (t in tiles) { assertTrue(t[0] >= 0 && t[1] >= 0 && t[0] + t[2] <= 1000 && t[1] + t[3] <= 600) }
+        // The 2×2 crops are 1.5× the half size, so neighbours overlap.
+        assertEquals(750, tiles[0][2]); assertEquals(250, tiles[1][0])
+    }
+
+    @Test
+    fun fromTileMapsToImageUvAndDropsFacesCutByTheCrop() {
+        val tile = intArrayOf(500, 0, 500, 500)
+        val mapped = FaceMath.fromTile(boxFace(0.2f, 0.2f, 0.4f, 0.4f), tile, 1000, 1000)!!
+        assertEquals(0.6f, mapped.filterIndexed { k, _ -> k % 2 == 0 }.min(), 1e-4f)
+        assertEquals(0.1f, mapped.filterIndexed { k, _ -> k % 2 == 1 }.min(), 1e-4f)
+        // Touches the crop's left edge, which is inside the image: cut off, dropped.
+        assertNull(FaceMath.fromTile(boxFace(0.0f, 0.2f, 0.3f, 0.4f), tile, 1000, 1000))
+        // Touches the crop's top edge, which is the image edge: kept.
+        assertTrue(FaceMath.fromTile(boxFace(0.2f, 0.0f, 0.4f, 0.3f), tile, 1000, 1000) != null)
+    }
+
+    @Test
+    fun dedupeKeepsTheFirstOfOverlappingFaces() {
+        val a = boxFace(0.1f, 0.1f, 0.3f, 0.3f)
+        val sameAsA = boxFace(0.11f, 0.12f, 0.31f, 0.3f)
+        val other = boxFace(0.6f, 0.1f, 0.8f, 0.3f)
+        val out = FaceMath.dedupe(listOf(a, sameAsA, other))
+        assertEquals(2, out.size)
+        assertTrue(out[0] === a && out[1] === other)
     }
 }

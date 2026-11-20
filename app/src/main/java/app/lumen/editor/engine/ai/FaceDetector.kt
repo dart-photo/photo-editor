@@ -24,19 +24,33 @@ class FaceDetector(context: Context) {
             // MediaPipe wants ARGB_8888; convert (and later recycle) a copy of anything else.
             val argb = if (source.config == Bitmap.Config.ARGB_8888) source else source.copy(Bitmap.Config.ARGB_8888, false)
             try {
-                val result = model.detect(BitmapImageBuilder(argb).build())
-                val raw = result.faceLandmarks().mapNotNull { marks ->
-                    if (marks.size < Face.COUNT) return@mapNotNull null
-                    FloatArray(Face.COUNT * 2).also { p ->
-                        for (i in 0 until Face.COUNT) { p[i * 2] = marks[i].x(); p[i * 2 + 1] = marks[i].y() }
+                val w = argb.width
+                val h = argb.height
+                val raw = ArrayList(run(model, argb))
+                // The detector sees a 128 px view, so faces under ~10 % of the frame are missed; look again in overlapping crops.
+                for (tile in FaceMath.tiles(w, h)) {
+                    if (raw.size >= MAX_FACES * 2) break
+                    val crop = Bitmap.createBitmap(argb, tile[0], tile[1], tile[2], tile[3])
+                    try {
+                        run(model, crop).mapNotNullTo(raw) { FaceMath.fromTile(it, tile, w, h) }
+                    } finally {
+                        if (crop !== argb) crop.recycle()
                     }
                 }
-                FaceMath.normalize(raw, source.width, source.height)
+                FaceMath.normalize(FaceMath.dedupe(raw).take(MAX_FACES), source.width, source.height)
             } finally {
                 if (argb !== source) argb.recycle()
             }
         }
     }
+
+    private fun run(model: FaceLandmarker, image: Bitmap): List<FloatArray> =
+        model.detect(BitmapImageBuilder(image).build()).faceLandmarks().mapNotNull { marks ->
+            if (marks.size < Face.COUNT) return@mapNotNull null
+            FloatArray(Face.COUNT * 2).also { p ->
+                for (i in 0 until Face.COUNT) { p[i * 2] = marks[i].x(); p[i * 2 + 1] = marks[i].y() }
+            }
+        }
 
     private fun create(): FaceLandmarker {
         val options = FaceLandmarker.FaceLandmarkerOptions.builder()
