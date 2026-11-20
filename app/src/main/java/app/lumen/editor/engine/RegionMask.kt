@@ -22,7 +22,7 @@ object RegionMask {
     private const val MAX_POS = 1.5f
     private const val MIN_WIDTH = 0.002f
     private const val MAX_WIDTH = 0.3f
-    private val KINDS = setOf("radial", "linear", "brush")
+    private val KINDS = setOf("radial", "linear", "brush", "subject")
 
     // A NaN or infinity from a corrupt draft falls back instead of reaching the shader.
     private fun fix(v: Float, lo: Float, hi: Float, fallback: Float) = if (!v.isFinite()) fallback else min(hi, max(lo, v))
@@ -53,6 +53,7 @@ object RegionMask {
             temperature = fix(r.temperature, -1f, 1f, 0f),
             tint = fix(r.tint, -1f, 1f, 0f),
             clarity = fix(r.clarity, -1f, 1f, 0f),
+            filter = fix(r.filter, -1f, 1f, 0f),
         )
     }
 
@@ -91,13 +92,16 @@ object RegionMask {
     /**
      * Weight 0..1 of a region at source uv (same formula as the shader): radial = 1 inside the ellipse, smooth fade over `feather` × radius outside;
      * linear = 1 before (x, y), smooth fade to 0 at (x2, y2) along that direction; brush = value of the rasterised mask; invert -> 1 - w.
+     * subject = the cutout mask value at the point ([subject], 0..1; null = no cutout mask -> weight 0, even inverted), invert -> background.
      * Distances use the source aspect (width / height).
      */
-    fun weight(r: MaskedRegion, u: Float, v: Float, srcAspect: Float, brushMask: FloatArray? = null): Float {
+    fun weight(r: MaskedRegion, u: Float, v: Float, srcAspect: Float, brushMask: FloatArray? = null, subject: Float? = null): Float {
+        if (r.kind == "subject" && subject == null) return 0f
         val aspect = safeAspect(srcAspect)
         val sx = scaleX(aspect)
         val sy = scaleY(aspect)
         val w: Float = when (r.kind) {
+            "subject" -> min(1f, max(0f, subject ?: 0f))
             "brush" -> if (brushMask != null && brushMask.size >= TEX * TEX) sampleMask(brushMask, u, v) else 0f
             "linear" -> {
                 val ax = (u - r.x) * sx
@@ -122,6 +126,22 @@ object RegionMask {
             }
         }
         return if (r.invert) 1f - w else w
+    }
+
+    /**
+     * Multiplier of the filter strength at a point, mirrors regionFilterScale() in the shader: clamp(1 + Σ weightᵢ · filterᵢ, 0, 2).
+     * [brushMasks] = per-region channels from [channel] (index = region index); [subject] = cutout mask value or null when there is none.
+     */
+    fun filterScale(
+        regions: List<MaskedRegion>, u: Float, v: Float, srcAspect: Float,
+        brushMasks: List<FloatArray?>? = null, subject: Float? = null,
+    ): Float {
+        var k = 1f
+        for ((i, r) in regions.take(MaskedRegion.MAX).withIndex()) {
+            if (r.filter == 0f) continue
+            k += weight(r, u, v, srcAspect, brushMasks?.getOrNull(i), subject) * r.filter
+        }
+        return min(2f, max(0f, k))
     }
 
     /** RGBA bytes TEX×TEX×4: channel i = brush mask of region i (0 for non-brush regions). Round soft dabs along each stroke; "eraser" strokes subtract. */

@@ -375,19 +375,25 @@ vec3 artEffect(vec3 c, vec2 o, vec2 outPx) {
 // >>> region block (batch 8 task 1): its uniforms (texture unit 5 allowed) and regionFx only.
 // c: toned colour; uv: source uv (after warp); o: unstretched output coordinate.
 uniform int uRegionN;
-uniform int uRegionKind[4];     // 0 radial, 1 linear, 2 brush
+uniform int uRegionKind[4];     // 0 radial, 1 linear, 2 brush, 3 subject (cutout mask), 4 subject without a mask (weight 0)
 uniform vec4 uRegionGeo[4];     // radial: centre xy + radii zw (short sides); linear: start xy + end zw (source uv)
-uniform vec4 uRegionP[4];       // rotation (radians), feather, invert (0/1), unused
+uniform vec4 uRegionP[4];       // rotation (radians), feather, invert (0/1), filter strength (-1..1)
 uniform vec4 uRegionA[4];       // exposure, contrast, highlights, shadows
 uniform vec4 uRegionB[4];       // saturation, temperature, tint, clarity
 uniform sampler2D uRegionMask;  // unit 5: brush masks, channel i = region i (source uv)
+
+// Cutout mask value at the pixel, set in main before regionFx (uCutoutMask is declared further down, after this block).
+float gSubjectW = 0.0;
 
 // Same formula as RegionMask.weight (keep in sync).
 float regionWeight(int i, vec2 uv) {
     vec4 g = uRegionGeo[i];
     vec2 sc = uSrcSize / uShort;
     float w;
-    if (uRegionKind[i] == 2) {
+    if (uRegionKind[i] == 4) return 0.0;
+    if (uRegionKind[i] == 3) {
+        w = gSubjectW;
+    } else if (uRegionKind[i] == 2) {
         w = texture(uRegionMask, uv)[i];
     } else if (uRegionKind[i] == 1) {
         vec2 a = (uv - g.xy) * sc;
@@ -403,6 +409,17 @@ float regionWeight(int i, vec2 uv) {
         w = 1.0 - smoothstep(1.0, 1.0 + max(uRegionP[i].y, 0.01), length(l));
     }
     return uRegionP[i].z > 0.5 ? 1.0 - w : w;
+}
+
+// Filter strength multiplier, same as RegionMask.filterScale: clamp(1 + sum(weight * filter), 0, 2).
+float regionFilterScale(vec2 uv) {
+    float k = 1.0;
+    for (int i = 0; i < 4; i++) {
+        if (i >= uRegionN) break;
+        float f = uRegionP[i].w;
+        if (f != 0.0) k += regionWeight(i, uv) * f;
+    }
+    return clamp(k, 0.0, 2.0);
 }
 
 vec3 regionFx(vec3 c, vec2 uv, vec2 o) {
@@ -1165,6 +1182,7 @@ void main() {
     }
 
     if (uLocalCount > 0) c = applyLocal(c, uv);
+    if (uRegionN > 0) gSubjectW = textureLod(uCutoutMask, uv, 0.0).r;
     c = regionFx(c, uv, o);
 
     if (uUseHsl) c = applyHsl(c);
@@ -1192,7 +1210,12 @@ void main() {
         c = vec3(texture(uCurve, vec2(t.r, 0.5)).r, texture(uCurve, vec2(t.g, 0.5)).g, texture(uCurve, vec2(t.b, 0.5)).b);
     }
 
-    if (uUseLut) c = mix(c, sampleLut(c), uLutMix);
+    if (uUseLut) {
+        // Regions scale the filter strength; above 1 it extrapolates, so clamp. With no regions k == uLutMix: unchanged.
+        float k = uRegionN > 0 ? uLutMix * regionFilterScale(uv) : uLutMix;
+        vec3 lc = sampleLut(c);
+        c = k > 1.0 ? clamp(c + (lc - c) * k, 0.0, 1.0) : mix(c, lc, k);
+    }
 
     c = c * (1.0 - 0.2 * uFade) + 0.15 * uFade;
 

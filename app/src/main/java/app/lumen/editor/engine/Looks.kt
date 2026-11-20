@@ -1,5 +1,6 @@
 package app.lumen.editor.engine
 
+import app.lumen.editor.model.FilterState
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
@@ -76,6 +77,76 @@ object Looks {
     /** Registers a user LUT texture (Looks layout) under an id starting with "user:". */
     fun registerCustom(id: String, texture: ByteBuffer) {
         cache[id] = texture
+        // A composite may hold the old LUT of this id.
+        synchronized(composites) { composites.clear() }
+    }
+
+    // Filters of the chain with a real effect, in order: the main one, then the stack.
+    private fun chain(f: FilterState): List<Pair<String, Float>> =
+        (listOf(f.id to f.intensity) + f.stack.map { it.id to it.intensity })
+            .filter { it.first != "none" }
+            .map { it.first to (if (it.second.isFinite()) it.second.coerceIn(0f, 1f) else 1f) }
+
+    /** True when stacked filters exist, so their strengths are baked into [composite] and the shader mix stays 1. */
+    fun hasStack(f: FilterState): Boolean = f.stack.any { it.id != "none" }
+
+    /** What the LUT texture holds for [f]: the plain look id when there is no stack (old behaviour), else the chain; null = no filter at all. */
+    fun lutKey(f: FilterState): String? {
+        if (!hasStack(f)) return f.id.takeIf { it != "none" }
+        val c = chain(f)
+        return if (c.isEmpty()) null else chainKey(c)
+    }
+
+    private fun chainKey(c: List<Pair<String, Float>>) = "stack:" + c.joinToString("|") { "${it.first}@${it.second}" }
+
+    // Few entries: dragging a strength slider makes a new chain per step and each LUT is ~143 KB.
+    private val composites = object : LinkedHashMap<String, ByteBuffer>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteBuffer>) = size > 4
+    }
+
+    /**
+     * The whole chain (main filter at its strength, then every stacked layer at its own) baked into ONE LUT, same layout as [texture];
+     * null when there is no filter. Each step is a trilinear lookup of that look's LUT blended by its strength, like the shader does.
+     */
+    fun composite(f: FilterState): ByteBuffer? {
+        val steps = chain(f)
+        if (steps.isEmpty()) return null
+        val key = chainKey(steps)
+        synchronized(composites) { composites[key] }?.let { return it.duplicate().also { b -> b.position(0) } }
+        val luts = steps.map { texture(it.first) }
+        val out = ByteBuffer.allocateDirect(N * N * N * 4).order(ByteOrder.nativeOrder())
+        val c = FloatArray(3)
+        val s = FloatArray(3)
+        for (g in 0 until N) for (b in 0 until N) for (r in 0 until N) {
+            c[0] = r / (N - 1f); c[1] = g / (N - 1f); c[2] = b / (N - 1f)
+            for ((i, step) in steps.withIndex()) {
+                sample(luts[i], c, s)
+                for (k in 0..2) c[k] = c[k] + (s[k] - c[k]) * step.second
+            }
+            out.put(byte(c[0])); out.put(byte(c[1])); out.put(byte(c[2])); out.put(255.toByte())
+        }
+        out.position(0)
+        synchronized(composites) { composites[key] = out }
+        return out.duplicate().also { it.position(0) }
+    }
+
+    private fun at(lut: ByteBuffer, r: Int, g: Int, b: Int, ch: Int): Float = (lut.get(((g * N + b) * N + r) * 4 + ch).toInt() and 0xFF) / 255f
+
+    // Trilinear lookup, the same maths as the shader's texture fetch on the 33^3 grid.
+    private fun sample(lut: ByteBuffer, c: FloatArray, out: FloatArray) {
+        val p = FloatArray(3) { c[it].coerceIn(0f, 1f) * (N - 1) }
+        val i0 = IntArray(3) { minOf(p[it].toInt(), N - 1) }
+        val i1 = IntArray(3) { minOf(i0[it] + 1, N - 1) }
+        val t = FloatArray(3) { p[it] - i0[it] }
+        for (ch in 0..2) {
+            var acc = 0f
+            for (dz in 0..1) for (dy in 0..1) for (dx in 0..1) {
+                val w = (if (dx == 0) 1f - t[0] else t[0]) * (if (dy == 0) 1f - t[1] else t[1]) * (if (dz == 0) 1f - t[2] else t[2])
+                if (w == 0f) continue
+                acc += w * at(lut, if (dx == 0) i0[0] else i1[0], if (dy == 0) i0[1] else i1[1], if (dz == 0) i0[2] else i1[2], ch)
+            }
+            out[ch] = acc
+        }
     }
 
     private fun bake(look: Look): ByteBuffer {
