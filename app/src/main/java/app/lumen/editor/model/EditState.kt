@@ -234,7 +234,16 @@ enum class HslBand(val label: String, val color: Long) {
 }
 
 @Serializable
-data class FilterState(val id: String = "none", val intensity: Float = 1f)
+data class FilterState(
+    val id: String = "none",
+    val intensity: Float = 1f,
+    /** Further filters applied in order after [id] (01 §1.8 xếp chồng), at most 4 (5 filters in total). */
+    val stack: List<FilterLayer> = emptyList(),
+)
+
+/** One stacked filter: a look id and its own strength 0..1. */
+@Serializable
+data class FilterLayer(val id: String, val intensity: Float = 1f)
 
 /**
  * Split toning: tint shadows and highlights separately. Hues are 0..1 around the colour
@@ -404,6 +413,7 @@ data class LeakLight(val id: String = "none", val intensity: Float = 0.6f, val x
  */
 @Serializable
 data class MaskedRegion(
+    /** radial | linear | brush | subject (the cutout tool's mask; invert = the background) */
     val kind: String = "radial",
     val x: Float = 0.5f,
     val y: Float = 0.5f,
@@ -423,6 +433,8 @@ data class MaskedRegion(
     val temperature: Float = 0f,
     val tint: Float = 0f,
     val clarity: Float = 0f,
+    /** Filter strength inside the region, −1..1: −1 removes the filter (01 §1.8 filtermask), +1 doubles it. */
+    val filter: Float = 0f,
 ) {
     companion object { const val MAX = 4 }
 }
