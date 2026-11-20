@@ -51,6 +51,7 @@ private val SHAPE = listOf(
     FaceSlider("Xương hàm", true, { it.jaw }, { e, v -> e.copy(jaw = v) }),
     FaceSlider("Cằm", true, { it.chin }, { e, v -> e.copy(chin = v) }),
     FaceSlider("Trán", true, { it.forehead }, { e, v -> e.copy(forehead = v) }),
+    FaceSlider("Chân tóc", true, { it.hairline }, { e, v -> e.copy(hairline = v) }),
     FaceSlider("Mắt to", true, { it.eyeSize }, { e, v -> e.copy(eyeSize = v) }),
     FaceSlider("Khoảng cách mắt", true, { it.eyeDistance }, { e, v -> e.copy(eyeDistance = v) }),
     FaceSlider("Mũi", true, { it.nose }, { e, v -> e.copy(nose = v) }),
