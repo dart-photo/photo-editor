@@ -61,6 +61,7 @@ class EditorViewModel(
     private val faceDetector: app.lumen.editor.engine.ai.FaceDetector? = null,
     private val faceStore: app.lumen.editor.data.FaceStore? = null,
     private val hairSegmenter: app.lumen.editor.engine.ai.HairSegmenter? = null,
+    private val poseDetector: app.lumen.editor.engine.ai.PoseDetector? = null,
 ) : ViewModel() {
 
     private var draft: Draft? = null
@@ -191,6 +192,67 @@ class EditorViewModel(
                 val (a, b) = FaceMasks.bake(list, f.edits, gw, gh)
                 FaceRender(gw, gh, a, b, FaceWarp.primitives(list, f.edits, aspect))
             }
+        }
+    }
+
+    /** Body reshape displacement (BodyWarp.build of the stored pose + person mask); null when nothing is reshaped. */
+    var bodyWarp by mutableStateOf<FloatArray?>(null); private set
+    var bodyBusy by mutableStateOf(false); private set
+
+    /** Finds the person on the preview, saves the mask and records pose + mask in state.body as one step (sliders kept). */
+    fun detectBody() {
+        val detector = poseDetector
+        val store = masks
+        val photo = preview
+        if (detector == null || store == null || photo == null) {
+            error = "Chưa dùng được tính năng dáng người"
+            return
+        }
+        if (bodyBusy) return
+        bodyBusy = true
+        viewModelScope.launch {
+            try {
+                val found = detector.detect(photo)
+                if (found == null) {
+                    error = "Không tìm thấy người"
+                    return@launch
+                }
+                val (pose, mask) = found
+                val id = withContext(Dispatchers.IO) { store.save(mask) }
+                bodyMaskCache = id to mask
+                applyStep { it.copy(body = it.body.copy(pose = pose.points.toList(), maskId = id)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = "Tìm dáng người thất bại: ${e.message ?: "lỗi không rõ"}"
+            } catch (e: OutOfMemoryError) {
+                error = "Tìm dáng người thất bại: không đủ bộ nhớ"
+            } finally {
+                bodyBusy = false
+            }
+        }
+    }
+
+    private var bodyMaskCache: Pair<String, Mask>? = null
+    private var bodyFor: Any? = null
+    private var bodyJob: Job? = null
+
+    /** Rebuilds [bodyWarp] when the pose, mask or a shape slider changes (the stretch sliders live in the crop). */
+    private fun refreshBody() {
+        val b = state.body
+        val key = b.copy(legsLong = 0f, height = 0f)
+        if (key == bodyFor) return
+        bodyFor = key
+        bodyJob?.cancel()
+        val pose = app.lumen.editor.engine.ai.Pose.of(b.pose)
+        if (pose == null || !app.lumen.editor.engine.BodyWarp.isActive(b)) { bodyWarp = null; return }
+        bodyJob = viewModelScope.launch {
+            val id = b.maskId
+            val mask = if (id == null) null else bodyMaskCache?.takeIf { it.first == id }?.second
+                ?: withContext(Dispatchers.IO) { masks?.load(id) }?.also { bodyMaskCache = id to it }
+            val photo = preview ?: return@launch
+            val aspect = photo.width.toFloat() / max(1, photo.height)
+            bodyWarp = withContext(Dispatchers.Default) { app.lumen.editor.engine.BodyWarp.build(pose, mask, b, aspect) }
         }
     }
 
@@ -452,6 +514,7 @@ class EditorViewModel(
             refreshFace()
             refreshMakeup()
             refreshHair()
+            refreshBody()
         }
     }
 
@@ -463,6 +526,7 @@ class EditorViewModel(
         refreshFace()
         refreshMakeup()
         refreshHair()
+        refreshBody()
     }
 
     fun commit() {
@@ -470,6 +534,7 @@ class EditorViewModel(
         if (history.commit(state)) afterChange()
         refreshMakeup()
         refreshHair()
+        refreshBody()
     }
 
     /** Update and commit in one step (buttons, chips). */
@@ -495,6 +560,7 @@ class EditorViewModel(
         refreshFace()
         refreshMakeup()
         refreshHair()
+        refreshBody()
     }
 
     private val layerBitmaps = HashMap<String, Bitmap?>()
@@ -542,6 +608,7 @@ class EditorViewModel(
         refreshFace()
         refreshMakeup()
         refreshHair()
+        refreshBody()
         val d = draft ?: return
         // Keep every image a layer still uses next to the base photo so the draft stays self-contained.
         val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source }

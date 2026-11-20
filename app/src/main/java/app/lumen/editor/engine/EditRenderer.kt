@@ -30,6 +30,8 @@ class EditRenderer {
     @Volatile var faceRender: FaceRender? = null
     @Volatile var makeupRender: MakeupRender? = null
     @Volatile var hairField: HairField? = null
+    /** Body reshape displacement (BodyWarp layout), added to the liquify field; null = none. */
+    @Volatile var bodyWarp: FloatArray? = null
     // On-screen only: tint the hair while the hair brush is in use.
     @Volatile var showHairMask: Boolean = false
 
@@ -57,6 +59,7 @@ class EditRenderer {
     private var warpTex = 0
     private var uploadedWarp: app.lumen.editor.model.WarpState? = null
     private var uploadedWarpAspect = 0f
+    private var uploadedBodyWarp: FloatArray? = null
 
     fun setBitmap(b: Bitmap) {
         bitmap = b
@@ -74,6 +77,7 @@ class EditRenderer {
         warpTex = GlUtil.newTexture()
         uploadedWarp = null
         uploadedWarpAspect = 0f
+        uploadedBodyWarp = null
         uploadedMosaic = null
         uploadedMaskAspect = 0f
         uploadedVersion = -1
@@ -182,12 +186,18 @@ class EditRenderer {
             uploadedMaskAspect = maskAspect
         }
 
-        val useWarp = s.warp.strokes.isNotEmpty() || s.warp.reshapes.isNotEmpty()
+        // The body field is only drawn while the state still has a reshaped body (compare shows the original).
+        val body = bodyWarp?.takeIf { it.size == WarpField.SIZE * WarpField.SIZE * 2 && BodyWarp.isActive(s.body) }
+        val useWarp = s.warp.strokes.isNotEmpty() || s.warp.reshapes.isNotEmpty() || body != null
         // The field depends on the aspect (circles stay round), so re-upload when either changes.
-        if (useWarp && (s.warp !== uploadedWarp || maskAspect != uploadedWarpAspect)) {
-            uploadWarp(WarpField.build(s.warp, maskAspect))
+        if (useWarp && (s.warp !== uploadedWarp || maskAspect != uploadedWarpAspect || body !== uploadedBodyWarp)) {
+            val field = WarpField.build(s.warp, maskAspect)
+            // Offsets add: both are small, smooth backward displacements in the same source-uv grid.
+            if (body != null) for (i in field.indices) field[i] = (field[i] + body[i]).coerceIn(-WarpField.MAX_OFFSET, WarpField.MAX_OFFSET)
+            uploadWarp(field)
             uploadedWarp = s.warp
             uploadedWarpAspect = maskAspect
+            uploadedBodyWarp = body
         }
 
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)

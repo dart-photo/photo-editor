@@ -29,6 +29,7 @@ data class EditState(
     val face: FaceState = FaceState(),
     val makeup: MakeupState = MakeupState(),
     val hair: HairState = HairState(),
+    val body: BodyState = BodyState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
