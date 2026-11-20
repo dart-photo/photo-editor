@@ -114,6 +114,57 @@ class EditorViewModel(
         }
     }
 
+    // MobileSAM embedding of the current preview (the encoder is the slow part; every tap reuses it).
+    private var samCache: Pair<Bitmap, app.lumen.editor.engine.ai.SamEmbedding>? = null
+
+    /**
+     * Tap-to-select (06 §6.1): adds a prompt at source uv ([u], [v]) — [keep] = select, false = remove from the selection —
+     * runs MobileSAM and records the result as the cutout mask (mode "tap", brush strokes cleared) in one step.
+     */
+    fun samTap(u: Float, v: Float, keep: Boolean) = samRun(state.cutout.tapPoints + listOf(u, v, if (keep) 1f else 0f))
+
+    /** Drops the last tap prompt (none left = no tap mask). */
+    fun samUndoPoint() {
+        val pts = state.cutout.tapPoints
+        if (pts.size < 3) return
+        val rest = pts.dropLast(3)
+        if (rest.isEmpty()) applyStep { it.copy(cutout = it.cutout.copy(tapPoints = emptyList(), maskId = null)) } else samRun(rest)
+    }
+
+    private fun samRun(points: List<Float>) {
+        val runner = models
+        val store = masks
+        val photo = preview
+        if (runner == null || store == null || photo == null) {
+            error = Strings.t(R.string.core_tap_select_unavailable)
+            return
+        }
+        if (cutoutBusy) return
+        cutoutBusy = true
+        viewModelScope.launch {
+            try {
+                val emb = samCache?.takeIf { it.first === photo }?.second
+                    ?: app.lumen.editor.engine.ai.SamSegmenter.embed(runner, photo).also { samCache = photo to it }
+                val mask = app.lumen.editor.engine.ai.SamSegmenter.decode(runner, emb, points)
+                if (SegmenterMath.coverage(mask.alpha) < MIN_SUBJECT_COVERAGE) {
+                    error = Strings.t(R.string.core_tap_select_nothing)
+                    return@launch
+                }
+                val id = withContext(Dispatchers.IO) { store.save(mask) }
+                baseCache = id to mask
+                applyStep { it.copy(cutout = it.cutout.copy(mode = "tap", maskId = id, strokes = emptyList(), tapPoints = points)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.core_tap_select_failed, e.message ?: "?")
+            } catch (e: OutOfMemoryError) {
+                error = Strings.t(R.string.core_tap_select_failed, "OOM")
+            } finally {
+                cutoutBusy = false
+            }
+        }
+    }
+
     /** "portrait" when [photo] has a face (faces already found for this draft, or a fresh detection), else "subject". */
     private suspend fun resolveCutoutMode(photo: Bitmap): String {
         if (!faces.isNullOrEmpty()) return "portrait"

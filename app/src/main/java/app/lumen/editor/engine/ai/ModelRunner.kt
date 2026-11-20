@@ -37,6 +37,29 @@ class ModelRunner(context: Context) {
             }
         }
 
+    /**
+     * Runs [model] with several float inputs (name -> data + shape) and returns the requested outputs flattened, row-major.
+     * Used by MobileSAM, whose prompt decoder takes six tensors.
+     */
+    suspend fun runMany(model: String, inputs: Map<String, Pair<FloatArray, LongArray>>, outputs: List<String>): Map<String, FloatArray> =
+        withContext(Dispatchers.Default) {
+            lock.withLock {
+                val s = sessionFor(model)
+                val tensors = inputs.mapValues { (_, v) -> OnnxTensor.createTensor(env, FloatBuffer.wrap(v.first), v.second) }
+                try {
+                    s.run(tensors, outputs.toSet()).use { result ->
+                        outputs.associateWith { name ->
+                            val out = result.get(name).orElseThrow { IllegalStateException("no output $name") } as OnnxTensor
+                            val buf = out.floatBuffer
+                            FloatArray(buf.remaining()).also { buf.get(it) }
+                        }
+                    }
+                } finally {
+                    tensors.values.forEach { it.close() }
+                }
+            }
+        }
+
     private fun sessionFor(model: String): OrtSession {
         session?.let { if (loadedName == model) return it }
         session?.close()

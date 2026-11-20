@@ -459,7 +459,7 @@ data class MaskedRegion(
  */
 @Serializable
 data class CutoutState(
-    /** subject (U²-Netp) | portrait (MODNet); which model produced [maskId]. Strokes may also use brush "quick" (06 §6.2 cọ nhanh:
+    /** subject (U²-Netp) | portrait (MODNet) | tap (MobileSAM from [tapPoints]); which model produced [maskId]. Strokes may also use brush "quick" (06 §6.2 cọ nhanh:
      *  grows the mask over similar colour under the stroke, stopping at edges). */
     val mode: String = "subject",
     /** MaskStore id of the AI mask, null until the model has run. */
@@ -495,6 +495,8 @@ data class CutoutState(
     /** Edge smoothing 0..1 (rounds jagged mask edges) and hair refine 0..1 (edges follow the photo, guided filter). */
     val edgeSmooth: Float = 0f,
     val hairRefine: Float = 0f,
+    /** Tap-to-select prompts (06 §6.1 point mask, MobileSAM): (u, v, label) triples in SOURCE uv, label 1 = keep, 0 = remove. */
+    val tapPoints: List<Float> = emptyList(),
 )
 
 /** Background blur (06 §6.5). [amount] 0 = off: the image is identical to having no bokeh at all. */

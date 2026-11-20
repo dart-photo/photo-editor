@@ -193,4 +193,7 @@
     <string name="core_undo">Hoàn tác</string>
     <string name="core_redo">Làm lại</string>
     <string name="core_more">Thêm</string>
+    <string name="core_tap_select_unavailable">Chưa dùng được tính năng chạm chọn</string>
+    <string name="core_tap_select_nothing">Không chọn được vật nào ở đó</string>
+    <string name="core_tap_select_failed">Chạm chọn thất bại: %1$s</string>
 </resources>
