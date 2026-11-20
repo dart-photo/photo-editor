@@ -35,7 +35,7 @@ fun RemovePanel(vm: EditorViewModel, brush: Stroke, onBrush: (Stroke) -> Unit, s
         Text(stringResource(R.string.rm_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
         LabeledSlider(stringResource(R.string.ta_brush_size), brush.width, 0.01f..0.2f, { onBrush(brush.copy(width = it)) }, {}, reset = 0.05f)
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(enabled = strokes.isNotEmpty() && !busy, onClick = { vm.removeObject(strokes); onStrokes(emptyList()) }) { Text(stringResource(R.string.rm_apply)) }
+            Button(enabled = strokes.isNotEmpty() && !busy, onClick = { if (vm.removeObject(strokes)) onStrokes(emptyList()) }) { Text(stringResource(R.string.rm_apply)) }
             OutlinedButton(enabled = strokes.isNotEmpty() && !busy, onClick = { onStrokes(emptyList()) }) { Text(stringResource(R.string.rm_redo)) }
             if (busy) CircularProgressIndicator(Modifier.size(24.dp))
         }

@@ -1,4 +1,10 @@
-# Bundled models
+# AI models
+
+Bundled in the APK (assets/models): `u2netp.onnx`, `face_landmarker.task`. Every other model is an **importable pack**
+(`data/ModelPacks.kt`): the app shows the official link below, the user downloads the file in a browser and imports it with
+the system file picker; the app keeps no network permission and checks the SHA-256 before installing into app storage.
+Development copies live in `lumen/model-packs/`.
+
 
 | File | Model | Licence | Source | SHA-256 |
 |---|---|---|---|---|
@@ -9,6 +15,7 @@
 | `selfie_multiclass_256x256.tflite` (16.4 MB, float32, 256×256) | MediaPipe Multiclass Selfie Segmentation (Vision Transformer; classes background, hair, body-skin, face-skin, clothes, others), Google 2023 | Apache-2.0 (MediaPipe model card "Mediapipe Multiclass Segmentation", storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf) | storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite | c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0 |
 | `pose_landmarker_full.task` (9.4 MB, float16; bundle of pose_detector.tflite, pose_landmarks_detector.tflite) | MediaPipe Pose Landmarker full (BlazePose GHUM 3D, 33 body landmarks, optional person segmentation mask), Google 2021 | Apache-2.0 (model card "MediaPipe BlazePose GHUM 3D", storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf; out of scope per the card: several people in one image, people further than ~4 m) | storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task | 4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad |
 | `mobile_sam_encoder.onnx` (28.2 MB) + `mobile_sam_decoder.onnx` (16.5 MB) | MobileSAM, Zhang et al., "Faster Segment Anything: Towards Lightweight SAM for Mobile Applications" (2023): TinyViT image encoder + the original SAM prompt / mask decoder | Apache-2.0 (github.com/ChaoningZhang/MobileSAM; ONNX redistribution card: "License unchanged from upstream releases (Apache 2.0)") | huggingface.co/vietanhdev/segment-anything-onnx-models/resolve/main/mobile_sam_20230629.zip (zip SHA-256 41aff2660b7531becfee21fb257c49933ddc892c554507bdb775bf504d443942; files mobile_sam.encoder.onnx, sam_vit_h_4b8939.decoder.onnx renamed) | encoder 20deef402855b31222b528f52b04807e41ebe47216ac0e39a0729f43491a0209, decoder 22cf85e35d14182f4b4712364264c06b22edbef63f065189586f080ef4e2f325 |
+| `migan_pipeline_v2.onnx` (28.1 MB, uint8 in/out, any size) — pack `inpaint` | MI-GAN 512 Places2 pipeline, Sargsyan et al., "MI-GAN: A Simple Baseline for Image Inpainting on Mobile Devices" (ICCV 2023), Picsart AI Research | MIT (code and weights: github.com/Picsart-AI-Research/MI-GAN LICENSE-WEIGHTS; HF card metadata "mit") | huggingface.co/andraniksargsyan/migan/resolve/main/migan_pipeline_v2.onnx | 6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b |
 
 Preprocessing
 - U²-Netp: resize to 320×320, divide by the image maximum, ImageNet mean (0.485, 0.456, 0.406) / std (0.229, 0.224, 0.225), NCHW; output `1959` (first, 1×1×320×320) min-max normalised.
@@ -18,3 +25,4 @@ Preprocessing
 - Multiclass selfie segmentation: no manual preprocessing — MediaPipe Tasks ImageSegmenter (IMAGE mode, confidence masks) takes the Bitmap of any aspect ratio; the hair confidence mask (class index 1) comes back at the input size. Loaded with BaseOptions.setModelAssetPath("models/selfie_multiclass_256x256.tflite"); stored uncompressed (`noCompress "tflite"`).
 - Pose Landmarker: no manual preprocessing — MediaPipe Tasks takes the Bitmap (IMAGE mode) and returns 33 normalised landmarks (source uv) with visibility, plus a person segmentation mask when `setOutputSegmentationMasks(true)`. Loaded with BaseOptions.setModelAssetPath("models/pose_landmarker_full.task"); stored uncompressed (`noCompress "task"`).
 - MobileSAM: encoder input `input_image` = H×W×3 float 0..255 (RGB) with the long side resized to 1024 (normalisation and padding are inside the graph), output `image_embeddings` 1×256×64×64. Decoder inputs `image_embeddings`, `point_coords` 1×N×2 (in the resized 1024 frame), `point_labels` 1×N (1 = keep, 0 = remove, −1 = padding point), `mask_input` 1×1×256×256 zeros, `has_mask_input` [0], `orig_im_size` [H, W]; outputs `masks` 1×1×H×W logits (> 0 = selected), `iou_predictions`, `low_res_masks`.
+- MI-GAN pipeline: inputs `image` uint8 [1, 3, H, W] RGB and `mask` uint8 [1, 1, H, W] with 255 = keep, 0 = fill; output `result` uint8 [1, 3, H, W]. The graph crops around the hole, runs at 512 and blends back.

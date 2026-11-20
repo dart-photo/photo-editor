@@ -36,6 +36,7 @@ Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research
 - **Thêm từ đợt 17:** xếp chồng tối đa 5 bộ lọc, cọ gỡ bộ lọc, giữ ảnh gốc cho chủ thể / nền, thanh bộ lọc trong từng vùng.
 - **Thêm từ đợt 18:** giao diện tiếng Anh (theo hệ thống hoặc chọn trong Cài đặt) và giao diện sáng.
 - **Thêm từ đợt 19 (P2):** chạm chọn vật trong công cụ Tách nền (MobileSAM, Apache-2.0, ~45 MB): chạm để chọn, chạm "Bớt" để bỏ bớt.
+- **Thêm từ đợt 20:** model lớn thành gói nhập ngoài (APK release ~67 MB; app vẫn không có quyền mạng — tải trong trình duyệt rồi chọn file, app kiểm SHA-256), xoá vật thể bằng MI-GAN (MIT, 28 MB).
 - **Ghép ảnh** 2–9 ảnh
   - Khoảng 35 layout dạng cây chia ô; kéo chấm tròn để đổi kích thước ô.
   - Kéo/chụm để chỉnh ảnh trong ô.
@@ -111,7 +112,7 @@ Ba tham số `-Djavax.net.ssl.*` là bắt buộc trên máy này vì hai lý do
 Gradle 9.9.1 · AGP 9.5.1 (Kotlin tích hợp sẵn) · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.09.00 · minSdk 29 · target/compileSdk 37.
 
 ## Chưa làm / bước tiếp theo
-- **Trạng thái kiểm thử** (20/11/2026, sau đợt 19): 633 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
+- **Trạng thái kiểm thử** (20/11/2026, sau đợt 20): 649 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
 - **P2 còn lại:** trang điểm (dùng pipeline mặt), chạm chọn vật (cần MobileSAM).
 - **Xuất ảnh** render một lần, tối đa `GL_MAX_TEXTURE_SIZE` và 8192 px; không chia tile.
 - **Chỉnh thẳng** tự đặt lại vùng cắt về khung lớn nhất không có viền đen; chưa giữ được vùng cắt người dùng đã chọn.

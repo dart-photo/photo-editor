@@ -166,14 +166,17 @@ class EditorViewModel(
 
     var removalBusy by mutableStateOf(false); private set
 
-    /** Removes what [strokes] (SOURCE uv brush, as in the cutout brush) cover with MI-GAN, as one step. */
-    fun removeObject(strokes: List<app.lumen.editor.model.Stroke>) {
+    /**
+     * Removes what [strokes] (SOURCE uv brush, as in the cutout brush) cover with MI-GAN, as one step. Returns false when it
+     * did not start (pack missing, busy), so the caller keeps the painted strokes for another try.
+     */
+    fun removeObject(strokes: List<app.lumen.editor.model.Stroke>): Boolean {
         val runner = models
         val store = patchStore
         val photo = preview
-        if (runner == null || store == null || photo == null || strokes.isEmpty()) return
-        if (!requirePack(app.lumen.editor.data.ModelPacks.INPAINT)) return
-        if (removalBusy) return
+        if (runner == null || store == null || photo == null || strokes.isEmpty()) return false
+        if (!requirePack(app.lumen.editor.data.ModelPacks.INPAINT)) return false
+        if (removalBusy) return false
         removalBusy = true
         viewModelScope.launch {
             try {
@@ -199,6 +202,7 @@ class EditorViewModel(
                 removalBusy = false
             }
         }
+        return true
     }
 
     // MobileSAM embedding of the current preview (the encoder is the slow part; every tap reuses it).
