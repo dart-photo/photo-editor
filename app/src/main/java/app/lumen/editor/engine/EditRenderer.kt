@@ -171,9 +171,12 @@ class EditRenderer {
             GlUtil.uploadRgba(curveTex, 256, 1, Curves.table(s.curves))
             uploadedCurves = s.curves
         }
-        if (s.filter.id != "none" && s.filter.id != uploadedLook) {
-            GlUtil.uploadRgba(lutTex, Looks.N * Looks.N, Looks.N, Looks.texture(s.filter.id))
-            uploadedLook = s.filter.id
+        // A stack is baked into one LUT (strengths included); a lone filter keeps the plain look texture, so its output is unchanged.
+        val lutKey = Looks.lutKey(s.filter)
+        val stacked = Looks.hasStack(s.filter)
+        if (lutKey != null && lutKey != uploadedLook) {
+            GlUtil.uploadRgba(lutTex, Looks.N * Looks.N, Looks.N, (if (stacked) Looks.composite(s.filter) else null) ?: Looks.texture(s.filter.id))
+            uploadedLook = lutKey
         }
 
         val mosaic = MosaicMask.clamp(s.mosaic)
@@ -283,8 +286,8 @@ class EditRenderer {
         GLES30.glUniform4fv(loc("uLocalA"), LocalPoint.MAX, par, 0)
 
         GLES30.glUniform1i(loc("uUseCurve"), if (s.curves.isIdentity) 0 else 1)
-        GLES30.glUniform1i(loc("uUseLut"), if (s.filter.id == "none") 0 else 1)
-        GLES30.glUniform1f(loc("uLutMix"), s.filter.intensity)
+        GLES30.glUniform1i(loc("uUseLut"), if (lutKey == null) 0 else 1)
+        GLES30.glUniform1f(loc("uLutMix"), if (stacked) 1f else s.filter.intensity)
 
         // Clamp here too: a draft from a newer build may hold an unknown id or NaN strength.
         val fx = Effects.clamp(s.effect)
@@ -295,9 +298,10 @@ class EditRenderer {
         // Each binder owns its own uniforms (declared in its marked block of Shaders.DEVELOP).
         LensUniforms.bind(::loc, s, srcW, srcH)
         LightUniforms.bind(::loc, s, srcW, srcH)
-        RegionUniforms.bind(::loc, s, srcW, srcH)
+        val cutout = cutoutMask  // one read: the same mask (or none) for both binders
+        RegionUniforms.bind(::loc, s, srcW, srcH, hasCutoutMask = cutout != null)
         WheelUniforms.bind(::loc, s)
-        CutoutUniforms.bind(::loc, s, cutoutMask, offscreen, showMask = showCutoutMask && !offscreen)
+        CutoutUniforms.bind(::loc, s, cutout, offscreen, showMask = showCutoutMask && !offscreen)
         BokehUniforms.bind(::loc, s, bokehField, offscreen, showMask = showBokehMask && !offscreen)
         FaceWarpUniforms.bind(::loc, s, faceRender)
         BeautyUniforms.bind(::loc, s, faceRender)

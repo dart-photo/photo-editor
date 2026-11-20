@@ -31,7 +31,8 @@ object RegionUniforms {
         return buf
     }
 
-    fun bind(loc: (String) -> Int, s: EditState, srcW: Int, srcH: Int) {
+    /** [hasCutoutMask]: a refined cutout mask exists, so "subject" regions have something to read (else they get weight 0). */
+    fun bind(loc: (String) -> Int, s: EditState, srcW: Int, srcH: Int, hasCutoutMask: Boolean = false) {
         val regions = RegionMask.clampAll(s.regions)
 
         // The texture is created here, on the GL thread, because this object has no other GL entry point.
@@ -64,7 +65,13 @@ object RegionUniforms {
         val a = FloatArray(n * 4)
         val b = FloatArray(n * 4)
         regions.forEachIndexed { i, r ->
-            kind[i] = when (r.kind) { "linear" -> 1; "brush" -> 2; else -> 0 }
+            kind[i] = when (r.kind) {
+                "linear" -> 1
+                "brush" -> 2
+                // 4 = subject without a mask: the shader returns weight 0 (the cutout texture may still hold an old mask).
+                "subject" -> if (hasCutoutMask) 3 else 4
+                else -> 0
+            }
             if (r.kind == "linear") {
                 geo[i * 4] = r.x; geo[i * 4 + 1] = r.y; geo[i * 4 + 2] = r.x2; geo[i * 4 + 3] = r.y2
             } else {
@@ -73,6 +80,7 @@ object RegionUniforms {
             p[i * 4] = Math.toRadians(r.rotation.toDouble()).toFloat()
             p[i * 4 + 1] = r.feather
             p[i * 4 + 2] = if (r.invert) 1f else 0f
+            p[i * 4 + 3] = r.filter
             a[i * 4] = r.exposure; a[i * 4 + 1] = r.contrast; a[i * 4 + 2] = r.highlights; a[i * 4 + 3] = r.shadows
             b[i * 4] = r.saturation; b[i * 4 + 1] = r.temperature; b[i * 4 + 2] = r.tint; b[i * 4 + 3] = r.clarity
         }

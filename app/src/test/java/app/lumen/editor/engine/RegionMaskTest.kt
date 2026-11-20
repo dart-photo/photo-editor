@@ -145,4 +145,42 @@ class RegionMaskTest {
         assertTrue(px(m, 0, 0.51f, 0.51f) > 0)
         assertEquals(0, px(m, 0, 0.05f, 0.05f))
     }
+
+    @Test fun subjectKindSurvivesClamp() {
+        assertEquals("subject", RegionMask.clamp(MaskedRegion(kind = "subject")).kind)
+    }
+
+    @Test fun filterIsClamped() {
+        assertEquals(1f, RegionMask.clamp(MaskedRegion(filter = 4f)).filter, 0f)
+        assertEquals(-1f, RegionMask.clamp(MaskedRegion(filter = -4f)).filter, 0f)
+        assertEquals(0f, RegionMask.clamp(MaskedRegion(filter = Float.NaN)).filter, 0f)
+        assertEquals(0.3f, RegionMask.clamp(MaskedRegion(filter = 0.3f)).filter, 0f)
+    }
+
+    @Test fun subjectWeightReadsTheMask() {
+        val r = MaskedRegion(kind = "subject")
+        assertEquals(0.7f, RegionMask.weight(r, 0.5f, 0.5f, 1f, subject = 0.7f), 1e-6f)
+        assertEquals(0.3f, RegionMask.weight(r.copy(invert = true), 0.5f, 0.5f, 1f, subject = 0.7f), 1e-6f)
+    }
+
+    @Test fun subjectWithoutMaskHasNoWeight() {
+        val r = MaskedRegion(kind = "subject")
+        assertEquals(0f, RegionMask.weight(r, 0.5f, 0.5f, 1f), 0f)
+        assertEquals(0f, RegionMask.weight(r.copy(invert = true), 0.5f, 0.5f, 1f), 0f)
+    }
+
+    @Test fun filterScaleMaths() {
+        assertEquals(1f, RegionMask.filterScale(emptyList(), 0.5f, 0.5f, 1f), 0f)
+        val off = MaskedRegion(kind = "radial", x = 0.5f, y = 0.5f, rx = 1f, ry = 1f, filter = -1f)
+        assertEquals(0f, RegionMask.filterScale(listOf(off), 0.5f, 0.5f, 1f), 1e-6f)
+        assertEquals(0.5f, RegionMask.filterScale(listOf(off.copy(filter = -0.5f)), 0.5f, 0.5f, 1f), 1e-6f)
+        assertEquals(2f, RegionMask.filterScale(listOf(off.copy(filter = 1f), off.copy(filter = 1f)), 0.5f, 0.5f, 1f), 1e-6f)
+        // Outside the region (weight 0) nothing changes.
+        val far = off.copy(rx = 0.02f, ry = 0.02f, feather = 0f)
+        assertEquals(1f, RegionMask.filterScale(listOf(far), 0.95f, 0.95f, 1f), 1e-6f)
+        // Subject regions use the given mask value; no mask means no weight.
+        val subj = MaskedRegion(kind = "subject", filter = -1f)
+        assertEquals(0.25f, RegionMask.filterScale(listOf(subj), 0.5f, 0.5f, 1f, subject = 0.75f), 1e-6f)
+        assertEquals(1f, RegionMask.filterScale(listOf(subj), 0.5f, 0.5f, 1f, subject = null), 0f)
+    }
 }
