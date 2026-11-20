@@ -151,8 +151,9 @@ class EditorViewModel(
 
     /** Reloads faces for state.face.dataId and rebuilds [faceRender] when state.face changes; cancels a stale bake like the bokeh refresh. */
     private fun refreshFace() {
-        // Makeup has its own bake (refreshMakeup), so a makeup change does not redo the masks.
-        val f = state.face.let { it.copy(edits = it.edits.map { e -> e.copy(makeup = Makeup()) }) }
+        // Makeup has its own bake (refreshMakeup), so a makeup change does not redo the masks; only foundation
+        // feeds them (it smooths and evens the skin, FaceMasks).
+        val f = state.face.let { it.copy(edits = it.edits.map { e -> e.copy(makeup = Makeup(foundation = e.makeup.foundation)) }) }
         if (f == faceFor) return
         faceFor = f
         faceJob?.cancel()
@@ -224,7 +225,7 @@ class EditorViewModel(
     private fun isFaceEditNeutral(e: FaceEdit) =
         e.smooth == 0f && e.even == 0f && e.tone == 0f && e.eyeBright == 0f && e.darkCircles == 0f && e.teeth == 0f &&
             e.slim == 0f && e.jaw == 0f && e.chin == 0f && e.forehead == 0f &&
-            e.eyeSize == 0f && e.eyeDistance == 0f && e.nose == 0f && e.mouth == 0f
+            e.eyeSize == 0f && e.eyeDistance == 0f && e.nose == 0f && e.mouth == 0f && e.makeup.foundation.amount <= 0f
 
     /** Bokeh field (BokehFieldMath.compose of the stored depth + subject masks) for the renderer; null until the model has run. */
     var bokehField by mutableStateOf<app.lumen.editor.engine.BokehField?>(null); private set
