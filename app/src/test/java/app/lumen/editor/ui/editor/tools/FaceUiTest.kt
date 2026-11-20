@@ -5,6 +5,7 @@ import app.lumen.editor.model.CropState
 import app.lumen.editor.model.FaceEdit
 import app.lumen.editor.model.Makeup
 import app.lumen.editor.model.MakeupItem
+import app.lumen.editor.model.MakeupMole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -124,5 +125,77 @@ class FaceUiTest {
     @Test fun coverStrokeHugeFaceStaysWithinMaxWidth() {
         val s = coverStroke(face(0f, 0f, 1f, 1f), 1000, 1000)
         assertEquals(0.3f, s.width, 1e-6f)
+    }
+
+    @Test fun autoBeautySetsLinesAndKeepsTexture() {
+        val e = autoBeauty(FaceEdit(index = 1, texture = 0.4f, mouthLines = 0.9f), 1f)
+        assertEquals(0.3f, e.smileLines, 1e-6f)
+        assertEquals(0.2f, e.wrinkles, 1e-6f)
+        assertEquals(0.4f, e.texture, 0f)
+        assertEquals(0f, e.mouthLines, 0f)
+        val off = autoBeauty(FaceEdit(smileLines = 0.5f, wrinkles = 0.5f), 0f)
+        assertEquals(0f, off.smileLines, 0f)
+        assertEquals(0f, off.wrinkles, 0f)
+    }
+
+    private val base = FaceEdit(
+        index = 2,
+        slim = 0.4f,
+        hairline = 0.3f,
+        smooth = 0.1f,
+        makeup = Makeup(lips = MakeupItem(amount = 0.7f, style = "x")),
+    )
+
+    @Test fun everyPresetChangesSomethingAndKeepsTheRest() {
+        assertEquals(6, SKIN_PRESETS.size)
+        for (p in SKIN_PRESETS) {
+            val out = skinPreset(base, p.id)
+            assertTrue(p.id, out != base)
+            assertEquals(p.id, 2, out.index)
+            assertEquals(p.id, 0.4f, out.slim, 0f)
+            assertEquals(p.id, 0.3f, out.hairline, 0f)
+            assertEquals(p.id, base.makeup.lips, out.makeup.lips)
+        }
+    }
+
+    @Test fun presetsAreIdempotent() {
+        for (p in SKIN_PRESETS) {
+            val once = skinPreset(base, p.id)
+            assertEquals(p.id, once, skinPreset(once, p.id))
+        }
+    }
+
+    @Test fun freckleAddsExactlyOnePatch() {
+        val out = skinPreset(base, "freckles")
+        assertEquals(1, out.makeup.moles.count { it.kind == "freckles" })
+        assertEquals(1, skinPreset(out, "freckles").makeup.moles.size)
+        val withMole = base.copy(makeup = base.makeup.copy(moles = listOf(MakeupMole(0.3f, 0.7f, 0.04f, "mole"))))
+        val two = skinPreset(withMole, "freckles").makeup.moles
+        assertEquals(2, two.size)
+        assertEquals(1, two.count { it.kind == "mole" })
+    }
+
+    @Test fun otherPresetsAddNoFreckles() {
+        for (p in SKIN_PRESETS.filter { it.id != "freckles" }) {
+            assertTrue(p.id, skinPreset(base, p.id).makeup.moles.isEmpty())
+        }
+    }
+
+    @Test fun dewyAndGlassAddHighlightTanDarkensMilkLightens() {
+        assertTrue(skinPreset(base, "dewy").makeup.highlight.amount > 0.5f)
+        assertTrue(skinPreset(base, "glass").makeup.highlight.amount > 0f)
+        assertTrue(skinPreset(base, "glass").smooth > skinPreset(base, "dewy").smooth)
+        assertEquals(-0.6f, skinPreset(base, "tan").tone, 1e-6f)
+        assertTrue(skinPreset(base, "milk").tone > 0f)
+    }
+
+    @Test fun unknownPresetIsUnchanged() {
+        assertEquals(base, skinPreset(base, "nope"))
+    }
+
+    @Test fun concealIsAPointlessSourceMode() {
+        assertTrue(cloneNeedsSource("clone"))
+        assertTrue(cloneNeedsSource("heal"))
+        assertEquals(false, cloneNeedsSource("conceal"))
     }
 }

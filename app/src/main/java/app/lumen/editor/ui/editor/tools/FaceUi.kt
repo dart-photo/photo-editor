@@ -27,6 +27,10 @@ internal fun autoBeauty(e: FaceEdit, level: Float): FaceEdit {
         eyeSize = 0.2f * l,
         // Hairline is a manual reshape, not part of the auto beauty look.
         hairline = e.hairline,
+        // Lines are part of the look (light); texture is a manual taste, kept.
+        smileLines = 0.3f * l,
+        wrinkles = 0.2f * l,
+        texture = e.texture,
         // Makeup has its own tool; the auto beauty slider must not wipe it.
         makeup = e.makeup,
     )
@@ -112,3 +116,44 @@ internal fun coverStroke(face: Face, srcW: Int, srcH: Int): Stroke {
     }
     return Stroke(brush = "solid", width = widthPx / short, points = pts)
 }
+
+/** A skin preset chip (03 §3.2): [id] is what [skinPreset] takes, [label] the Vietnamese name. */
+internal class SkinPresetInfo(val id: String, val label: String)
+
+internal val SKIN_PRESETS = listOf(
+    SkinPresetInfo("dewy", "Căng bóng"),
+    SkinPresetInfo("milk", "Trắng sữa"),
+    SkinPresetInfo("glass", "Trong như kính"),
+    SkinPresetInfo("satin", "Lụa"),
+    SkinPresetInfo("freckles", "Tàn nhang"),
+    SkinPresetInfo("tan", "Da nâu"),
+)
+
+/**
+ * Applies a skin preset: sets smooth / even / tone / texture (and the highlight or one freckle patch where the look
+ * needs it); reshape, lips and other makeup, hairline and the line sliders stay. Unknown id = unchanged.
+ */
+internal fun skinPreset(e: FaceEdit, id: String): FaceEdit {
+    fun glow(amount: Float, style: String) = e.makeup.copy(highlight = e.makeup.highlight.copy(style = style, amount = amount))
+    return when (id) {
+        // 水光肌: wet-looking skin, bright highlights.
+        "dewy" -> e.copy(smooth = 0.45f, even = 0.3f, tone = 0.1f, texture = 0.2f, makeup = glow(1f, "full"))
+        // 牛奶肌: fair and soft.
+        "milk" -> e.copy(smooth = 0.55f, even = 0.45f, tone = 0.5f, texture = 0.15f)
+        // 玻璃肌: very smooth and glossy.
+        "glass" -> e.copy(smooth = 0.9f, even = 0.5f, tone = 0.15f, texture = 0f, makeup = glow(0.75f, "full"))
+        // 缎光肌: soft sheen, some texture kept.
+        "satin" -> e.copy(smooth = 0.35f, even = 0.25f, tone = 0.05f, texture = 0.3f, makeup = glow(0.35f, "cheek"))
+        // 雀斑肌: light smoothing and one freckle patch (never a second one).
+        "freckles" -> {
+            val m = if (e.makeup.moles.any { it.kind == "freckles" }) e.makeup else addMole(e.makeup, "freckles")
+            e.copy(smooth = 0.2f, even = 0f, tone = 0f, texture = 0.3f, makeup = m)
+        }
+        // 美黑肌: darker, warmer.
+        "tan" -> e.copy(smooth = 0.25f, even = 0.2f, tone = -0.6f, texture = 0.2f)
+        else -> e
+    }
+}
+
+/** Clone and heal strokes need a source point; the concealer (03 §3.2 遮瑕笔) takes its colour from the surroundings. */
+internal fun cloneNeedsSource(mode: String): Boolean = mode != "conceal"
