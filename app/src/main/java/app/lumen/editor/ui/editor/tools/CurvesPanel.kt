@@ -45,12 +45,14 @@ import kotlin.math.roundToInt
 import app.lumen.editor.ui.editor.CurveEditor
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 @Composable
 fun CurvesPanel(state: EditState, vm: EditorViewModel) {
     var channel by remember { mutableStateOf(CurveChannel.Master) }
     val color = when (channel) {
-        CurveChannel.Master -> Color.White
+        CurveChannel.Master -> MaterialTheme.colorScheme.onSurface
         CurveChannel.Red -> Color(0xFFFF5252)
         CurveChannel.Green -> Color(0xFF69F0AE)
         CurveChannel.Blue -> Color(0xFF448AFF)
@@ -60,14 +62,14 @@ fun CurvesPanel(state: EditState, vm: EditorViewModel) {
             CurveChannel.entries.forEach { ch ->
                 FilterChip(selected = ch == channel, onClick = { channel = ch }, label = { Text(ch.label) })
             }
-            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(curves = s.curves.with(channel, app.lumen.editor.model.CurvesState.IDENTITY)) } }) { Text("Đặt lại") }
+            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(curves = s.curves.with(channel, app.lumen.editor.model.CurvesState.IDENTITY)) } }) { Text(stringResource(R.string.ta_reset)) }
         }
         CurveEditor(
             points = state.curves[channel],
             color = color,
             onChange = { pts -> vm.update { s -> s.copy(curves = s.curves.with(channel, pts)) } },
             onCommit = vm::commit,
-            modifier = Modifier.padding(8.dp).size(200.dp).border(1.dp, Color.White.copy(alpha = 0.2f)),
+            modifier = Modifier.padding(8.dp).size(200.dp).border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
         )
     }
 }

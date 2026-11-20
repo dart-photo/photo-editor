@@ -45,6 +45,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 private data class AspectOption(val label: String, val ratio: Float?)
 
@@ -52,8 +54,8 @@ private data class AspectOption(val label: String, val ratio: Float?)
 fun CropPanel(state: EditState, canvas: Geometry.Size?, vm: EditorViewModel) {
     val crop = state.crop
     val options = listOf(
-        AspectOption("Tự do", null),
-        AspectOption("Gốc", canvas?.aspect),
+        AspectOption(stringResource(R.string.ta_crop_free), null),
+        AspectOption(stringResource(R.string.ta_crop_original), canvas?.aspect),
         AspectOption("1:1", 1f),
         AspectOption("4:5", 4f / 5f),
         AspectOption("3:4", 3f / 4f),
@@ -89,13 +91,13 @@ fun CropPanel(state: EditState, canvas: Geometry.Size?, vm: EditorViewModel) {
                 vm.applyStep { s ->
                     s.copy(crop = s.crop.copy(quarterTurns = (s.crop.quarterTurns + 1) % 4, straighten = 0f, left = (1 - w) / 2, right = (1 + w) / 2, top = (1 - h) / 2, bottom = (1 + h) / 2))
                 }
-            }) { Text("Xoay 90°") }
-            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(crop = s.crop.copy(flipH = !s.crop.flipH)) } }) { Text("Lật ngang") }
-            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(crop = s.crop.copy(flipV = !s.crop.flipV)) } }) { Text("Lật dọc") }
-            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(crop = s.crop.copy(left = 0f, top = 0f, right = 1f, bottom = 1f, aspect = null, straighten = 0f, perspectiveH = 0f, perspectiveV = 0f)) } }) { Text("Đặt lại") }
+            }) { Text(stringResource(R.string.ta_crop_rotate)) }
+            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(crop = s.crop.copy(flipH = !s.crop.flipH)) } }) { Text(stringResource(R.string.ta_crop_flip_h)) }
+            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(crop = s.crop.copy(flipV = !s.crop.flipV)) } }) { Text(stringResource(R.string.ta_crop_flip_v)) }
+            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(crop = s.crop.copy(left = 0f, top = 0f, right = 1f, bottom = 1f, aspect = null, straighten = 0f, perspectiveH = 0f, perspectiveV = 0f)) } }) { Text(stringResource(R.string.ta_reset)) }
         }
         LabeledSlider(
-            label = "Chỉnh thẳng",
+            label = stringResource(R.string.ta_crop_straighten),
             value = crop.straighten / 45f,
             range = -1f..1f,
             onChange = { v ->
@@ -107,14 +109,14 @@ fun CropPanel(state: EditState, canvas: Geometry.Size?, vm: EditorViewModel) {
             onCommit = vm::commit,
         )
         LabeledSlider(
-            label = "Phối cảnh ngang",
+            label = stringResource(R.string.ta_crop_perspective_h),
             value = crop.perspectiveH,
             range = -1f..1f,
             onChange = { v -> setPerspective(vm, canvas, crop.straighten, v, crop.perspectiveV) },
             onCommit = vm::commit,
         )
         LabeledSlider(
-            label = "Phối cảnh dọc",
+            label = stringResource(R.string.ta_crop_perspective_v),
             value = crop.perspectiveV,
             range = -1f..1f,
             onChange = { v -> setPerspective(vm, canvas, crop.straighten, crop.perspectiveH, v) },

@@ -1,5 +1,8 @@
 package app.lumen.editor.ui.editor.tools
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,7 +40,21 @@ import app.lumen.editor.model.FrameState
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
 
-private val BACKGROUNDS = listOf("color" to "Màu", "gradient" to "Chuyển màu", "blur" to "Ảnh mờ", "mirror" to "Gương", "edge" to "Kéo biên")
+private val BACKGROUNDS: List<Pair<String, Int>> = listOf(
+    "color" to R.string.ta_color, "gradient" to R.string.ta_gradient, "blur" to R.string.ta_frame_bg_blur,
+    "mirror" to R.string.ta_frame_bg_mirror, "edge" to R.string.ta_frame_bg_edge,
+)
+
+/** Name of a size preset: the named ones (original, Facebook cover, story, post, postcard) by size, ratios as they are. */
+@StringRes
+internal fun framePresetNameRes(w: Int, h: Int): Int? = when {
+    w == 0 && h == 0 -> R.string.ta_crop_original
+    w == 820 && h == 312 -> R.string.ta_frame_preset_fb_cover
+    w == 1080 && h == 1920 -> R.string.ta_frame_preset_story
+    w == 1080 && h == 1350 -> R.string.ta_frame_preset_post
+    w == 3 && h == 2 -> R.string.ta_frame_preset_postcard
+    else -> null
+}
 private const val MAX_DIM = 20000
 private val SWATCHES = listOf(0xFFFFFFFF, 0xFF000000, 0xFFF5EFE6, 0xFF2B2B2B, 0xFFE8D5C4, 0xFFC9D6DF, 0xFFFFE0E6, 0xFFDFF5E1)
 
@@ -49,26 +66,26 @@ fun FramePanel(state: EditState, vm: EditorViewModel) {
         Modifier.heightIn(max = 270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        ToggleRow("Bật khung", f.active) { on -> step { it.copy(active = on) } }
+        ToggleRow(stringResource(R.string.ta_frame_enable), f.active) { on -> step { it.copy(active = on) } }
         // Controls stay editable while the frame is off so settings can be prepared; they apply once it is on.
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in FrameMath.SIZE_PRESETS) {
-                FilterChip(selected = f.aspectW == p.w && f.aspectH == p.h, onClick = { step { it.copy(aspectW = p.w, aspectH = p.h) } }, label = { Text(p.label) })
+                FilterChip(selected = f.aspectW == p.w && f.aspectH == p.h, onClick = { step { it.copy(aspectW = p.w, aspectH = p.h) } }, label = { Text(framePresetNameRes(p.w, p.h)?.let { stringResource(it) } ?: p.label) })
             }
         }
         CustomSize(f.aspectW, f.aspectH) { w, h -> step { it.copy(aspectW = w, aspectH = h) } }
-        LabeledSlider("Lề", f.padding, 0f..0.3f, { v -> vm.update { it.copy(frame = it.frame.copy(padding = v)) } }, vm::commit, reset = 0.05f)
-        LabeledSlider("Bo góc", f.cornerRadius, 0f..0.2f, { v -> vm.update { it.copy(frame = it.frame.copy(cornerRadius = v)) } }, vm::commit, reset = 0f)
+        LabeledSlider(stringResource(R.string.ta_frame_margin), f.padding, 0f..0.3f, { v -> vm.update { it.copy(frame = it.frame.copy(padding = v)) } }, vm::commit, reset = 0.05f)
+        LabeledSlider(stringResource(R.string.ta_frame_corner), f.cornerRadius, 0f..0.2f, { v -> vm.update { it.copy(frame = it.frame.copy(cornerRadius = v)) } }, vm::commit, reset = 0f)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((key, label) in BACKGROUNDS) {
-                FilterChip(selected = f.background == key, onClick = { step { it.copy(background = key) } }, label = { Text(label) })
+            for ((key, labelRes) in BACKGROUNDS) {
+                FilterChip(selected = f.background == key, onClick = { step { it.copy(background = key) } }, label = { Text(stringResource(labelRes)) })
             }
         }
         if (f.background == "color" || f.background == "gradient") {
             Swatches(f.color) { c -> step { it.copy(color = c) } }
             if (f.background == "gradient") Swatches(f.color2) { c -> step { it.copy(color2 = c) } }
         }
-        ToggleRow("Bóng đổ", f.shadow) { on -> step { it.copy(shadow = on) } }
+        ToggleRow(stringResource(R.string.ta_frame_shadow), f.shadow) { on -> step { it.copy(shadow = on) } }
     }
 }
 
@@ -83,17 +100,17 @@ private fun CustomSize(aspectW: Int, aspectH: Int, onChange: (Int, Int) -> Unit)
         if (a != null && b != null && a > 0 && b > 0) onChange(a.coerceIn(1, MAX_DIM), b.coerceIn(1, MAX_DIM))
     }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Tuỳ chỉnh", style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.ta_frame_custom), style = MaterialTheme.typography.labelMedium)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val keys = KeyboardOptions(keyboardType = KeyboardType.Number)
             OutlinedTextField(
                 value = w, onValueChange = { v -> val d = v.filter(Char::isDigit).take(5); w = d; push(d, h) },
-                label = { Text("Rộng (px)") }, singleLine = true, keyboardOptions = keys, modifier = Modifier.weight(1f),
+                label = { Text(stringResource(R.string.ta_frame_width_px)) }, singleLine = true, keyboardOptions = keys, modifier = Modifier.weight(1f),
             )
             Text("×")
             OutlinedTextField(
                 value = h, onValueChange = { v -> val d = v.filter(Char::isDigit).take(5); h = d; push(w, d) },
-                label = { Text("Cao (px)") }, singleLine = true, keyboardOptions = keys, modifier = Modifier.weight(1f),
+                label = { Text(stringResource(R.string.ta_frame_height_px)) }, singleLine = true, keyboardOptions = keys, modifier = Modifier.weight(1f),
             )
         }
     }

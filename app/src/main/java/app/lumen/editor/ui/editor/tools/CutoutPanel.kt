@@ -1,5 +1,9 @@
 package app.lumen.editor.ui.editor.tools
 
+import app.lumen.editor.ui.i18n.Strings
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,27 +56,32 @@ private val SWATCHES = listOf(0xFFFFFFFFL, 0xFF000000L, 0xFFE53935L, 0xFFFFB300L
 
 internal val OUTLINE_STYLES = listOf("solid", "dashed", "glow", "double", "pencil", "dots")
 
-internal fun outlineStyleLabel(id: String) = when (id) {
-    "dashed" -> "Nét đứt"
-    "glow" -> "Phát sáng"
-    "double" -> "Viền đôi"
-    "pencil" -> "Nét chì"
-    "dots" -> "Chấm"
-    else -> "Liền"
+@StringRes
+internal fun outlineStyleLabel(id: String): Int = when (id) {
+    "dashed" -> R.string.ta_cutout_outline_dashed
+    "glow" -> R.string.ta_cutout_outline_glow
+    "double" -> R.string.ta_cutout_outline_double
+    "pencil" -> R.string.ta_cutout_outline_pencil
+    "dots" -> R.string.ta_cutout_outline_dots
+    else -> R.string.ta_cutout_outline_solid
 }
 
 /** Black, dark grey, brown, navy, white. */
 internal val SHADOW_SWATCHES = listOf(0xFF000000L, 0xFF424242L, 0xFF5D4037L, 0xFF1A237EL, 0xFFFFFFFFL)
 
 /** Panel sections: many controls on a fixed-height panel, so one section shows at a time. */
-internal enum class CutoutGroup(val label: String) { Cut("Tách"), Edge("Biên"), Background("Nền"), Outline("Viền"), Shadow("Bóng") }
+internal enum class CutoutGroup(@StringRes val label: Int) {
+    Cut(R.string.ta_cutout_group_cut), Edge(R.string.ta_cutout_group_edge), Background(R.string.ta_cutout_group_background),
+    Outline(R.string.ta_cutout_group_outline), Shadow(R.string.ta_cutout_group_shadow),
+}
 
-private fun backgroundLabel(id: String) = when (id) {
-    "keep" -> "Giữ nguyên"
-    "transparent" -> "Trong suốt"
-    "color" -> "Màu"
-    "gradient" -> "Chuyển màu"
-    else -> "Làm mờ"
+@StringRes
+private fun backgroundLabel(id: String): Int = when (id) {
+    "keep" -> R.string.ta_cutout_bg_keep
+    "transparent" -> R.string.ta_cutout_bg_transparent
+    "color" -> R.string.ta_color
+    "gradient" -> R.string.ta_gradient
+    else -> R.string.ta_blur
 }
 
 @Composable
@@ -90,7 +99,7 @@ private fun SwatchRow(selected: Long, label: String, colors: List<Long> = SWATCH
                     .size(32.dp)
                     .clip(CircleShape)
                     .background(Color(argb))
-                    .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
+                    .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
                     .semantics {
                         role = Role.RadioButton
                         this.selected = on
@@ -142,13 +151,13 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedButton(onClick = { vm.runCutout("auto") }, enabled = !busy) { Text("Tự động") }
-                OutlinedButton(onClick = { vm.runCutout("subject") }, enabled = !busy) { Text("Chủ thể") }
-                OutlinedButton(onClick = { vm.runCutout("portrait") }, enabled = !busy) { Text("Chân dung") }
+                OutlinedButton(onClick = { vm.runCutout("auto") }, enabled = !busy) { Text(stringResource(R.string.ta_auto)) }
+                OutlinedButton(onClick = { vm.runCutout("subject") }, enabled = !busy) { Text(stringResource(R.string.ta_cutout_subject)) }
+                OutlinedButton(onClick = { vm.runCutout("portrait") }, enabled = !busy) { Text(stringResource(R.string.ta_cutout_portrait)) }
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             }
             Text(
-                "Chạy trên máy, không gửi ảnh đi đâu.",
+                stringResource(R.string.ta_on_device_note),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
@@ -161,7 +170,7 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CutoutGroup.entries.forEach { g ->
-                FilterChip(selected = group == g, onClick = { group = g }, label = { Text(g.label) })
+                FilterChip(selected = group == g, onClick = { group = g }, label = { Text(stringResource(g.label)) })
             }
             if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
         }
@@ -174,13 +183,13 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val id = cutoutStrokeBrush(brush.brush)
-                    FilterChip(selected = id == "solid", onClick = { onBrush(brush.copy(brush = "solid")) }, label = { Text("Thêm") })
-                    FilterChip(selected = id == "quick", onClick = { onBrush(brush.copy(brush = "quick")) }, label = { Text("Cọ nhanh") })
-                    FilterChip(selected = id == "eraser", onClick = { onBrush(brush.copy(brush = "eraser")) }, label = { Text("Xoá") })
+                    FilterChip(selected = id == "solid", onClick = { onBrush(brush.copy(brush = "solid")) }, label = { Text(stringResource(R.string.ta_cutout_brush_add)) })
+                    FilterChip(selected = id == "quick", onClick = { onBrush(brush.copy(brush = "quick")) }, label = { Text(stringResource(R.string.ta_cutout_brush_quick)) })
+                    FilterChip(selected = id == "eraser", onClick = { onBrush(brush.copy(brush = "eraser")) }, label = { Text(stringResource(R.string.ta_cutout_brush_erase)) })
                 }
-                LabeledSlider("Cỡ cọ", brush.width, 0.01f..0.2f, { v -> onBrush(brush.copy(width = v)) }, {}, reset = 0.05f)
+                LabeledSlider(stringResource(R.string.ta_brush_size), brush.width, 0.01f..0.2f, { v -> onBrush(brush.copy(width = v)) }, {}, reset = 0.05f)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Đảo vùng", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.ta_cutout_invert), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Switch(checked = c.invert, onCheckedChange = { on -> step { it.copy(invert = on) } })
                 }
                 Row(
@@ -188,10 +197,10 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(onClick = { vm.runCutout("auto") }, enabled = !busy) { Text("Tách lại") }
+                    OutlinedButton(onClick = { vm.runCutout("auto") }, enabled = !busy) { Text(stringResource(R.string.ta_cutout_recut)) }
                     OutlinedButton(onClick = {
                         step { it.copy(strokes = emptyList(), feather = 0.2f, shift = 0f, invert = false, edgeSmooth = 0f, hairRefine = 0f) }
-                    }) { Text("Đặt lại tinh chỉnh") }
+                    }) { Text(stringResource(R.string.ta_cutout_reset_refine)) }
                 }
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -205,23 +214,23 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                                 status = try {
                                     CutoutActions.makeSticker(context, vm)
                                 } catch (e: Exception) {
-                                    "Không tạo được sticker."
+                                    Strings.t(R.string.ta_cutout_sticker_failed)
                                 } finally {
                                     stickerBusy = false
                                 }
                             }
                         },
                         enabled = !stickerBusy && !busy && !addBusy,
-                    ) { Text("Thành sticker") }
-                    OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !stickerBusy && !busy && !addBusy) { Text("Thêm ảnh tách nền") }
+                    ) { Text(stringResource(R.string.ta_cutout_make_sticker)) }
+                    OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !stickerBusy && !busy && !addBusy) { Text(stringResource(R.string.ta_cutout_add_picture)) }
                     if (stickerBusy || addBusy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
             }
             CutoutGroup.Edge -> {
-                LabeledSlider("Mềm viền", c.feather, 0f..1f, { v -> edit { it.copy(feather = v) } }, vm::commit, reset = 0.2f)
-                LabeledSlider("Nở / co", c.shift, -1f..1f, { v -> edit { it.copy(shift = v) } }, vm::commit)
-                LabeledSlider("Làm mượt biên", c.edgeSmooth, 0f..1f, { v -> edit { it.copy(edgeSmooth = v) } }, vm::commit)
-                LabeledSlider("Tinh chỉnh tóc", c.hairRefine, 0f..1f, { v -> edit { it.copy(hairRefine = v) } }, vm::commit)
+                LabeledSlider(stringResource(R.string.ta_edge_softness), c.feather, 0f..1f, { v -> edit { it.copy(feather = v) } }, vm::commit, reset = 0.2f)
+                LabeledSlider(stringResource(R.string.ta_cutout_grow_shrink), c.shift, -1f..1f, { v -> edit { it.copy(shift = v) } }, vm::commit)
+                LabeledSlider(stringResource(R.string.ta_cutout_smooth_edge), c.edgeSmooth, 0f..1f, { v -> edit { it.copy(edgeSmooth = v) } }, vm::commit)
+                LabeledSlider(stringResource(R.string.ta_cutout_refine_hair), c.hairRefine, 0f..1f, { v -> edit { it.copy(hairRefine = v) } }, vm::commit)
             }
             CutoutGroup.Background -> {
                 Row(
@@ -229,17 +238,17 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     listOf("keep", "transparent", "color", "gradient", "blur").forEach { id ->
-                        FilterChip(selected = c.background == id, onClick = { step { it.copy(background = id) } }, label = { Text(backgroundLabel(id)) })
+                        FilterChip(selected = c.background == id, onClick = { step { it.copy(background = id) } }, label = { Text(stringResource(backgroundLabel(id))) })
                     }
                 }
                 when (c.background) {
-                    "color" -> SwatchRow(c.color, "Màu nền") { v -> step { it.copy(color = v) } }
+                    "color" -> SwatchRow(c.color, stringResource(R.string.ta_cutout_bg_color)) { v -> step { it.copy(color = v) } }
                     "gradient" -> {
-                        SwatchRow(c.color, "Màu đầu") { v -> step { it.copy(color = v) } }
-                        SwatchRow(c.color2, "Màu cuối") { v -> step { it.copy(color2 = v) } }
-                        LabeledSlider("Hướng", c.angle, 0f..360f, { v -> edit { it.copy(angle = v) } }, vm::commit, reset = 90f, scale = 1f, unit = "°")
+                        SwatchRow(c.color, stringResource(R.string.ta_cutout_start_color)) { v -> step { it.copy(color = v) } }
+                        SwatchRow(c.color2, stringResource(R.string.ta_cutout_end_color)) { v -> step { it.copy(color2 = v) } }
+                        LabeledSlider(stringResource(R.string.ta_cutout_direction), c.angle, 0f..360f, { v -> edit { it.copy(angle = v) } }, vm::commit, reset = 90f, scale = 1f, unit = "°")
                     }
-                    "blur" -> LabeledSlider("Độ mờ", c.blur, 0f..1f, { v -> edit { it.copy(blur = v) } }, vm::commit, reset = 0.6f)
+                    "blur" -> LabeledSlider(stringResource(R.string.ta_blur_amount), c.blur, 0f..1f, { v -> edit { it.copy(blur = v) } }, vm::commit, reset = 0.6f)
                 }
             }
             CutoutGroup.Outline -> {
@@ -248,21 +257,21 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OUTLINE_STYLES.forEach { id ->
-                        FilterChip(selected = c.outlineStyle == id, onClick = { step { it.copy(outlineStyle = id) } }, label = { Text(outlineStyleLabel(id)) })
+                        FilterChip(selected = c.outlineStyle == id, onClick = { step { it.copy(outlineStyle = id) } }, label = { Text(stringResource(outlineStyleLabel(id))) })
                     }
                 }
-                LabeledSlider("Viền", c.outlineWidth, 0f..1f, { v -> edit { it.copy(outlineWidth = v) } }, vm::commit)
-                if (c.outlineWidth > 0f) SwatchRow(c.outlineColor, "Màu viền") { v -> step { it.copy(outlineColor = v) } }
-                LabeledSlider("Viền thứ hai", c.outline2Width, 0f..1f, { v -> edit { it.copy(outline2Width = v) } }, vm::commit)
-                if (c.outline2Width > 0f) SwatchRow(c.outline2Color, "Màu viền thứ hai") { v -> step { it.copy(outline2Color = v) } }
+                LabeledSlider(stringResource(R.string.ta_cutout_group_outline), c.outlineWidth, 0f..1f, { v -> edit { it.copy(outlineWidth = v) } }, vm::commit)
+                if (c.outlineWidth > 0f) SwatchRow(c.outlineColor, stringResource(R.string.ta_cutout_outline_color)) { v -> step { it.copy(outlineColor = v) } }
+                LabeledSlider(stringResource(R.string.ta_cutout_outline2), c.outline2Width, 0f..1f, { v -> edit { it.copy(outline2Width = v) } }, vm::commit)
+                if (c.outline2Width > 0f) SwatchRow(c.outline2Color, stringResource(R.string.ta_cutout_outline2_color)) { v -> step { it.copy(outline2Color = v) } }
             }
             CutoutGroup.Shadow -> {
-                LabeledSlider("Bóng", c.shadow, 0f..1f, { v -> edit { it.copy(shadow = v) } }, vm::commit)
+                LabeledSlider(stringResource(R.string.ta_cutout_group_shadow), c.shadow, 0f..1f, { v -> edit { it.copy(shadow = v) } }, vm::commit)
                 if (c.shadow > 0f) {
-                    LabeledSlider("Độ mềm", c.shadowBlur, 0f..1f, { v -> edit { it.copy(shadowBlur = v) } }, vm::commit, reset = 0.5f)
-                    LabeledSlider("Lệch ngang", c.shadowX, -0.05f..0.05f, { v -> edit { it.copy(shadowX = v) } }, vm::commit, reset = 0.01f)
-                    LabeledSlider("Lệch dọc", c.shadowY, -0.05f..0.05f, { v -> edit { it.copy(shadowY = v) } }, vm::commit, reset = 0.015f)
-                    SwatchRow(c.shadowColor, "Màu bóng", SHADOW_SWATCHES) { v -> step { it.copy(shadowColor = v) } }
+                    LabeledSlider(stringResource(R.string.ta_cutout_shadow_softness), c.shadowBlur, 0f..1f, { v -> edit { it.copy(shadowBlur = v) } }, vm::commit, reset = 0.5f)
+                    LabeledSlider(stringResource(R.string.ta_cutout_shadow_x), c.shadowX, -0.05f..0.05f, { v -> edit { it.copy(shadowX = v) } }, vm::commit, reset = 0.01f)
+                    LabeledSlider(stringResource(R.string.ta_cutout_shadow_y), c.shadowY, -0.05f..0.05f, { v -> edit { it.copy(shadowY = v) } }, vm::commit, reset = 0.015f)
+                    SwatchRow(c.shadowColor, stringResource(R.string.ta_cutout_shadow_color), SHADOW_SWATCHES) { v -> step { it.copy(shadowColor = v) } }
                 }
             }
         }

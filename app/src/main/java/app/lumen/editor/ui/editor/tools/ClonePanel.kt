@@ -19,6 +19,8 @@ import app.lumen.editor.model.CloneStroke
 import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 /** The chosen source point is kept in [brush].points (source uv); empty means the next tap picks it. */
 @Composable
@@ -37,20 +39,20 @@ fun ClonePanel(state: EditState, vm: EditorViewModel, brush: CloneStroke, onBrus
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(selected = !heal && !conceal, onClick = { onBrush(brush.copy(mode = "clone")) }, label = { Text("Sao chép") })
-            FilterChip(selected = heal, onClick = { onBrush(brush.copy(mode = "heal")) }, label = { Text("Vá") })
-            FilterChip(selected = conceal, onClick = { onBrush(brush.copy(mode = "conceal")) }, label = { Text("Che khuyết điểm") })
-            if (needsSource) OutlinedButton(onClick = { onBrush(brush.copy(points = emptyList())) }) { Text("Chọn nguồn") }
+            FilterChip(selected = !heal && !conceal, onClick = { onBrush(brush.copy(mode = "clone")) }, label = { Text(stringResource(R.string.ta_clone_clone)) })
+            FilterChip(selected = heal, onClick = { onBrush(brush.copy(mode = "heal")) }, label = { Text(stringResource(R.string.ta_clone_heal)) })
+            FilterChip(selected = conceal, onClick = { onBrush(brush.copy(mode = "conceal")) }, label = { Text(stringResource(R.string.ta_clone_conceal)) })
+            if (needsSource) OutlinedButton(onClick = { onBrush(brush.copy(points = emptyList())) }) { Text(stringResource(R.string.ta_clone_pick_source)) }
         }
         if (needsSource && !hasSource) {
             Text(
-                "Chạm 'Chọn nguồn' rồi chạm vào vùng mẫu.",
+                stringResource(R.string.ta_clone_hint),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
-        LabeledSlider("Cỡ cọ", brush.width, 0.01f..0.2f, { onBrush(brush.copy(width = it)) }, {}, reset = 0.05f)
-        LabeledSlider("Độ cứng", brush.hardness, 0f..1f, { onBrush(brush.copy(hardness = it)) }, {}, reset = 0.5f)
+        LabeledSlider(stringResource(R.string.ta_brush_size), brush.width, 0.01f..0.2f, { onBrush(brush.copy(width = it)) }, {}, reset = 0.05f)
+        LabeledSlider(stringResource(R.string.ta_hardness), brush.hardness, 0f..1f, { onBrush(brush.copy(hardness = it)) }, {}, reset = 0.5f)
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -58,11 +60,11 @@ fun ClonePanel(state: EditState, vm: EditorViewModel, brush: CloneStroke, onBrus
             OutlinedButton(
                 enabled = hasStrokes,
                 onClick = { vm.applyStep { it.copy(clone = it.clone.copy(strokes = it.clone.strokes.dropLast(1))) } },
-            ) { Text("Hoàn tác nét") }
+            ) { Text(stringResource(R.string.ta_undo_stroke)) }
             OutlinedButton(
                 enabled = hasStrokes,
                 onClick = { vm.applyStep { it.copy(clone = it.clone.copy(strokes = emptyList())) } },
-            ) { Text("Xoá hết") }
+            ) { Text(stringResource(R.string.ta_clear_all)) }
         }
     }
 }

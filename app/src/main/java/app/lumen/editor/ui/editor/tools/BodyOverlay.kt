@@ -20,6 +20,8 @@ import app.lumen.editor.engine.ai.Pose
 import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.previewBox
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 /** Bones drawn between landmarks (shoulders, arms, torso, legs). */
 private val BONES = listOf(
@@ -36,6 +38,7 @@ private val JOINTS = BONES.flatMap { listOf(it.first, it.second) }.distinct()
 @Composable
 fun BodyOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, onCompare: (Boolean) -> Unit, modifier: Modifier) {
     val current by rememberUpdatedState(state)
+    val holdDesc = stringResource(R.string.ta_hold_to_compare)
     val srcW = preview.width
     val srcH = preview.height
     // Draw the skeleton from the stored pose; an uncomputed / broken one draws nothing.
@@ -43,7 +46,7 @@ fun BodyOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, onCompar
 
     Canvas(
         modifier = modifier
-            .semantics { contentDescription = "Giữ để so với ảnh gốc" }
+            .semantics { contentDescription = holdDesc }
             .pointerInput(srcW, srcH) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

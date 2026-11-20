@@ -1,5 +1,7 @@
 package app.lumen.editor.ui.editor.tools
 
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -25,10 +27,10 @@ internal fun pickedTargetSize(w: Int, h: Int, maxSide: Int): Pair<Int, Int> {
 object CutoutActions {
     const val STICKER_DIR = "my-stickers"
 
-    /** Returns a short Vietnamese status for a snackbar/toast, e.g. "Đã lưu vào Sticker của tôi". */
+    /** Returns a short localised status for a snackbar/toast, e.g. "Saved to My stickers". */
     suspend fun makeSticker(context: Context, vm: EditorViewModel): String {
-        val preview = vm.preview ?: return "Chưa tách nền"
-        val mask = vm.cutoutMask ?: return "Chưa tách nền"
+        val preview = vm.preview ?: return Strings.t(R.string.ta_cutout_no_cutout)
+        val mask = vm.cutoutMask ?: return Strings.t(R.string.ta_cutout_no_cutout)
         return withContext(Dispatchers.IO) {
             var out: Bitmap? = null
             try {
@@ -36,21 +38,21 @@ object CutoutActions {
                 val px = IntArray(preview.width * preview.height)
                 preview.getPixels(px, 0, preview.width, 0, 0, preview.width, preview.height)
                 val (pixels, size) = CutoutSticker.cut(px, preview.width, preview.height, mask)
-                    ?: return@withContext "Không tìm thấy chủ thể"
+                    ?: return@withContext Strings.t(R.string.ta_cutout_no_subject)
                 out = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888)
                 out.setPixels(pixels, 0, size[0], 0, 0, size[0], size[1])
                 val file = StickerLibrary(File(context.filesDir, STICKER_DIR)).newFile()
                 val ok = FileOutputStream(file).use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 if (!ok) {
                     file.delete()
-                    "Không lưu được sticker"
+                    Strings.t(R.string.ta_cutout_save_sticker_failed)
                 } else {
-                    "Đã lưu vào Sticker của tôi"
+                    Strings.t(R.string.ta_cutout_sticker_saved)
                 }
             } catch (e: Exception) {
-                "Không lưu được sticker"
+                Strings.t(R.string.ta_cutout_save_sticker_failed)
             } catch (e: OutOfMemoryError) {
-                "Không lưu được sticker"
+                Strings.t(R.string.ta_cutout_save_sticker_failed)
             } finally {
                 out?.recycle()
             }
@@ -72,30 +74,30 @@ object CutoutActions {
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 }
             }
-            val mask = vm.segmentOther(bitmap) ?: return "Không tìm thấy chủ thể"
+            val mask = vm.segmentOther(bitmap) ?: return Strings.t(R.string.ta_cutout_no_subject)
             // Null file = nothing to cut; the status string says why.
             val (file, failure) = withContext(Dispatchers.IO) {
                 val w = bitmap.width
                 val h = bitmap.height
                 val px = IntArray(w * h)
                 bitmap.getPixels(px, 0, w, 0, 0, w, h)
-                val (pixels, size) = CutoutSticker.cut(px, w, h, mask) ?: return@withContext null to "Không tìm thấy chủ thể"
+                val (pixels, size) = CutoutSticker.cut(px, w, h, mask) ?: return@withContext null to Strings.t(R.string.ta_cutout_no_subject)
                 val cutBitmap = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888)
                 out = cutBitmap
                 cutBitmap.setPixels(pixels, 0, size[0], 0, 0, size[0], size[1])
                 val f = StickerLibrary(File(context.filesDir, STICKER_DIR)).newFile()
                 val ok = FileOutputStream(f).use { cutBitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                if (ok) f to null else { f.delete(); null to "Không lưu được ảnh tách nền" }
+                if (ok) f to null else { f.delete(); null to Strings.t(R.string.ta_cutout_save_picture_failed) }
             }
-            if (file == null) return failure ?: "Không thêm được ảnh tách nền"
+            if (file == null) return failure ?: Strings.t(R.string.ta_cutout_add_picture_failed)
             vm.addImageLayer(Uri.fromFile(file))
-            "Đã thêm ảnh tách nền"
+            Strings.t(R.string.ta_cutout_picture_added)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            "Không thêm được ảnh tách nền"
+            Strings.t(R.string.ta_cutout_add_picture_failed)
         } catch (e: OutOfMemoryError) {
-            "Ảnh quá lớn để tách nền"
+            Strings.t(R.string.ta_cutout_picture_too_big)
         } finally {
             bitmap?.recycle()
             out?.recycle()

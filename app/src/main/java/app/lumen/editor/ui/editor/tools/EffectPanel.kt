@@ -19,6 +19,8 @@ import app.lumen.editor.model.EditState
 import app.lumen.editor.model.EffectState
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 @Composable
 fun EffectPanel(state: EditState, vm: EditorViewModel) {
@@ -38,15 +40,16 @@ fun EffectPanel(state: EditState, vm: EditorViewModel) {
                     selected = e.id == current.id,
                     // Picking a new effect starts from full strength and a middle amount.
                     onClick = { vm.applyStep { it.copy(effect = EffectState(e.id)) } },
-                    label = { Text(e.name) },
+                    label = { Text(e.name) }, // i18n: core Names (effectNameRes)
                 )
             }
         }
         if (current.id != "none") {
             LabeledSlider(
-                "Cường độ", fx.intensity, 0f..1f,
+                stringResource(R.string.ta_intensity), fx.intensity, 0f..1f,
                 { v -> vm.update { it.copy(effect = it.effect.copy(intensity = v)) } }, vm::commit, reset = 1f,
             )
+            // i18n: core Names (amountLabel is a Vietnamese engine string)
             current.amountLabel?.let { label ->
                 LabeledSlider(
                     label, fx.amount, 0f..1f,

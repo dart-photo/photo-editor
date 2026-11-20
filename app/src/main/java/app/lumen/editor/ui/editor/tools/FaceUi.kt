@@ -1,5 +1,7 @@
 package app.lumen.editor.ui.editor.tools
 
+import androidx.annotation.StringRes
+import app.lumen.editor.R
 import app.lumen.editor.engine.Geometry
 import app.lumen.editor.engine.ai.Face
 import app.lumen.editor.model.CropState
@@ -36,7 +38,7 @@ internal fun autoBeauty(e: FaceEdit, level: Float): FaceEdit {
     )
 }
 
-/** Copies every beauty value of [from] (not index, not makeup: that has its own "Áp cho tất cả") onto each edit. */
+/** Copies every beauty value of [from] (not index, not makeup: that has its own apply-to-all) onto each edit. */
 internal fun applyToAll(edits: List<FaceEdit>, from: FaceEdit): List<FaceEdit> =
     edits.map { from.copy(index = it.index, makeup = it.makeup) }
 
@@ -117,16 +119,16 @@ internal fun coverStroke(face: Face, srcW: Int, srcH: Int): Stroke {
     return Stroke(brush = "solid", width = widthPx / short, points = pts)
 }
 
-/** A skin preset chip (03 §3.2): [id] is what [skinPreset] takes, [label] the Vietnamese name. */
-internal class SkinPresetInfo(val id: String, val label: String)
+/** A skin preset chip (03 §3.2): [id] is what [skinPreset] takes, [label] the name resource. */
+internal class SkinPresetInfo(val id: String, @StringRes val label: Int)
 
 internal val SKIN_PRESETS = listOf(
-    SkinPresetInfo("dewy", "Căng bóng"),
-    SkinPresetInfo("milk", "Trắng sữa"),
-    SkinPresetInfo("glass", "Trong như kính"),
-    SkinPresetInfo("satin", "Lụa"),
-    SkinPresetInfo("freckles", "Tàn nhang"),
-    SkinPresetInfo("tan", "Da nâu"),
+    SkinPresetInfo("dewy", R.string.ta_face_skin_dewy),
+    SkinPresetInfo("milk", R.string.ta_face_skin_milk),
+    SkinPresetInfo("glass", R.string.ta_face_skin_glass),
+    SkinPresetInfo("satin", R.string.ta_face_skin_satin),
+    SkinPresetInfo("freckles", R.string.ta_face_skin_freckles),
+    SkinPresetInfo("tan", R.string.ta_face_skin_tan),
 )
 
 /**

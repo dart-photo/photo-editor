@@ -1,5 +1,9 @@
 package app.lumen.editor.ui.editor.tools
 
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
 import android.content.Context
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -54,8 +58,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class FilterGroup(val label: String) {
-    All("Tất cả"), Favourite("Yêu thích"), Mine("Của tôi"), Recipe("Công thức")
+private enum class FilterGroup(@StringRes val label: Int) {
+    All(R.string.ta_filter_all), Favourite(R.string.ta_filter_favourite), Mine(R.string.ta_filter_mine), Recipe(R.string.ta_filter_recipe)
 }
 
 private const val MAX_CUBE_BYTES = 20 * 1024 * 1024
@@ -95,7 +99,7 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
             }
             result.onSuccess { version++ }
                 .onFailure {
-                    Toast.makeText(context, "File .cube không hợp lệ: ${it.message ?: "không đọc được"}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, Strings.t(R.string.ta_filter_cube_invalid, it.message ?: Strings.t(R.string.ta_filter_unreadable)), Toast.LENGTH_LONG).show()
                 }
         }
     }
@@ -111,12 +115,12 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    val out = context.contentResolver.openOutputStream(uri) ?: error("không mở được file")
+                    val out = context.contentResolver.openOutputStream(uri) ?: error(Strings.t(R.string.ta_filter_open_failed))
                     out.use { it.write(app.presets.exportJson(p).toByteArray(Charsets.UTF_8)) }
                 }
             }
             ok.onFailure {
-                Toast.makeText(context, "Không xuất được công thức: ${it.message ?: "lỗi ghi file"}", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, Strings.t(R.string.ta_filter_export_failed, it.message ?: Strings.t(R.string.ta_filter_write_error)), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -133,11 +137,12 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
             }
             result.onSuccess { version++ }
                 .onFailure {
-                    Toast.makeText(context, "Không nhập được công thức: ${it.message ?: "file không hợp lệ"}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, Strings.t(R.string.ta_filter_import_failed, it.message ?: Strings.t(R.string.ta_filter_invalid_file)), Toast.LENGTH_LONG).show()
                 }
         }
     }
 
+    // i18n: core Names (lookNameRes) for the built-in look names
     val all = Looks.all.map { LookItem(it.id, it.name) } + userLuts.map { LookItem(it.id, it.name) }
     fun nameOf(id: String) = all.firstOrNull { it.id == id }?.name ?: id
     fun pick(id: String) {
@@ -148,7 +153,7 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
             vm.applyStep { s -> s.copy(filter = setMainFilter(s.filter, id)) }
         }
     }
-    fun regionFull() = Toast.makeText(context, "Đã đủ ${MaskedRegion.MAX} vùng", Toast.LENGTH_SHORT).show()
+    fun regionFull() = Toast.makeText(context, Strings.t(R.string.ta_filter_regions_full, MaskedRegion.MAX), Toast.LENGTH_SHORT).show()
     // Opens (or creates) a filter-removing region; null kind = brush.
     fun removeFrom(kind: String, invert: Boolean = false) {
         val pick = ensureFilterRegion(state.regions, kind, invert)
@@ -161,7 +166,7 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
             items(FilterGroup.entries) { g ->
-                FilterChip(selected = group == g, onClick = { group = g }, label = { Text(g.label) })
+                FilterChip(selected = group == g, onClick = { group = g }, label = { Text(stringResource(g.label)) })
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -169,7 +174,7 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
             FilterGroup.All, FilterGroup.Favourite -> {
                 val shown = if (group == FilterGroup.All) all else all.filter { it.id in favourites }
                 if (shown.isEmpty()) {
-                    Hint("Giữ lâu một bộ lọc để thêm vào Yêu thích")
+                    Hint(stringResource(R.string.ta_filter_hint_favourite))
                 } else {
                     LookRow(shown, state.filter.id, favourites,
                         onClick = { id -> pick(id) },
@@ -178,10 +183,10 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
             }
             FilterGroup.Mine -> {
                 OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Text("Nhập .cube")
+                    Text(stringResource(R.string.ta_filter_import_cube))
                 }
                 if (userLuts.isEmpty()) {
-                    Hint("Chưa có LUT nào. Giữ lâu để xoá sau khi nhập")
+                    Hint(stringResource(R.string.ta_filter_hint_no_lut))
                 } else {
                     Spacer(Modifier.height(8.dp))
                     LookRow(userLuts.map { LookItem(it.id, it.name) }, state.filter.id, favourites,
@@ -195,14 +200,14 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
             }
             FilterGroup.Recipe -> {
                 OutlinedButton(onClick = { askName = true }, modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Text("Lưu công thức")
+                    Text(stringResource(R.string.ta_filter_save_recipe))
                 }
                 OutlinedButton(onClick = { importPicker.launch(arrayOf("application/json", "text/plain", "*/*")) },
                     modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Text("Nhập công thức")
+                    Text(stringResource(R.string.ta_filter_import_recipe))
                 }
                 if (presets.isEmpty()) {
-                    Hint("Lưu tổ hợp chỉnh, đường cong, màu và bộ lọc hiện tại để áp lại một chạm. Giữ lâu để xuất hoặc xoá")
+                    Hint(stringResource(R.string.ta_filter_hint_recipe))
                 } else {
                     Spacer(Modifier.height(8.dp))
                     LookRow(presets.map { LookItem(it.id, it.name) }, "", emptySet(),
@@ -213,30 +218,30 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
         }
         if (state.filter.id != "none") {
             Spacer(Modifier.height(8.dp))
-            LabeledSlider("Cường độ", state.filter.intensity, 0f..1f,
+            LabeledSlider(stringResource(R.string.ta_intensity), state.filter.intensity, 0f..1f,
                 onChange = { v -> vm.update { s -> s.copy(filter = s.filter.copy(intensity = v)) } },
                 onCommit = vm::commit, reset = 1f)
             StackSection(state, ::nameOf, adding, { adding = it }, layerSel, { layerSel = it }, vm)
             Spacer(Modifier.height(8.dp))
-            Text("Bộ lọc theo vùng", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp))
+            Text(stringResource(R.string.ta_filter_by_region), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { removeFrom("brush") }) { Text("Cọ gỡ bộ lọc") }
-                OutlinedButton(onClick = { removeFrom("subject") }, enabled = hasCutout) { Text("Giữ ảnh gốc cho chủ thể") }
-                OutlinedButton(onClick = { removeFrom("subject", invert = true) }, enabled = hasCutout) { Text("Giữ ảnh gốc cho nền") }
+                OutlinedButton(onClick = { removeFrom("brush") }) { Text(stringResource(R.string.ta_filter_brush_remove)) }
+                OutlinedButton(onClick = { removeFrom("subject") }, enabled = hasCutout) { Text(stringResource(R.string.ta_filter_keep_subject)) }
+                OutlinedButton(onClick = { removeFrom("subject", invert = true) }, enabled = hasCutout) { Text(stringResource(R.string.ta_filter_keep_background)) }
             }
-            if (!hasCutout) Hint("Hãy tách nền trước để giữ ảnh gốc cho chủ thể hoặc nền")
+            if (!hasCutout) Hint(stringResource(R.string.ta_filter_hint_cutout))
         }
     }
 
     menuFor?.let { p ->
         DropdownMenu(expanded = true, onDismissRequest = { menuFor = null }) {
-            DropdownMenuItem(text = { Text("Xuất") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.ta_filter_export)) }, onClick = {
                 menuFor = null
                 exporting = p
                 val safe = p.name.replace(Regex("[\\/:*?\"<>|]"), "").trim().ifEmpty { "congthuc" }
                 exportPicker.launch("$safe.lumenpreset.json")
             })
-            DropdownMenuItem(text = { Text("Xoá") }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.ta_filter_delete)) }, onClick = {
                 menuFor = null
                 app.presets.delete(p.id)
                 version++
@@ -248,16 +253,16 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { askName = false },
-            title = { Text("Lưu công thức") },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, singleLine = true, label = { Text("Tên") }) },
+            title = { Text(stringResource(R.string.ta_filter_save_recipe)) },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, singleLine = true, label = { Text(stringResource(R.string.ta_filter_name)) }) },
             confirmButton = {
                 TextButton(onClick = {
                     app.presets.save(name, state)
                     askName = false
                     version++
-                }, enabled = name.isNotBlank()) { Text("Lưu") }
+                }, enabled = name.isNotBlank()) { Text(stringResource(R.string.ta_filter_save)) }
             },
-            dismissButton = { TextButton(onClick = { askName = false }) { Text("Huỷ") } },
+            dismissButton = { TextButton(onClick = { askName = false }) { Text(stringResource(R.string.ta_filter_cancel)) } },
         )
     }
 }
@@ -277,9 +282,9 @@ private fun StackSection(
     Spacer(Modifier.height(8.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(onClick = { onAdding(!adding) }, enabled = canStack(f) || adding) {
-            Text(if (adding) "Chọn bộ lọc để chồng…" else "Thêm bộ lọc chồng")
+            Text(stringResource(if (adding) R.string.ta_filter_stack_picking else R.string.ta_filter_stack_add))
         }
-        if (!canStack(f)) Text("Đã đủ ${MAX_STACKED + 1} bộ lọc", style = MaterialTheme.typography.bodySmall)
+        if (!canStack(f)) Text(stringResource(R.string.ta_filter_stack_full, MAX_STACKED + 1), style = MaterialTheme.typography.bodySmall)
     }
     if (f.stack.isEmpty()) return
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -289,13 +294,13 @@ private fun StackSection(
         }
     }
     if (sel != null) {
-        LabeledSlider("Cường độ ${nameOf(f.stack[sel].id)}", f.stack[sel].intensity, 0f..1f,
+        LabeledSlider(stringResource(R.string.ta_filter_stack_intensity, nameOf(f.stack[sel].id)), f.stack[sel].intensity, 0f..1f,
             onChange = { v -> vm.update { s -> s.copy(filter = setStackedIntensity(s.filter, sel, v)) } },
             onCommit = vm::commit, reset = 1f)
         TextButton(onClick = {
             vm.applyStep { s -> s.copy(filter = removeStacked(s.filter, sel)) }
             onSelect(null)
-        }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Gỡ") }
+        }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.ta_filter_stack_remove)) }
     }
 }
 
@@ -335,7 +340,7 @@ private fun readCube(context: Context, uri: android.net.Uri): String =
 
 /** Reads at most [limit] bytes; larger files are rejected instead of loaded into memory. */
 private fun readLimited(context: Context, uri: android.net.Uri, limit: Int): String {
-    val stream = context.contentResolver.openInputStream(uri) ?: error("không mở được file")
+    val stream = context.contentResolver.openInputStream(uri) ?: error(Strings.t(R.string.ta_filter_open_failed))
     stream.use {
         // readNBytes needs API 33; minSdk is 29, so read in chunks and stop at the limit.
         val out = java.io.ByteArrayOutputStream()
@@ -345,7 +350,7 @@ private fun readLimited(context: Context, uri: android.net.Uri, limit: Int): Str
             val n = it.read(chunk)
             if (n < 0) break
             total += n
-            require(total <= limit) { "file lớn hơn ${limit / 1024} KB" }
+            require(total <= limit) { Strings.t(R.string.ta_filter_too_big, limit / 1024) }
             out.write(chunk, 0, n)
         }
         return String(out.toByteArray(), Charsets.UTF_8)

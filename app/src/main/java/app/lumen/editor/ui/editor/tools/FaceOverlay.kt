@@ -1,5 +1,7 @@
 package app.lumen.editor.ui.editor.tools
 
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -45,10 +47,11 @@ fun FaceOverlay(
     val srcH = preview.height
     val tapSlop = with(LocalDensity.current) { 24.dp.toPx() }
     val cornerPx = with(LocalDensity.current) { 8.dp.toPx() }
+    val overlayDesc = stringResource(R.string.ta_face_desc_overlay)
 
     Canvas(
         modifier = modifier
-            .semantics { contentDescription = "Chạm khung để chọn mặt, giữ để so với ảnh gốc" }
+            .semantics { contentDescription = overlayDesc }
             .pointerInput(srcW, srcH) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
