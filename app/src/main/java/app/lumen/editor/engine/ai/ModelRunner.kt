@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
+import app.lumen.editor.data.ModelStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -14,8 +15,7 @@ import java.nio.FloatBuffer
  * Runs ONNX models bundled in assets/models. Keeps one session at a time (models are 5–25 MB and a phone may not hold
  * several), loads lazily, and serialises runs. Call [close] when the screen that owns it goes away.
  */
-class ModelRunner(context: Context) {
-    private val assets = context.applicationContext.assets
+class ModelRunner(context: Context, private val store: ModelStore) {
     // Telemetry off as well: the manifest already removes INTERNET, this keeps the runtime from trying.
     private val env: OrtEnvironment = OrtEnvironment.getEnvironment().also { runCatching { it.setTelemetry(false) } }
     private val lock = Mutex()
@@ -60,13 +60,44 @@ class ModelRunner(context: Context) {
             }
         }
 
+    /**
+     * Runs [model] with uint8 inputs (name -> bytes + shape) and returns the uint8 output [outputName] (MI-GAN takes and
+     * returns 8-bit images).
+     */
+    suspend fun runBytes(model: String, inputs: Map<String, Pair<ByteArray, LongArray>>, outputName: String): ByteArray =
+        withContext(Dispatchers.Default) {
+            lock.withLock {
+                val s = sessionFor(model)
+                val tensors = inputs.mapValues { (_, v) ->
+                    val buf = java.nio.ByteBuffer.allocateDirect(v.first.size).order(java.nio.ByteOrder.nativeOrder())
+                    buf.put(v.first)
+                    buf.position(0)
+                    OnnxTensor.createTensor(env, buf, v.second, ai.onnxruntime.OnnxJavaType.UINT8)
+                }
+                try {
+                    s.run(tensors, setOf(outputName)).use { result ->
+                        val out = result.get(outputName).orElseThrow { IllegalStateException("no output $outputName") } as OnnxTensor
+                        val buf = out.byteBuffer
+                        ByteArray(buf.remaining()).also { buf.get(it) }
+                    }
+                } finally {
+                    tensors.values.forEach { it.close() }
+                }
+            }
+        }
+
     private fun sessionFor(model: String): OrtSession {
         session?.let { if (loadedName == model) return it }
         session?.close()
         session = null
         loadedName = null
-        val bytes = assets.open("models/$model").use { it.readBytes() }
-        val created = env.createSession(bytes, OrtSession.SessionOptions())
+        // Imported packs load from their file (no 50 MB byte array); bundled models come from assets.
+        val imported = store.file(model)
+        val created = if (imported != null) {
+            env.createSession(imported.absolutePath, OrtSession.SessionOptions())
+        } else {
+            env.createSession(store.openAsset(model).use { it.readBytes() }, OrtSession.SessionOptions())
+        }
         session = created
         loadedName = model
         return created

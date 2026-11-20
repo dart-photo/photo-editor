@@ -1,0 +1,70 @@
+package app.lumen.editor.data
+
+/**
+ * AI models that are NOT inside the APK (they would make it ~170 MB larger): the user downloads each pack in a browser from
+ * its official page and imports the file; the app stays offline (no network permission). Small models (U²-Netp, Face
+ * Landmarker) stay bundled in assets/models. Every file is identified by its SHA-256, so the downloaded file name does not
+ * matter. Licences and sources: assets/models/MODELS.md.
+ */
+data class ModelFile(val name: String, val sha256: String, val bytes: Long)
+
+/** [zipSha256]: the pack may also be imported as this exact zip (its entries are matched by hash). */
+data class ModelPack(
+    val id: String,
+    val files: List<ModelFile>,
+    val sourceUrl: String,
+    val licence: String,
+    val zipSha256: String? = null,
+) {
+    val bytes: Long get() = files.sumOf { it.bytes }
+}
+
+object ModelPacks {
+    val PORTRAIT = ModelPack(
+        "portrait",
+        listOf(ModelFile("modnet.onnx", "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9", 25_888_640)),
+        "https://huggingface.co/Xenova/modnet/resolve/main/onnx/model.onnx",
+        "Apache-2.0",
+    )
+    val DEPTH = ModelPack(
+        "depth",
+        listOf(ModelFile("depth_anything_v2_small_fp16.onnx", "2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04", 49_642_442)),
+        "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model_fp16.onnx",
+        "Apache-2.0",
+    )
+    val HAIR = ModelPack(
+        "hair",
+        listOf(ModelFile("selfie_multiclass_256x256.tflite", "c6748b1253a99067ef71f7e26ca71096cd449baefa8f101900ea23016507e0e0", 16_371_837)),
+        "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite",
+        "Apache-2.0",
+    )
+    val POSE = ModelPack(
+        "pose",
+        listOf(ModelFile("pose_landmarker_full.task", "4eaa5eb7a98365221087693fcc286334cf0858e2eb6e15b506aa4a7ecdcec4ad", 9_398_198)),
+        "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task",
+        "Apache-2.0",
+    )
+    val SAM = ModelPack(
+        "sam",
+        listOf(
+            ModelFile("mobile_sam_encoder.onnx", "20deef402855b31222b528f52b04807e41ebe47216ac0e39a0729f43491a0209", 28_157_093),
+            ModelFile("mobile_sam_decoder.onnx", "22cf85e35d14182f4b4712364264c06b22edbef63f065189586f080ef4e2f325", 16_500_272),
+        ),
+        "https://huggingface.co/vietanhdev/segment-anything-onnx-models/resolve/main/mobile_sam_20230629.zip",
+        "Apache-2.0",
+        zipSha256 = "41aff2660b7531becfee21fb257c49933ddc892c554507bdb775bf504d443942",
+    )
+    val INPAINT = ModelPack(
+        "inpaint",
+        listOf(ModelFile("migan_pipeline_v2.onnx", "6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b", 28_079_181)),
+        "https://huggingface.co/andraniksargsyan/migan/resolve/main/migan_pipeline_v2.onnx",
+        "MIT",
+    )
+
+    val ALL = listOf(PORTRAIT, DEPTH, HAIR, POSE, SAM, INPAINT)
+
+    fun byId(id: String): ModelPack? = ALL.firstOrNull { it.id == id }
+
+    /** The pack that owns the model file [name], or null for a bundled / unknown file. */
+    fun ofFile(name: String): ModelPack? = ALL.firstOrNull { p -> p.files.any { it.name == name } }
+}

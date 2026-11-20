@@ -28,6 +28,7 @@ import app.lumen.editor.model.EditState
 import app.lumen.editor.model.History
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.engine.ClonePatch
+import app.lumen.editor.engine.ObjectRemoval
 import app.lumen.editor.model.CloneState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,6 +65,8 @@ class EditorViewModel(
     private val faceStore: app.lumen.editor.data.FaceStore? = null,
     private val hairSegmenter: app.lumen.editor.engine.ai.HairSegmenter? = null,
     private val poseDetector: app.lumen.editor.engine.ai.PoseDetector? = null,
+    private val modelStore: app.lumen.editor.data.ModelStore? = null,
+    private val patchStore: app.lumen.editor.data.PatchStore? = null,
 ) : ViewModel() {
 
     private var draft: Draft? = null
@@ -81,6 +84,7 @@ class EditorViewModel(
 
     /** Runs the model for [mode] ("subject" | "portrait") on the preview, saves the mask and records it in state.cutout as one step. */
     fun runCutout(mode: String) {
+        if (mode == "portrait" && !requirePack(app.lumen.editor.data.ModelPacks.PORTRAIT)) return
         val runner = models
         val store = masks
         val photo = preview
@@ -114,6 +118,80 @@ class EditorViewModel(
         }
     }
 
+    /** Model pack a feature needs but that is not imported yet; the UI shows the import dialog while it is set. */
+    var missingPack by mutableStateOf<app.lumen.editor.data.ModelPack?>(null); private set
+
+    /** True when every file of [pack] is available; otherwise asks the UI to offer the import and returns false. */
+    fun requirePack(pack: app.lumen.editor.data.ModelPack): Boolean {
+        val store = modelStore ?: return true
+        if (store.isInstalled(pack)) return true
+        missingPack = pack
+        return false
+    }
+
+    fun dismissMissingPack() {
+        missingPack = null
+    }
+
+    /** Imports a picked model file (or pack zip) and reports the outcome as a message. */
+    fun importModel(open: () -> java.io.InputStream?) {
+        val store = modelStore ?: return
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { open()?.use { store.import(it) } ?: app.lumen.editor.data.ImportResult.Failed("?") }
+                    .getOrElse { app.lumen.editor.data.ImportResult.Failed(it.message ?: "?") }
+            }
+            error = when (result) {
+                is app.lumen.editor.data.ImportResult.Installed ->
+                    if (store.isInstalled(result.pack)) {
+                        if (missingPack?.id == result.pack.id) missingPack = null
+                        Strings.t(R.string.core_model_installed)
+                    } else {
+                        Strings.t(R.string.core_model_partial)
+                    }
+                app.lumen.editor.data.ImportResult.Unknown -> Strings.t(R.string.core_model_unknown)
+                is app.lumen.editor.data.ImportResult.Failed -> Strings.t(R.string.core_model_failed, result.message)
+            }
+        }
+    }
+
+    var removalBusy by mutableStateOf(false); private set
+
+    /** Removes what [strokes] (SOURCE uv brush, as in the cutout brush) cover with MI-GAN, as one step. */
+    fun removeObject(strokes: List<app.lumen.editor.model.Stroke>) {
+        val runner = models
+        val store = patchStore
+        val photo = preview
+        if (runner == null || store == null || photo == null || strokes.isEmpty()) return
+        if (!requirePack(app.lumen.editor.data.ModelPacks.INPAINT)) return
+        if (removalBusy) return
+        removalBusy = true
+        viewModelScope.launch {
+            try {
+                val hole = withContext(Dispatchers.Default) {
+                    ByteArray(photo.width * photo.height).also { a -> for (st in strokes) MaskRefine.stamp(a, photo.width, photo.height, st.copy(brush = "solid")) }
+                }
+                val result = ObjectRemoval.inpaint(runner, photo, hole)
+                if (result == null) {
+                    error = Strings.t(R.string.core_remove_nothing)
+                    return@launch
+                }
+                val (bmp, rect) = result
+                val id = withContext(Dispatchers.IO) { store.save(bmp) }
+                val patch = app.lumen.editor.model.RemovalPatch(id, rect[0], rect[1], rect[2], rect[3])
+                applyStep { it.copy(removal = it.removal.copy(patches = it.removal.patches + patch)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.core_remove_failed, e.message ?: "?")
+            } catch (e: OutOfMemoryError) {
+                error = Strings.t(R.string.core_remove_failed, "OOM")
+            } finally {
+                removalBusy = false
+            }
+        }
+    }
+
     // MobileSAM embedding of the current preview (the encoder is the slow part; every tap reuses it).
     private var samCache: Pair<Bitmap, app.lumen.editor.engine.ai.SamEmbedding>? = null
 
@@ -136,6 +214,7 @@ class EditorViewModel(
     }
 
     private fun samRun(points: List<Float>) {
+        if (!requirePack(app.lumen.editor.data.ModelPacks.SAM)) return
         val runner = models
         val store = masks
         val photo = preview
@@ -172,6 +251,8 @@ class EditorViewModel(
 
     /** "portrait" when [photo] has a face (faces already found for this draft, or a fresh detection), else "subject". */
     private suspend fun resolveCutoutMode(photo: Bitmap): String {
+        // Without the portrait pack "auto" stays on the bundled subject model instead of asking for a download.
+        if (modelStore?.isInstalled(app.lumen.editor.data.ModelPacks.PORTRAIT) == false) return "subject"
         if (!faces.isNullOrEmpty()) return "portrait"
         val detector = faceDetector ?: return "subject"
         return runCatching { if (detector.detect(photo).isNotEmpty()) "portrait" else "subject" }.getOrDefault("subject")
@@ -189,6 +270,7 @@ class EditorViewModel(
     }
 
     private suspend fun resolveOtherMode(bitmap: Bitmap): String {
+        if (modelStore?.isInstalled(app.lumen.editor.data.ModelPacks.PORTRAIT) == false) return "subject"
         val detector = faceDetector ?: return "subject"
         return runCatching { if (detector.detect(bitmap).isNotEmpty()) "portrait" else "subject" }.getOrDefault("subject")
     }
@@ -320,6 +402,7 @@ class EditorViewModel(
 
     /** Finds the person on the preview, saves the mask and records pose + mask in state.body as one step (sliders kept). */
     fun detectBody() {
+        if (!requirePack(app.lumen.editor.data.ModelPacks.POSE)) return
         val detector = poseDetector
         val store = masks
         val photo = preview
@@ -381,6 +464,7 @@ class EditorViewModel(
 
     /** Runs the hair model on the preview, saves the mask and records it in state.hair as one step (brush strokes cleared). */
     fun runHair() {
+        if (!requirePack(app.lumen.editor.data.ModelPacks.HAIR)) return
         val seg = hairSegmenter
         val store = masks
         val photo = preview
@@ -494,6 +578,7 @@ class EditorViewModel(
 
     /** Runs the models for [mode] ("dslr": depth + subject, "classic": subject) on the preview, saves the masks, records them in state.bokeh as one step (Task 1). */
     fun runBokeh(mode: String) {
+        if (mode == "dslr" && !requirePack(app.lumen.editor.data.ModelPacks.DEPTH)) return
         val runner = models
         val store = masks
         val photo = preview
@@ -720,9 +805,12 @@ class EditorViewModel(
     suspend fun loadFullRes(maxSide: Int): Bitmap {
         val full = ImageIO.decode(draft!!.sources.first(), maxSide)
         val clone = history.current.clone
-        if (clone.strokes.isEmpty()) return full
-        val patched = withContext(Dispatchers.Default) { ClonePatch.apply(full, clone) }
-        if (patched !== full) full.recycle()
+        val removal = history.current.removal
+        if (clone.strokes.isEmpty() && removal.patches.isEmpty()) return full
+        val cloned = withContext(Dispatchers.Default) { ClonePatch.apply(full, clone) }
+        if (cloned !== full) full.recycle()
+        val patched = withContext(Dispatchers.Default) { ObjectRemoval.applyPatches(cloned, removal.patches) { patchStore?.load(it) } }
+        if (patched !== cloned) cloned.recycle()
         return patched
     }
 
@@ -750,15 +838,21 @@ class EditorViewModel(
     private fun refreshPreview() {
         val base = original ?: return
         val clone = history.current.clone
-        if (clone == patchedFor) return
+        val removal = history.current.removal
+        if (clone == patchedFor && removal == removalFor) return
         patchedFor = clone
+        removalFor = removal
         patchJob?.cancel()
-        if (clone.strokes.isEmpty()) { preview = base; return }
+        if (clone.strokes.isEmpty() && removal.patches.isEmpty()) { preview = base; return }
         patchJob = viewModelScope.launch {
-            val patched = withContext(Dispatchers.Default) { ClonePatch.apply(base, clone) }
+            val patched = withContext(Dispatchers.Default) {
+                ObjectRemoval.applyPatches(ClonePatch.apply(base, clone), removal.patches) { patchStore?.load(it) }
+            }
             preview = patched
         }
     }
+
+    private var removalFor: app.lumen.editor.model.RemovalState? = null
 
     companion object {
         const val PREVIEW_MAX_SIDE = 2048

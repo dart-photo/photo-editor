@@ -21,7 +21,10 @@ class LumenApp : Application() {
     val collageTemplates: CollageTemplateStore by lazy { CollageTemplateStore(File(filesDir, "collage-templates")) }
     val masks: MaskStore by lazy { MaskStore(File(filesDir, "masks")) }
     // App-wide so the loaded model survives screen changes; it holds at most one session.
-    val models: ModelRunner by lazy { ModelRunner(this) }
+    /** Imported AI model packs (05 / 11: big models are not in the APK, see data/ModelPacks). */
+    val modelStore: app.lumen.editor.data.ModelStore by lazy { app.lumen.editor.data.ModelStore(File(filesDir, "models"), assets) }
+    val models: ModelRunner by lazy { ModelRunner(this, modelStore) }
+    val patches: app.lumen.editor.data.PatchStore by lazy { app.lumen.editor.data.PatchStore(File(filesDir, "patches")) }
     val faces: FaceStore by lazy { FaceStore(File(filesDir, "faces")) }
     val faceDetector: FaceDetector by lazy { FaceDetector(this) }
     val hairSegmenter: app.lumen.editor.engine.ai.HairSegmenter by lazy { app.lumen.editor.engine.ai.HairSegmenter(this) }

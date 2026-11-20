@@ -196,4 +196,10 @@
     <string name="core_tap_select_unavailable">Chưa dùng được tính năng chạm chọn</string>
     <string name="core_tap_select_nothing">Không chọn được vật nào ở đó</string>
     <string name="core_tap_select_failed">Chạm chọn thất bại: %1$s</string>
+    <string name="core_model_installed">Đã cài model</string>
+    <string name="core_model_partial">Đã nhận file, gói model còn thiếu file khác</string>
+    <string name="core_model_unknown">File này không phải model của Lumen (sai file hoặc file hỏng)</string>
+    <string name="core_model_failed">Nhập model thất bại: %1$s</string>
+    <string name="core_remove_nothing">Hãy tô lên vật muốn xoá</string>
+    <string name="core_remove_failed">Xoá vật thể thất bại: %1$s</string>
 </resources>
