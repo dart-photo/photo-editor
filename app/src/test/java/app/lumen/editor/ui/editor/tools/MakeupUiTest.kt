@@ -1,5 +1,6 @@
 package app.lumen.editor.ui.editor.tools
 
+import app.lumen.editor.R
 import app.lumen.editor.model.FaceEdit
 import app.lumen.editor.model.Makeup
 import app.lumen.editor.model.MakeupCatalog
@@ -19,6 +20,16 @@ class MakeupUiTest {
     @Test fun sixLooksWithDistinctIds() {
         assertEquals(listOf("natural", "sweet", "peach", "classic", "smoky", "fresh"), MAKEUP_LOOKS.map { it.id })
         assertEquals(6, MAKEUP_LOOKS.map { it.label }.toSet().size)
+    }
+
+    @Test fun labelsAreStringResourceIds() {
+        assertEquals(R.string.tb_makeup_g_looks, MakeupGroup.Looks.label)
+        assertEquals(R.string.tb_makeup_look_sweet, MAKEUP_LOOKS.first { it.id == "sweet" }.label)
+        assertEquals(listOf(R.string.tb_makeup_slot_main, R.string.tb_makeup_slot_ring), MakeupGroup.Lens.slots)
+        assertEquals(R.string.tb_makeup_f_gloss, MakeupGroup.Lips.finishes.first { it.first == "gloss" }.second)
+        assertEquals(R.string.tb_eraser, PEN_TYPES.first { it.first == "eraser" }.second)
+        assertEquals(MakeupGroup.entries.size, MakeupGroup.entries.map { it.label }.toSet().size)
+        assertTrue(MakeupGroup.entries.all { it.label != 0 })
     }
 
     @Test fun everyLookAtFullLevelHasLipsAndAnotherItem() {
@@ -132,7 +143,7 @@ class MakeupUiTest {
         assertEquals(MakeupCatalog.LENS_STYLES, ids(MakeupGroup.Lens))
         assertEquals(MakeupCatalog.LIP_FINISHES, MakeupGroup.Lips.finishes.map { it.first })
         assertEquals(MakeupCatalog.SHADOW_FINISHES, MakeupGroup.Shadow.finishes.map { it.first })
-        assertTrue(itemGroups.all { g -> (g.styles + g.finishes).all { it.second.isNotBlank() } })
+        assertTrue(itemGroups.all { g -> (g.styles + g.finishes).all { it.second != 0 } })
     }
 
     @Test fun everyItemGroupAccessorTargetsItsOwnItem() {

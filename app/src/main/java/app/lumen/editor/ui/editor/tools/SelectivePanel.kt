@@ -47,31 +47,33 @@ import app.lumen.editor.model.HslBand
 import kotlin.math.roundToInt
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 @Composable
 fun SelectivePanel(state: EditState, vm: EditorViewModel, onPick: (Boolean) -> Unit) {
     val sel = state.selective
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { onPick(true) }) { Text("Chọn màu trên ảnh") }
+            OutlinedButton(onClick = { onPick(true) }) { Text(stringResource(R.string.tb_selective_pick)) }
             if (sel.active) {
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.size(28.dp).clip(CircleShape).background(Color.hsv(sel.hue * 360f, 1f, 1f)))
                 Spacer(Modifier.weight(1f))
-                OutlinedButton(onClick = { vm.applyStep { it.copy(selective = it.selective.copy(active = false)) } }) { Text("Tắt") }
+                OutlinedButton(onClick = { vm.applyStep { it.copy(selective = it.selective.copy(active = false)) } }) { Text(stringResource(R.string.tb_selective_off)) }
             }
         }
         if (!sel.active) {
             Text(
-                "Chạm 'Chọn màu trên ảnh' rồi chạm vào màu cần chỉnh.",
+                stringResource(R.string.tb_selective_hint),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(16.dp),
             )
         } else {
-            LabeledSlider("Dịch màu", sel.hueShift, -1f..1f, { v -> vm.update { it.copy(selective = it.selective.copy(hueShift = v)) } }, vm::commit)
-            LabeledSlider("Bão hoà", sel.saturation, -1f..1f, { v -> vm.update { it.copy(selective = it.selective.copy(saturation = v)) } }, vm::commit)
-            LabeledSlider("Độ sáng", sel.luminance, -1f..1f, { v -> vm.update { it.copy(selective = it.selective.copy(luminance = v)) } }, vm::commit)
-            LabeledSlider("Độ rộng", sel.range, 0.05f..0.5f, { v -> vm.update { it.copy(selective = it.selective.copy(range = v)) } }, vm::commit, reset = 0.15f)
+            LabeledSlider(stringResource(R.string.tb_selective_hue), sel.hueShift, -1f..1f, { v -> vm.update { it.copy(selective = it.selective.copy(hueShift = v)) } }, vm::commit)
+            LabeledSlider(stringResource(R.string.tb_saturation), sel.saturation, -1f..1f, { v -> vm.update { it.copy(selective = it.selective.copy(saturation = v)) } }, vm::commit)
+            LabeledSlider(stringResource(R.string.tb_selective_luminance), sel.luminance, -1f..1f, { v -> vm.update { it.copy(selective = it.selective.copy(luminance = v)) } }, vm::commit)
+            LabeledSlider(stringResource(R.string.tb_light_spread), sel.range, 0.05f..0.5f, { v -> vm.update { it.copy(selective = it.selective.copy(range = v)) } }, vm::commit, reset = 0.15f)
         }
     }
 }

@@ -32,6 +32,8 @@ import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.previewBox
 import kotlin.math.hypot
 import kotlin.math.min
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 private val MOLE_RING = Color(0xFFF4B860)
 
@@ -77,15 +79,17 @@ fun MakeupOverlay(
     // Stroke being dragged, as a Stroke in OUTPUT space (only the points are used); converted to source uv on release.
     var live by remember { mutableStateOf<Stroke?>(null) }
 
+    val desc = stringResource(
+        when (mode) {
+            OverlayMode.Pick -> R.string.tb_makeup_overlay_pick
+            OverlayMode.Pen -> R.string.tb_makeup_overlay_pen
+            else -> R.string.tb_makeup_overlay_mole
+        },
+    )
+
     Canvas(
         modifier = modifier
-            .semantics {
-                contentDescription = when (mode) {
-                    OverlayMode.Pick -> "Chạm vào ảnh để lấy màu"
-                    OverlayMode.Pen -> "Vẽ trang điểm bằng cọ"
-                    else -> "Kéo để dời nốt ruồi"
-                }
-            }
+            .semantics { contentDescription = desc }
             .pointerInput(srcW, srcH) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)

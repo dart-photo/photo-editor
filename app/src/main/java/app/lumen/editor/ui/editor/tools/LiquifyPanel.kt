@@ -18,8 +18,10 @@ import app.lumen.editor.model.EditState
 import app.lumen.editor.model.WarpStroke
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
-private val MODES = listOf("push" to "Đẩy", "bloat" to "Phình", "pinch" to "Co", "restore" to "Khôi phục")
+private val MODES = listOf("push" to R.string.tb_liquify_push, "bloat" to R.string.tb_liquify_bloat, "pinch" to R.string.tb_liquify_pinch, "restore" to R.string.tb_liquify_restore)
 
 @Composable
 fun LiquifyPanel(state: EditState, vm: EditorViewModel, brush: WarpStroke, onBrush: (WarpStroke) -> Unit) {
@@ -34,11 +36,11 @@ fun LiquifyPanel(state: EditState, vm: EditorViewModel, brush: WarpStroke, onBru
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MODES.forEach { (id, label) ->
-                FilterChip(selected = brush.mode == id, onClick = { onBrush(brush.copy(mode = id)) }, label = { Text(label) })
+                FilterChip(selected = brush.mode == id, onClick = { onBrush(brush.copy(mode = id)) }, label = { Text(stringResource(label)) })
             }
         }
-        LabeledSlider("Cỡ cọ", brush.radius, 0.02f..0.3f, { onBrush(brush.copy(radius = it)) }, {}, reset = 0.08f)
-        LabeledSlider("Độ mạnh", brush.strength, 0.05f..1f, { onBrush(brush.copy(strength = it)) }, {}, reset = 0.5f)
+        LabeledSlider(stringResource(R.string.tb_brush_size), brush.radius, 0.02f..0.3f, { onBrush(brush.copy(radius = it)) }, {}, reset = 0.08f)
+        LabeledSlider(stringResource(R.string.tb_liquify_strength), brush.strength, 0.05f..1f, { onBrush(brush.copy(strength = it)) }, {}, reset = 0.5f)
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -46,11 +48,11 @@ fun LiquifyPanel(state: EditState, vm: EditorViewModel, brush: WarpStroke, onBru
             OutlinedButton(
                 enabled = hasStrokes,
                 onClick = { vm.applyStep { it.copy(warp = it.warp.copy(strokes = it.warp.strokes.dropLast(1))) } },
-            ) { Text("Hoàn tác nét") }
+            ) { Text(stringResource(R.string.tb_undo_stroke)) }
             OutlinedButton(
                 enabled = hasStrokes,
                 onClick = { vm.applyStep { it.copy(warp = it.warp.copy(strokes = emptyList())) } },
-            ) { Text("Đặt lại hoá lỏng") }
+            ) { Text(stringResource(R.string.tb_liquify_reset)) }
         }
     }
 }

@@ -17,6 +17,8 @@ import app.lumen.editor.model.CropState
 import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 /** Stretch amount and reset; the band itself is dragged in [StretchOverlay]. */
 @Composable
@@ -26,8 +28,8 @@ fun StretchPanel(state: EditState, vm: EditorViewModel) {
         Modifier.height(270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("Kéo hai đường để chọn vùng cần kéo dài.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        LabeledSlider("Kéo dài", state.crop.stretchAmount, 0f..1f, { v -> vm.update { it.copy(crop = it.crop.copy(stretchAmount = v)) } }, vm::commit, reset = 0f)
+        Text(stringResource(R.string.tb_stretch_hint), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        LabeledSlider(stringResource(R.string.tb_stretch), state.crop.stretchAmount, 0f..1f, { v -> vm.update { it.copy(crop = it.crop.copy(stretchAmount = v)) } }, vm::commit, reset = 0f)
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -35,7 +37,7 @@ fun StretchPanel(state: EditState, vm: EditorViewModel) {
             OutlinedButton(onClick = {
                 val d = CropState()
                 vm.applyStep { it.copy(crop = it.crop.copy(stretchTop = d.stretchTop, stretchBottom = d.stretchBottom, stretchAmount = 0f)) }
-            }) { Text("Đặt lại") }
+            }) { Text(stringResource(R.string.tb_reset)) }
         }
     }
 }

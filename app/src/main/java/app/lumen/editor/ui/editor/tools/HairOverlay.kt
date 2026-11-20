@@ -29,6 +29,8 @@ import app.lumen.editor.model.Stroke
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.previewBox
 import kotlin.math.min
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 /**
  * With a [brush] a drag paints one add / remove-hair stroke (stored in source uv, one undo step); without one,
@@ -43,9 +45,11 @@ fun HairOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: S
     // Stroke being dragged, in OUTPUT space; converted to source uv on release.
     var live by remember { mutableStateOf<Stroke?>(null) }
 
+    val desc = stringResource(if (brush == null) R.string.tb_hair_hold_compare else R.string.tb_hair_brush_desc)
+
     Canvas(
         modifier = modifier
-            .semantics { contentDescription = if (brush == null) "Giữ để so với ảnh gốc" else "Vẽ vùng thêm hoặc bớt tóc" }
+            .semantics { contentDescription = desc }
             .pointerInput(srcW, srcH) {
                 awaitEachGesture {
                     val w = size.width.toFloat()

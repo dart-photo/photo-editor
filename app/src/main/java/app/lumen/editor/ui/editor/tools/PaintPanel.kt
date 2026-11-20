@@ -28,8 +28,10 @@ import app.lumen.editor.model.PaintLayer
 import app.lumen.editor.model.Stroke
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
-private val brushes = listOf("solid" to "Nét", "neon" to "Neon", "dashed" to "Nét đứt", "eraser" to "Tẩy")
+private val brushes = listOf("solid" to R.string.tb_paint_solid, "neon" to R.string.tb_paint_neon, "dashed" to R.string.tb_paint_dashed, "eraser" to R.string.tb_eraser)
 
 private val swatches = listOf(
     0xFFFFFFFF, 0xFF000000, 0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF43A047, 0xFF1E88E5, 0xFFD81B60,
@@ -45,7 +47,7 @@ fun PaintPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (S
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for ((id, label) in brushes) {
-                FilterChip(selected = brush.brush == id, onClick = { onBrush(brush.copy(brush = id)) }, label = { Text(label) })
+                FilterChip(selected = brush.brush == id, onClick = { onBrush(brush.copy(brush = id)) }, label = { Text(stringResource(label)) })
             }
         }
         // Colour is meaningless for the eraser, so the row is dimmed and inert there.
@@ -66,17 +68,17 @@ fun PaintPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (S
                 )
             }
         }
-        LabeledSlider("Cỡ", brush.width, 0.002f..0.1f, { onBrush(brush.copy(width = it)) }, {}, reset = 0.01f)
-        LabeledSlider("Độ trong", brush.opacity, 0f..1f, { onBrush(brush.copy(opacity = it)) }, {}, reset = 1f)
+        LabeledSlider(stringResource(R.string.tb_size), brush.width, 0.002f..0.1f, { onBrush(brush.copy(width = it)) }, {}, reset = 0.01f)
+        LabeledSlider(stringResource(R.string.tb_opacity), brush.opacity, 0f..1f, { onBrush(brush.copy(opacity = it)) }, {}, reset = 1f)
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 enabled = hasPaint,
                 onClick = { vm.applyStep { it.copy(layers = StrokeMath.undoLastStroke(it.layers)) } },
-            ) { Text("Hoàn tác nét") }
+            ) { Text(stringResource(R.string.tb_undo_stroke)) }
             OutlinedButton(
                 enabled = hasPaint,
                 onClick = { vm.applyStep { it.copy(layers = it.layers.filter { l -> l !is PaintLayer }) } },
-            ) { Text("Xoá hết nét vẽ") }
+            ) { Text(stringResource(R.string.tb_paint_clear)) }
         }
     }
 }

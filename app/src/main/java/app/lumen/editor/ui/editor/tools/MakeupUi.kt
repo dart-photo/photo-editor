@@ -1,5 +1,7 @@
 package app.lumen.editor.ui.editor.tools
 
+import androidx.annotation.StringRes
+import app.lumen.editor.R
 import app.lumen.editor.model.FaceEdit
 import app.lumen.editor.model.Makeup
 import app.lumen.editor.model.MakeupCatalog
@@ -10,65 +12,65 @@ import app.lumen.editor.model.MakeupStroke
 
 // Pure helpers behind the makeup panel and overlay, kept free of Compose so they run in plain JVM tests.
 
-/** Panel groups, in tab order. Item groups carry their catalog ids with Vietnamese labels; [get] / [set] reach the item on [Makeup]. */
+/** Panel groups, in tab order. Item groups carry their catalog ids with string-resource labels; [get] / [set] reach the item on [Makeup]. */
 enum class MakeupGroup(
-    val label: String,
-    internal val styles: List<Pair<String, String>> = emptyList(),
+    @StringRes val label: Int,
+    internal val styles: List<Pair<String, Int>> = emptyList(),
     internal val colors: List<Long> = emptyList(),
-    internal val finishes: List<Pair<String, String>> = emptyList(),
-    /** Labels of the colour slots (item.color, color2, color3); empty = one colour. */
-    internal val slots: List<String> = emptyList(),
+    internal val finishes: List<Pair<String, Int>> = emptyList(),
+    /** String-resource labels of the colour slots (item.color, color2, color3); empty = one colour. */
+    internal val slots: List<Int> = emptyList(),
     internal val get: ((Makeup) -> MakeupItem)? = null,
     internal val set: ((Makeup, MakeupItem) -> Makeup)? = null,
 ) {
-    Looks("Bộ trang điểm"),
-    Foundation("Nền", colors = MakeupCatalog.FOUNDATION_COLORS, get = { it.foundation }, set = { m, i -> m.copy(foundation = i) }),
+    Looks(R.string.tb_makeup_g_looks),
+    Foundation(R.string.tb_makeup_g_foundation, colors = MakeupCatalog.FOUNDATION_COLORS, get = { it.foundation }, set = { m, i -> m.copy(foundation = i) }),
     Lips(
-        "Son", colors = MakeupCatalog.LIP_COLORS,
-        finishes = listOf("matte" to "Lì", "gloss" to "Bóng", "shimmer" to "Nhũ", "ombre" to "Ombré"),
+        R.string.tb_makeup_g_lips, colors = MakeupCatalog.LIP_COLORS,
+        finishes = listOf("matte" to R.string.tb_makeup_f_matte, "gloss" to R.string.tb_makeup_f_gloss, "shimmer" to R.string.tb_makeup_f_shimmer, "ombre" to R.string.tb_makeup_f_ombre),
         get = { it.lips }, set = { m, i -> m.copy(lips = i) },
     ),
     Blush(
-        "Má hồng", styles = listOf("apple" to "Táo má", "wide" to "Ngang", "lifted" to "Chéo lên"), colors = MakeupCatalog.BLUSH_COLORS,
+        R.string.tb_makeup_g_blush, styles = listOf("apple" to R.string.tb_makeup_s_apple, "wide" to R.string.tb_makeup_s_wide, "lifted" to R.string.tb_makeup_s_lifted), colors = MakeupCatalog.BLUSH_COLORS,
         get = { it.blush }, set = { m, i -> m.copy(blush = i) },
     ),
     Contour(
-        "Tạo khối", styles = listOf("cheek" to "Gò má", "nose" to "Sống mũi", "jaw" to "Hàm", "full" to "Toàn mặt"), colors = MakeupCatalog.CONTOUR_COLORS,
+        R.string.tb_makeup_g_contour, styles = listOf("cheek" to R.string.tb_makeup_s_cheek, "nose" to R.string.tb_makeup_s_nose, "jaw" to R.string.tb_makeup_s_jaw, "full" to R.string.tb_makeup_s_full), colors = MakeupCatalog.CONTOUR_COLORS,
         get = { it.contour }, set = { m, i -> m.copy(contour = i) },
     ),
     Highlight(
-        "Bắt sáng", styles = listOf("cheek" to "Gò má", "nose" to "Sống mũi", "chin" to "Cằm", "full" to "Toàn mặt"), colors = MakeupCatalog.HIGHLIGHT_COLORS,
+        R.string.tb_makeup_g_highlight, styles = listOf("cheek" to R.string.tb_makeup_s_cheek, "nose" to R.string.tb_makeup_s_nose, "chin" to R.string.tb_makeup_s_chin, "full" to R.string.tb_makeup_s_full), colors = MakeupCatalog.HIGHLIGHT_COLORS,
         get = { it.highlight }, set = { m, i -> m.copy(highlight = i) },
     ),
     Brows(
-        "Lông mày", styles = listOf("natural" to "Tự nhiên", "straight" to "Thẳng", "arched" to "Cong", "soft" to "Mềm"), colors = MakeupCatalog.BROW_COLORS,
+        R.string.tb_makeup_g_brows, styles = listOf("natural" to R.string.tb_makeup_s_natural, "straight" to R.string.tb_makeup_s_straight, "arched" to R.string.tb_makeup_s_arched, "soft" to R.string.tb_makeup_s_soft), colors = MakeupCatalog.BROW_COLORS,
         get = { it.brows }, set = { m, i -> m.copy(brows = i) },
     ),
     Shadow(
-        "Phấn mắt", styles = listOf("lid" to "Một màu", "crease" to "Nếp mí", "smoky" to "Khói", "outer" to "Đuôi mắt"), colors = MakeupCatalog.SHADOW_COLORS,
-        finishes = listOf("matte" to "Lì", "shimmer" to "Nhũ"), slots = listOf("Màu 1", "Màu 2", "Màu 3"),
+        R.string.tb_makeup_g_shadow, styles = listOf("lid" to R.string.tb_solid, "crease" to R.string.tb_makeup_s_crease, "smoky" to R.string.tb_makeup_s_smoky, "outer" to R.string.tb_makeup_s_outer), colors = MakeupCatalog.SHADOW_COLORS,
+        finishes = listOf("matte" to R.string.tb_makeup_f_matte, "shimmer" to R.string.tb_makeup_f_shimmer), slots = listOf(R.string.tb_makeup_slot1, R.string.tb_makeup_slot2, R.string.tb_makeup_slot3),
         get = { it.shadow }, set = { m, i -> m.copy(shadow = i) },
     ),
     Liner(
-        "Kẻ mắt", styles = listOf("thin" to "Mảnh", "wing" to "Đuôi dài", "cat" to "Mắt mèo", "down" to "Đuôi cụp"), colors = MakeupCatalog.LINER_COLORS,
+        R.string.tb_makeup_g_liner, styles = listOf("thin" to R.string.tb_makeup_s_thin, "wing" to R.string.tb_makeup_s_wing, "cat" to R.string.tb_makeup_s_cat, "down" to R.string.tb_makeup_s_down), colors = MakeupCatalog.LINER_COLORS,
         get = { it.liner }, set = { m, i -> m.copy(liner = i) },
     ),
     Lashes(
-        "Mi", styles = listOf("natural" to "Tự nhiên", "long" to "Dài", "dense" to "Dày", "doll" to "Búp bê"), colors = MakeupCatalog.LASH_COLORS,
+        R.string.tb_makeup_g_lashes, styles = listOf("natural" to R.string.tb_makeup_s_natural, "long" to R.string.tb_makeup_s_long, "dense" to R.string.tb_makeup_s_dense, "doll" to R.string.tb_makeup_s_doll), colors = MakeupCatalog.LASH_COLORS,
         get = { it.lashes }, set = { m, i -> m.copy(lashes = i) },
     ),
-    Lid("Mí đôi", styles = listOf("narrow" to "Hẹp", "wide" to "Rộng"), get = { it.lid }, set = { m, i -> m.copy(lid = i) }),
-    Aegyo("Bọng mắt", styles = listOf("natural" to "Tự nhiên"), get = { it.aegyo }, set = { m, i -> m.copy(aegyo = i) }),
+    Lid(R.string.tb_makeup_g_lid, styles = listOf("narrow" to R.string.tb_makeup_s_narrow, "wide" to R.string.tb_makeup_s_lid_wide), get = { it.lid }, set = { m, i -> m.copy(lid = i) }),
+    Aegyo(R.string.tb_makeup_g_aegyo, styles = listOf("natural" to R.string.tb_makeup_s_natural), get = { it.aegyo }, set = { m, i -> m.copy(aegyo = i) }),
     Catchlight(
-        "Đèn mắt", styles = listOf("dot" to "Chấm", "double" to "Đôi", "star" to "Sao", "window" to "Cửa sổ", "heart" to "Tim"),
+        R.string.tb_makeup_g_catchlight, styles = listOf("dot" to R.string.tb_makeup_s_dot, "double" to R.string.tb_makeup_s_double, "star" to R.string.tb_star, "window" to R.string.tb_makeup_s_window, "heart" to R.string.tb_heart),
         get = { it.catchlight }, set = { m, i -> m.copy(catchlight = i) },
     ),
     Lens(
-        "Lens", styles = listOf("solid" to "Một màu", "ring" to "Viền", "sun" to "Tia nắng", "gradient" to "Chuyển màu"), colors = MakeupCatalog.LENS_COLORS,
-        slots = listOf("Màu chính", "Màu viền"), get = { it.lens }, set = { m, i -> m.copy(lens = i) },
+        R.string.tb_makeup_g_lens, styles = listOf("solid" to R.string.tb_solid, "ring" to R.string.tb_makeup_s_ring, "sun" to R.string.tb_makeup_s_sun, "gradient" to R.string.tb_gradient), colors = MakeupCatalog.LENS_COLORS,
+        slots = listOf(R.string.tb_makeup_slot_main, R.string.tb_makeup_slot_ring), get = { it.lens }, set = { m, i -> m.copy(lens = i) },
     ),
-    Moles("Nốt ruồi"),
-    Pen("Cọ"),
+    Moles(R.string.tb_makeup_g_moles),
+    Pen(R.string.tb_brush),
 }
 
 /** The panel / overlay state shared across both, hoisted in the editor screen. */
@@ -98,7 +100,7 @@ internal fun overlayMode(group: MakeupGroup, picking: Boolean, faceUsable: Boole
 }
 
 /** A look: a full [makeup] at level 1, our own combination of catalog styles and colours. */
-class MakeupLookDef(val id: String, val label: String, internal val makeup: Makeup)
+class MakeupLookDef(val id: String, @StringRes val label: Int, internal val makeup: Makeup)
 
 private fun item(style: String = "", color: Long = 0L, finish: String = "", amount: Float) =
     MakeupItem(style = style, color = color, finish = finish, amount = amount)
@@ -107,7 +109,7 @@ val MAKEUP_LOOKS: List<MakeupLookDef> = MakeupCatalog.let { c ->
     listOf(
         // Light everyday: skin tone, a soft coral lip, a touch of colour on the cheeks.
         MakeupLookDef(
-            "natural", "Tự nhiên",
+            "natural", R.string.tb_makeup_s_natural,
             Makeup(
                 foundation = item(color = c.FOUNDATION_COLORS[1], amount = 0.4f),
                 lips = item(color = c.LIP_COLORS[2], finish = "matte", amount = 0.45f),
@@ -118,7 +120,7 @@ val MAKEUP_LOOKS: List<MakeupLookDef> = MakeupCatalog.let { c ->
         ),
         // Pink and glossy: rose lip gloss, high apple blush, shimmery pink lids, doll lashes.
         MakeupLookDef(
-            "sweet", "Ngọt ngào",
+            "sweet", R.string.tb_makeup_look_sweet,
             Makeup(
                 foundation = item(color = c.FOUNDATION_COLORS[0], amount = 0.4f),
                 lips = item(color = c.LIP_COLORS[1], finish = "gloss", amount = 0.6f),
@@ -133,7 +135,7 @@ val MAKEUP_LOOKS: List<MakeupLookDef> = MakeupCatalog.let { c ->
         ),
         // Warm: peach lip, wide blush, golden crease, soft brows.
         MakeupLookDef(
-            "peach", "Đào",
+            "peach", R.string.tb_makeup_look_peach,
             Makeup(
                 foundation = item(color = c.FOUNDATION_COLORS[1], amount = 0.4f),
                 lips = item(color = c.LIP_COLORS[5], finish = "matte", amount = 0.55f),
@@ -146,7 +148,7 @@ val MAKEUP_LOOKS: List<MakeupLookDef> = MakeupCatalog.let { c ->
         ),
         // Evening: strong red lip, arched brows, winged liner, dense lashes.
         MakeupLookDef(
-            "classic", "Đỏ cổ điển",
+            "classic", R.string.tb_makeup_look_classic,
             Makeup(
                 foundation = item(color = c.FOUNDATION_COLORS[1], amount = 0.5f),
                 lips = item(color = c.LIP_COLORS[0], finish = "matte", amount = 0.85f),
@@ -160,7 +162,7 @@ val MAKEUP_LOOKS: List<MakeupLookDef> = MakeupCatalog.let { c ->
         ),
         // Night: charcoal smoky eye, cat liner, a muted berry lip, contour.
         MakeupLookDef(
-            "smoky", "Khói",
+            "smoky", R.string.tb_makeup_s_smoky,
             Makeup(
                 foundation = item(color = c.FOUNDATION_COLORS[1], amount = 0.4f),
                 lips = item(color = c.LIP_COLORS[4], finish = "matte", amount = 0.5f),
@@ -173,7 +175,7 @@ val MAKEUP_LOOKS: List<MakeupLookDef> = MakeupCatalog.let { c ->
         ),
         // Dewy: sheer gloss, light highlight all over, a double lid, bright eyes.
         MakeupLookDef(
-            "fresh", "Trong trẻo",
+            "fresh", R.string.tb_makeup_look_fresh,
             Makeup(
                 foundation = item(color = c.FOUNDATION_COLORS[0], amount = 0.3f),
                 lips = item(color = c.LIP_COLORS[1], finish = "gloss", amount = 0.45f),
@@ -270,7 +272,7 @@ internal fun removeMole(m: Makeup, i: Int): Makeup =
 /** Pen "Hoàn tác nét": drops the newest stroke, no-op when empty. */
 internal fun removeLastStroke(s: MakeupState): MakeupState = if (s.strokes.isEmpty()) s else s.copy(strokes = s.strokes.dropLast(1))
 
-internal val PEN_TYPES = listOf("color" to "Màu", "highlight" to "Bắt sáng", "contour" to "Tạo khối", "eraser" to "Tẩy")
+internal val PEN_TYPES = listOf("color" to R.string.tb_makeup_pen_color, "highlight" to R.string.tb_makeup_g_highlight, "contour" to R.string.tb_makeup_g_contour, "eraser" to R.string.tb_eraser)
 
 internal fun defaultPenColor(pen: String): Long = when (pen) {
     "highlight" -> MakeupCatalog.HIGHLIGHT_COLORS[0]

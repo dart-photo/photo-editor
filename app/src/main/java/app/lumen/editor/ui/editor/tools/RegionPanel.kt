@@ -23,12 +23,16 @@ import app.lumen.editor.model.MaskedRegion
 import app.lumen.editor.model.Stroke
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
+@StringRes
 private fun kindLabel(kind: String) = when (kind) {
-    "linear" -> "Tuyến tính"
-    "brush" -> "Cọ"
-    "subject" -> "Chủ thể"
-    else -> "Tròn"
+    "linear" -> R.string.tb_region_linear
+    "brush" -> R.string.tb_brush
+    "subject" -> R.string.tb_region_subject
+    else -> R.string.tb_region_radial
 }
 
 /** Local masks: add radial / linear / brush regions and their adjustment sliders. */
@@ -67,14 +71,14 @@ fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect:
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val full = regions.size >= MaskedRegion.MAX
-            OutlinedButton(onClick = { add("radial") }, enabled = !full) { Text("＋ Tròn") }
-            OutlinedButton(onClick = { add("linear") }, enabled = !full) { Text("＋ Tuyến tính") }
-            OutlinedButton(onClick = { add("brush") }, enabled = !full) { Text("＋ Cọ") }
-            OutlinedButton(onClick = { add("subject") }, enabled = !full && hasCutout) { Text("＋ Chủ thể") }
+            OutlinedButton(onClick = { add("radial") }, enabled = !full) { Text(stringResource(R.string.tb_region_add_radial)) }
+            OutlinedButton(onClick = { add("linear") }, enabled = !full) { Text(stringResource(R.string.tb_region_add_linear)) }
+            OutlinedButton(onClick = { add("brush") }, enabled = !full) { Text(stringResource(R.string.tb_region_add_brush)) }
+            OutlinedButton(onClick = { add("subject") }, enabled = !full && hasCutout) { Text(stringResource(R.string.tb_region_add_subject)) }
         }
         if (regions.isEmpty()) {
             Text(
-                "Thêm vùng để chỉnh riêng một phần ảnh.",
+                stringResource(R.string.tb_region_empty),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
@@ -88,13 +92,13 @@ fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect:
                 FilterChip(
                     selected = i == idx,
                     onClick = { onSelect(i) },
-                    label = { Text("Vùng ${i + 1} · ${kindLabel(r.kind)}") },
+                    label = { Text(stringResource(R.string.tb_region_n, i + 1, stringResource(kindLabel(r.kind)))) },
                 )
             }
         }
         if (region == null) {
             Text(
-                "Chọn một vùng ở trên để chỉnh.",
+                stringResource(R.string.tb_region_select),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
@@ -108,10 +112,10 @@ fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect:
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val erasing = brush.brush == "eraser"
-                FilterChip(selected = !erasing, onClick = { onBrush(brush.copy(brush = "solid")) }, label = { Text("Vẽ") })
-                FilterChip(selected = erasing, onClick = { onBrush(brush.copy(brush = "eraser")) }, label = { Text("Tẩy") })
+                FilterChip(selected = !erasing, onClick = { onBrush(brush.copy(brush = "solid")) }, label = { Text(stringResource(R.string.tb_paint)) })
+                FilterChip(selected = erasing, onClick = { onBrush(brush.copy(brush = "eraser")) }, label = { Text(stringResource(R.string.tb_eraser)) })
             }
-            LabeledSlider("Cỡ cọ", brush.width, 0.01f..0.3f, { v -> onBrush(brush.copy(width = v)) }, {}, reset = 0.06f)
+            LabeledSlider(stringResource(R.string.tb_brush_size), brush.width, 0.01f..0.3f, { v -> onBrush(brush.copy(width = v)) }, {}, reset = 0.06f)
         }
 
         if (region.kind == "subject" || region.kind == "radial") {
@@ -120,25 +124,25 @@ fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect:
                     selected = region.kind == "subject",
                     onClick = { edit { it.copy(kind = if (it.kind == "subject") "radial" else "subject") } },
                     enabled = hasCutout || region.kind == "subject",
-                    label = { Text("Chủ thể") },
+                    label = { Text(stringResource(R.string.tb_region_subject)) },
                 )
             }
         }
-        LabeledSlider("Bộ lọc", region.filter, -1f..1f, { v -> edit { it.copy(filter = v) } }, vm::commit)
-        LabeledSlider("Phơi sáng", region.exposure, -1f..1f, { v -> edit { it.copy(exposure = v) } }, vm::commit)
-        LabeledSlider("Tương phản", region.contrast, -1f..1f, { v -> edit { it.copy(contrast = v) } }, vm::commit)
-        LabeledSlider("Vùng sáng", region.highlights, -1f..1f, { v -> edit { it.copy(highlights = v) } }, vm::commit)
-        LabeledSlider("Vùng tối", region.shadows, -1f..1f, { v -> edit { it.copy(shadows = v) } }, vm::commit)
-        LabeledSlider("Bão hoà", region.saturation, -1f..1f, { v -> edit { it.copy(saturation = v) } }, vm::commit)
-        LabeledSlider("Nhiệt độ", region.temperature, -1f..1f, { v -> edit { it.copy(temperature = v) } }, vm::commit)
-        LabeledSlider("Sắc thái", region.tint, -1f..1f, { v -> edit { it.copy(tint = v) } }, vm::commit)
-        LabeledSlider("Rõ nét", region.clarity, -1f..1f, { v -> edit { it.copy(clarity = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.tb_region_filter), region.filter, -1f..1f, { v -> edit { it.copy(filter = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.tb_exposure), region.exposure, -1f..1f, { v -> edit { it.copy(exposure = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.tb_contrast), region.contrast, -1f..1f, { v -> edit { it.copy(contrast = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.tb_region_highlights), region.highlights, -1f..1f, { v -> edit { it.copy(highlights = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.tb_region_shadows), region.shadows, -1f..1f, { v -> edit { it.copy(shadows = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.tb_saturation), region.saturation, -1f..1f, { v -> edit { it.copy(saturation = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.tb_temperature), region.temperature, -1f..1f, { v -> edit { it.copy(temperature = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.tb_region_tint), region.tint, -1f..1f, { v -> edit { it.copy(tint = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.tb_region_clarity), region.clarity, -1f..1f, { v -> edit { it.copy(clarity = v) } }, vm::commit)
         // Linear regions fade between their two handles, so feather only applies to the ellipse.
         if (region.kind == "radial") {
-            LabeledSlider("Độ mềm", region.feather, 0f..1f, { v -> edit { it.copy(feather = v) } }, vm::commit, reset = 0.5f)
+            LabeledSlider(stringResource(R.string.tb_softness), region.feather, 0f..1f, { v -> edit { it.copy(feather = v) } }, vm::commit, reset = 0.5f)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Đảo vùng", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.tb_region_invert), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Switch(
                 checked = region.invert,
                 onCheckedChange = { on ->
@@ -153,7 +157,7 @@ fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect:
             OutlinedButton(onClick = {
                 vm.applyStep { s -> s.copy(regions = s.regions.filterIndexed { i, _ -> i != at }) }
                 onSelect(null)
-            }) { Text("Xoá vùng") }
+            }) { Text(stringResource(R.string.tb_region_delete)) }
         }
     }
 }

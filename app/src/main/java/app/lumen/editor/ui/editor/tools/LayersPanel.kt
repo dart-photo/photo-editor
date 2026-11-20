@@ -65,18 +65,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 
 private val SHAPE_NAMES = listOf(
-    "rect" to "Chữ nhật", "ellipse" to "Elip", "star" to "Sao", "heart" to "Tim", "arrow" to "Mũi tên", "line" to "Đường thẳng",
+    "rect" to R.string.tb_rect, "ellipse" to R.string.tb_ellipse, "star" to R.string.tb_star, "heart" to R.string.tb_heart, "arrow" to R.string.tb_arrow, "line" to R.string.tb_line,
 )
 
 private val BLEND_NAMES = listOf(
-    "normal" to "Thường", "multiply" to "Nhân", "screen" to "Sáng màn", "overlay" to "Phủ",
-    "softlight" to "Sáng dịu", "darken" to "Tối hơn", "lighten" to "Sáng hơn",
+    "normal" to R.string.tb_blend_normal, "multiply" to R.string.tb_blend_multiply, "screen" to R.string.tb_blend_screen, "overlay" to R.string.tb_blend_overlay,
+    "softlight" to R.string.tb_blend_softlight, "darken" to R.string.tb_blend_darken, "lighten" to R.string.tb_blend_lighten,
 )
 
 private val MASK_NAMES = listOf(
-    "none" to "Không", "circle" to "Tròn", "rect" to "Chữ nhật", "heart" to "Tim", "star" to "Sao",
+    "none" to R.string.tb_none, "circle" to R.string.tb_circle, "rect" to R.string.tb_rect, "heart" to R.string.tb_heart, "star" to R.string.tb_star,
 )
 
 private val TEXT_COLORS =listOf(
@@ -91,6 +93,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
         if (uri != null) scope.launch { onSelect(vm.addImageLayer(uri)) }
     }
     val layer = state.layers.firstOrNull { it.id == selected }
+    val defaultText = stringResource(R.string.tb_layers_default_text)
     var shapeRow by remember { mutableStateOf(false) }
     var stickerRow by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -106,7 +109,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
     toDelete?.let { f ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Xoá sticker này?") },
+            title = { Text(stringResource(R.string.tb_layers_delete_sticker)) },
             confirmButton = {
                 TextButton(onClick = {
                     toDelete = null
@@ -114,9 +117,9 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                         withContext(Dispatchers.IO) { library.delete(f) }
                         mine = withContext(Dispatchers.IO) { library.list() }
                     }
-                }) { Text("Xoá") }
+                }) { Text(stringResource(R.string.tb_delete)) }
             },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Huỷ") } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.tb_cancel)) } },
         )
     }
 
@@ -128,15 +131,15 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
         // Scrolls sideways: four add buttons do not fit a phone width, and a squeezed button wraps letter by letter.
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
-                val t = TextLayer(id = UUID.randomUUID().toString(), text = "Chữ")
+                val t = TextLayer(id = UUID.randomUUID().toString(), text = defaultText)
                 vm.applyStep { it.copy(layers = it.layers + t) }
                 onSelect(t.id)
-            }) { Text("Thêm chữ") }
+            }) { Text(stringResource(R.string.tb_layers_add_text)) }
             OutlinedButton(onClick = {
                 picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }) { Text("Thêm ảnh") }
-            OutlinedButton(onClick = { shapeRow = !shapeRow }) { Text("Thêm hình") }
-            OutlinedButton(onClick = { stickerRow = !stickerRow }) { Text("Sticker") }
+            }) { Text(stringResource(R.string.tb_layers_add_image)) }
+            OutlinedButton(onClick = { shapeRow = !shapeRow }) { Text(stringResource(R.string.tb_layers_add_shape)) }
+            OutlinedButton(onClick = { stickerRow = !stickerRow }) { Text(stringResource(R.string.tb_layers_sticker)) }
         }
         if (stickerRow) {
             // Scrolling chip row stands in for a grid so the capped panel height holds.
@@ -147,7 +150,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                         vm.applyStep { it.copy(layers = it.layers + sh) }
                         onSelect(sh.id)
                         stickerRow = false
-                    }, label = { Text(st.name) })
+                    }, label = { Text(st.name) }) // i18n: core Names
                 }
             }
         }
@@ -159,13 +162,13 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                         vm.applyStep { it.copy(layers = it.layers + sh) }
                         onSelect(sh.id)
                         shapeRow = false
-                    }, label = { Text(name) })
+                    }, label = { Text(stringResource(name)) })
                 }
             }
         }
 
         if (mine.isNotEmpty()) {
-            Text("Sticker của tôi", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            Text(stringResource(R.string.tb_layers_my_stickers), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
             Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 mine.forEach { file ->
                     val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.path) {
@@ -179,7 +182,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        thumb?.let { Image(it, contentDescription = "Sticker của tôi", contentScale = ContentScale.Fit, modifier = Modifier.size(52.dp)) }
+                        thumb?.let { Image(it, contentDescription = stringResource(R.string.tb_layers_my_stickers), contentScale = ContentScale.Fit, modifier = Modifier.size(52.dp)) }
                     }
                 }
             }
@@ -187,16 +190,16 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
 
         when (layer) {
             null -> Text(
-                if (state.layers.isEmpty()) "Chưa có layer nào." else "Chạm vào một layer trên ảnh để chỉnh.",
+                if (state.layers.isEmpty()) stringResource(R.string.tb_layers_empty) else stringResource(R.string.tb_layers_tap_to_edit),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
             is TextLayer -> TextControls(layer, ::edit, ::step, vm)
             is ImageLayer -> {
-                LabeledSlider("Cỡ", layer.scale, 0.05f..3f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.4f)
-                LabeledSlider("Độ trong", layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
+                LabeledSlider(stringResource(R.string.tb_size), layer.scale, 0.05f..3f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.4f)
+                LabeledSlider(stringResource(R.string.tb_opacity), layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
                 Row(Modifier.padding(horizontal = 16.dp)) {
-                    OutlinedButton(onClick = { step(layer.copy(flipH = !layer.flipH)) }) { Text("Lật") }
+                    OutlinedButton(onClick = { step(layer.copy(flipH = !layer.flipH)) }) { Text(stringResource(R.string.tb_layers_flip)) }
                 }
             }
             // Paint layers are never selected here.
@@ -207,7 +210,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
         // Every layer type can be blended, except freehand paint which is never selected here.
         if (layer != null && layer !is PaintLayer) {
             Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Hoà trộn", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.tb_layers_blend), style = MaterialTheme.typography.bodySmall)
                 BLEND_NAMES.forEach { (id, name) ->
                     FilterChip(selected = ShapeMath.blendOrNormal(layer.blend) == id, onClick = {
                         step(when (layer) {
@@ -216,7 +219,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                             is ShapeLayer -> layer.copy(blend = id)
                             is PaintLayer -> layer
                         })
-                    }, label = { Text(name) })
+                    }, label = { Text(stringResource(name)) })
                 }
             }
         }
@@ -224,7 +227,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
         // Masks clip text, image and shape layers; freehand paint is never selected here.
         if (layer != null && layer !is PaintLayer) {
             Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Mask", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.tb_layers_mask), style = MaterialTheme.typography.bodySmall)
                 MASK_NAMES.forEach { (id, name) ->
                     FilterChip(selected = LayerMask.nameOrNone(layer.mask) == id, onClick = {
                         step(when (layer) {
@@ -233,7 +236,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                             is ShapeLayer -> layer.copy(mask = id)
                             is PaintLayer -> layer
                         })
-                    }, label = { Text(name) })
+                    }, label = { Text(stringResource(name)) })
                 }
             }
             if (LayerMask.nameOrNone(layer.mask) != "none") {
@@ -243,15 +246,15 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                     is ShapeLayer -> layer.copy(maskFeather = v)
                     is PaintLayer -> layer
                 }
-                LabeledSlider("Viền mềm", layer.maskFeather, 0f..0.5f, { edit(withFeather(it)) }, vm::commit, reset = 0f)
+                LabeledSlider(stringResource(R.string.tb_layers_mask_feather), layer.maskFeather, 0f..0.5f, { edit(withFeather(it)) }, vm::commit, reset = 0f)
             }
         }
 
         if (layer != null) {
             val index = state.layers.indexOfFirst { it.id == layer.id }
             Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.applyStep { s -> s.copy(layers = LayerMath.reorder(s.layers, layer.id, index + 1)) } }) { Text("Lên trên") }
-                OutlinedButton(onClick = { vm.applyStep { s -> s.copy(layers = LayerMath.reorder(s.layers, layer.id, index - 1)) } }) { Text("Xuống dưới") }
+                OutlinedButton(onClick = { vm.applyStep { s -> s.copy(layers = LayerMath.reorder(s.layers, layer.id, index + 1)) } }) { Text(stringResource(R.string.tb_layers_forward)) }
+                OutlinedButton(onClick = { vm.applyStep { s -> s.copy(layers = LayerMath.reorder(s.layers, layer.id, index - 1)) } }) { Text(stringResource(R.string.tb_layers_backward)) }
                 OutlinedButton(onClick = {
                     val id = UUID.randomUUID().toString()
                     val copy = LayerMath.move(
@@ -265,11 +268,11 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                     )
                     vm.applyStep { s -> s.copy(layers = s.layers + copy) }
                     onSelect(id)
-                }) { Text("Nhân bản") }
+                }) { Text(stringResource(R.string.tb_layers_duplicate)) }
                 OutlinedButton(onClick = {
                     vm.applyStep { s -> s.copy(layers = s.layers.filter { it.id != layer.id }) }
                     onSelect(null)
-                }) { Text("Xoá") }
+                }) { Text(stringResource(R.string.tb_delete)) }
             }
         }
     }
@@ -278,8 +281,8 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
 @Composable
 private fun ShapeControls(layer: ShapeLayer, edit: (Layer) -> Unit, step: (Layer) -> Unit, vm: EditorViewModel) {
     Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Tô", style = MaterialTheme.typography.bodySmall)
-        FilterChip(selected = layer.fill == 0L, onClick = { step(layer.copy(fill = 0L)) }, label = { Text("Không tô") })
+        Text(stringResource(R.string.tb_layers_fill), style = MaterialTheme.typography.bodySmall)
+        FilterChip(selected = layer.fill == 0L, onClick = { step(layer.copy(fill = 0L)) }, label = { Text(stringResource(R.string.tb_layers_no_fill)) })
         TEXT_COLORS.forEach { c ->
             Row(
                 Modifier.size(32.dp).background(Color(c), CircleShape)
@@ -289,8 +292,8 @@ private fun ShapeControls(layer: ShapeLayer, edit: (Layer) -> Unit, step: (Layer
         }
     }
     Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Màu chuyển", style = MaterialTheme.typography.bodySmall)
-        FilterChip(selected = layer.fill2 == 0L, onClick = { step(layer.copy(fill2 = 0L)) }, label = { Text("Không") })
+        Text(stringResource(R.string.tb_layers_fill2), style = MaterialTheme.typography.bodySmall)
+        FilterChip(selected = layer.fill2 == 0L, onClick = { step(layer.copy(fill2 = 0L)) }, label = { Text(stringResource(R.string.tb_none)) })
         TEXT_COLORS.forEach { c ->
             Row(
                 Modifier.size(32.dp).background(Color(c), CircleShape)
@@ -300,7 +303,7 @@ private fun ShapeControls(layer: ShapeLayer, edit: (Layer) -> Unit, step: (Layer
         }
     }
     Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Màu viền", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.tb_layers_outline_color), style = MaterialTheme.typography.bodySmall)
         TEXT_COLORS.forEach { c ->
             Row(
                 Modifier.size(32.dp).background(Color(c), CircleShape)
@@ -309,10 +312,10 @@ private fun ShapeControls(layer: ShapeLayer, edit: (Layer) -> Unit, step: (Layer
             ) {}
         }
     }
-    LabeledSlider("Viền", layer.strokeWidth, 0f..0.05f, { edit(layer.copy(strokeWidth = it)) }, vm::commit, reset = 0f)
-    LabeledSlider("Tỉ lệ", layer.aspect, 0.2f..5f, { edit(layer.copy(aspect = it)) }, vm::commit, reset = 1f)
-    LabeledSlider("Cỡ", layer.scale, 0.03f..2f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.3f)
-    LabeledSlider("Độ trong", layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
+    LabeledSlider(stringResource(R.string.tb_outline), layer.strokeWidth, 0f..0.05f, { edit(layer.copy(strokeWidth = it)) }, vm::commit, reset = 0f)
+    LabeledSlider(stringResource(R.string.tb_layers_aspect), layer.aspect, 0.2f..5f, { edit(layer.copy(aspect = it)) }, vm::commit, reset = 1f)
+    LabeledSlider(stringResource(R.string.tb_size), layer.scale, 0.03f..2f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.3f)
+    LabeledSlider(stringResource(R.string.tb_opacity), layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
 }
 
 @Composable
@@ -320,23 +323,23 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
     OutlinedTextField(
         value = layer.text,
         onValueChange = { v -> vm.applyStep { s -> s.copy(layers = LayerMath.replace(s.layers, layer.copy(text = v))) } },
-        label = { Text("Nội dung") },
+        label = { Text(stringResource(R.string.tb_layers_content)) },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
     )
     Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("sans" to "Không chân", "serif" to "Có chân", "mono" to "Đơn cách").forEach { (id, name) ->
+        listOf("sans" to stringResource(R.string.tb_layers_font_sans), "serif" to stringResource(R.string.tb_layers_font_serif), "mono" to stringResource(R.string.tb_layers_font_mono)).forEach { (id, name) ->
             FilterChip(selected = layer.font == id, onClick = { step(layer.copy(font = id)) }, label = { Text(name) })
         }
-        FilterChip(selected = layer.bold, onClick = { step(layer.copy(bold = !layer.bold)) }, label = { Text("Đậm") })
-        FilterChip(selected = layer.italic, onClick = { step(layer.copy(italic = !layer.italic)) }, label = { Text("Nghiêng") })
-        listOf(0 to "Trái", 1 to "Giữa", 2 to "Phải").forEach { (a, name) ->
+        FilterChip(selected = layer.bold, onClick = { step(layer.copy(bold = !layer.bold)) }, label = { Text(stringResource(R.string.tb_layers_bold)) })
+        FilterChip(selected = layer.italic, onClick = { step(layer.copy(italic = !layer.italic)) }, label = { Text(stringResource(R.string.tb_layers_italic)) })
+        listOf(0 to stringResource(R.string.tb_layers_align_left), 1 to stringResource(R.string.tb_layers_align_center), 2 to stringResource(R.string.tb_layers_align_right)).forEach { (a, name) ->
             FilterChip(selected = layer.align == a, onClick = { step(layer.copy(align = a)) }, label = { Text(name) })
         }
     }
     Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Kiểu mẫu", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.tb_layers_styles), style = MaterialTheme.typography.bodySmall)
         TextStyles.all.forEach { st ->
-            FilterChip(selected = false, onClick = { step(st.apply(layer)) }, label = { Text(st.name) })
+            FilterChip(selected = false, onClick = { step(st.apply(layer)) }, label = { Text(st.name) }) // i18n: core Names
         }
     }
     Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -348,18 +351,18 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
             ) {}
         }
     }
-    LabeledSlider("Cỡ chữ", layer.scale, 0.02f..0.5f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.08f)
-    LabeledSlider("Viền", layer.strokeWidth, 0f..0.2f, { edit(layer.copy(strokeWidth = it)) }, vm::commit)
-    LabeledSlider("Bóng", layer.shadow, 0f..1f, { edit(layer.copy(shadow = it)) }, vm::commit)
-    LabeledSlider("Độ trong", layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
+    LabeledSlider(stringResource(R.string.tb_layers_text_size), layer.scale, 0.02f..0.5f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.08f)
+    LabeledSlider(stringResource(R.string.tb_outline), layer.strokeWidth, 0f..0.2f, { edit(layer.copy(strokeWidth = it)) }, vm::commit)
+    LabeledSlider(stringResource(R.string.tb_layers_shadow), layer.shadow, 0f..1f, { edit(layer.copy(shadow = it)) }, vm::commit)
+    LabeledSlider(stringResource(R.string.tb_opacity), layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Lặp toàn ảnh (watermark)", style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.tb_layers_tile), style = MaterialTheme.typography.bodySmall)
         Switch(checked = layer.tile, onCheckedChange = { step(layer.copy(tile = it)) })
     }
-    if (layer.tile) LabeledSlider("Khoảng cách", layer.tileGap, 0.02f..0.5f, { edit(layer.copy(tileGap = it)) }, vm::commit, reset = 0.15f)
+    if (layer.tile) LabeledSlider(stringResource(R.string.tb_layers_gap), layer.tileGap, 0.02f..0.5f, { edit(layer.copy(tileGap = it)) }, vm::commit, reset = 0.15f)
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Nền chữ", style = MaterialTheme.typography.bodySmall)
-        listOf(0L to "Không", 0x99000000L to "Đen 60%", 0x99FFFFFFL to "Trắng 60%").forEach { (c, name) ->
+        Text(stringResource(R.string.tb_layers_text_bg), style = MaterialTheme.typography.bodySmall)
+        listOf(0L to stringResource(R.string.tb_none), 0x99000000L to stringResource(R.string.tb_layers_black60), 0x99FFFFFFL to stringResource(R.string.tb_layers_white60)).forEach { (c, name) ->
             FilterChip(selected = layer.background == c, onClick = { step(layer.copy(background = c)) }, label = { Text(name) })
         }
     }
