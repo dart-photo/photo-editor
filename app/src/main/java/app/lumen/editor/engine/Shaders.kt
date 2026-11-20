@@ -279,7 +279,32 @@ vec3 regrade(vec3 s) {
 
 // >>> face warp block (batch 11 task 2): its uniforms (texture unit 11) and faceWarp only.
 // Source uv -> source uv: the reshape sliders, applied after the liquify field.
+// Primitives: 2 texels each (type, cx, cy, radius) and (a, b, 0, 0), RGBA32F on unit 11; same maths as FaceWarp.apply (keep in sync).
+uniform highp sampler2D uFaceWarp;
+uniform int uFaceWarpCount;      // 0 (no faces / all sliders 0): faceWarp returns u untouched
+const int FACE_MAX_PRIMS = 64;
+
 vec2 faceWarp(vec2 u) {
+    if (uFaceWarpCount <= 0) return u;
+    // Radii are in source heights, so distances are measured with x scaled by the source aspect.
+    float aspect = uSrcSize.x / uSrcSize.y;
+    for (int i = 0; i < FACE_MAX_PRIMS; i++) {
+        if (i >= uFaceWarpCount) break;
+        vec4 p0 = texelFetch(uFaceWarp, ivec2(i * 2, 0), 0);
+        vec4 p1 = texelFetch(uFaceWarp, ivec2(i * 2 + 1, 0), 0);
+        vec2 c = p0.yz;
+        float r = length((u - c) * vec2(aspect, 1.0));
+        if (r >= p0.w) continue;
+        float t = r / p0.w;
+        float k = 1.0 - t * t;
+        float f = k * k;
+        if (p0.x < 0.5) {
+            u = c + (u - c) * (1.0 - p1.x * f);
+        } else {
+            u -= p1.xy * f;
+        }
+        u = clamp(u, vec2(0.0), vec2(1.0));
+    }
     return u;
 }
 // <<< face warp block
