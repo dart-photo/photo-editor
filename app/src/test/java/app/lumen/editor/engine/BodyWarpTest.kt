@@ -127,8 +127,15 @@ class BodyWarpTest {
         assertTrue(ox(build(BodyState(slim = 1f, protect = false), cropped), 0.6f, 0.42f) > 0.003f)
     }
 
-    @Test fun unseenTorsoSkipsTheBodyTerms() {
-        assertNull(build(BodyState(slim = 1f, head = 1f), withVisibility(pose, Pose.LEFT_HIP, 0.3f)))
+    @Test fun unseenShouldersSkipTheBodyTerms() {
+        assertNull(build(BodyState(slim = 1f, head = 1f), withVisibility(pose, Pose.LEFT_SHOULDER, 0.3f)))
+    }
+
+    @Test fun hiddenHipsStillReshapeAHalfLengthPortrait() {
+        // Hips below the frame: the model's estimate is plausible (L = 1.69 W), so slim still acts on the torso edge.
+        val f = build(BodyState(slim = 1f, protect = false), withVisibility(withVisibility(pose, Pose.LEFT_HIP, 0.1f), Pose.RIGHT_HIP, 0.1f))
+        assertNotNull(f)
+        assertTrue(ox(f, 0.58f, 0.4f) > 0.001f)
     }
 
     @Test fun chestBulgesAtTwoPoints() {

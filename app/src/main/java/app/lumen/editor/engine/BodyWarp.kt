@@ -55,15 +55,26 @@ object BodyWarp {
         fun seen(vararg ids: Int) = ids.all { pose.visibility(it) >= MIN_VISIBILITY }
         fun v(x: Float) = if (x.isNaN()) 0f else x.coerceIn(-1f, 1f)
 
-        // Torso frame: axis a runs from mid-shoulder S down to mid-hip, p is across it; a guessed torso is no frame at all.
-        if (!seen(Pose.LEFT_SHOULDER, Pose.RIGHT_SHOULDER, Pose.LEFT_HIP, Pose.RIGHT_HIP)) return null
+        // Torso frame: axis a runs from mid-shoulder S down to mid-hip, p is across it. The shoulders must be seen; hips
+        // below the frame (half-length portraits) use the model's estimate when it is plausible, else 1.7 W below S.
+        if (!seen(Pose.LEFT_SHOULDER, Pose.RIGHT_SHOULDER)) return null
         val sx = (px(Pose.LEFT_SHOULDER) + px(Pose.RIGHT_SHOULDER)) / 2f
         val sy = (py(Pose.LEFT_SHOULDER) + py(Pose.RIGHT_SHOULDER)) / 2f
-        val hx = (px(Pose.LEFT_HIP) + px(Pose.RIGHT_HIP)) / 2f
-        val hy = (py(Pose.LEFT_HIP) + py(Pose.RIGHT_HIP)) / 2f
-        val len = hypot(hx - sx, hy - sy)
         val w = hypot(px(Pose.LEFT_SHOULDER) - px(Pose.RIGHT_SHOULDER), py(Pose.LEFT_SHOULDER) - py(Pose.RIGHT_SHOULDER))
-        if (!(len > MIN_LEN && w > MIN_LEN)) return null
+        if (!(w > MIN_LEN)) return null
+        var hx = (px(Pose.LEFT_HIP) + px(Pose.RIGHT_HIP)) / 2f
+        var hy = (py(Pose.LEFT_HIP) + py(Pose.RIGHT_HIP)) / 2f
+        val guessed = hypot(hx - sx, hy - sy)
+        if (!seen(Pose.LEFT_HIP, Pose.RIGHT_HIP) && !(guessed.isFinite() && guessed in 0.8f * w..4f * w)) {
+            // Perpendicular to the shoulder line, on the side away from the nose.
+            var nx = -(py(Pose.LEFT_SHOULDER) - py(Pose.RIGHT_SHOULDER)) / w
+            var ny = (px(Pose.LEFT_SHOULDER) - px(Pose.RIGHT_SHOULDER)) / w
+            if (nx * (px(Pose.NOSE) - sx) + ny * (py(Pose.NOSE) - sy) > 0f) { nx = -nx; ny = -ny }
+            hx = sx + nx * 1.7f * w
+            hy = sy + ny * 1.7f * w
+        }
+        val len = hypot(hx - sx, hy - sy)
+        if (!(len > MIN_LEN)) return null
         val ax = (hx - sx) / len
         val ay = (hy - sy) / len
         val frame = Frame(sx, sy, ax, ay, -ay, ax)
