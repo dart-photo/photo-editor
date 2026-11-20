@@ -36,6 +36,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -75,21 +78,21 @@ fun BatchScreen(vm: BatchViewModel, onClose: () -> Unit) {
     val (done, failed, _) = BatchPlan.summary(items)
     val total = items.size
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF121214)).safeDrawingPadding().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onClose) { Text(if (vm.finished) "‹ Xong" else "‹ Quay lại") }
-            Text("Sửa hàng loạt", style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClose) { Text(stringResource(if (vm.finished) R.string.batch_done else R.string.batch_back)) }
+            Text(stringResource(R.string.batch_title), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
             AndroidView(factory = { previewView }, modifier = Modifier.size(1.dp))
         }
-        Text("$total ảnh", color = Color.White.copy(alpha = 0.6f))
+        Text(pluralStringResource(R.plurals.batch_photos, total, total), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
 
-        Text("Công thức", style = MaterialTheme.typography.titleMedium, color = Color.White, modifier = Modifier.padding(top = 12.dp))
+        Text(stringResource(R.string.batch_recipe), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.padding(top = 12.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = vm.useClipboard,
                 enabled = EditClipboard.hasContent && !vm.running,
                 onClick = vm::chooseClipboard,
-                label = { Text("Chỉnh sửa đã sao chép") },
+                label = { Text(stringResource(R.string.batch_clipboard)) },
             )
             vm.presetList.forEach { p ->
                 FilterChip(
@@ -101,7 +104,7 @@ fun BatchScreen(vm: BatchViewModel, onClose: () -> Unit) {
             }
         }
         if (!EditClipboard.hasContent && vm.presetList.isEmpty()) {
-            Text("Chưa có công thức. Hãy sao chép chỉnh sửa trong trình chỉnh ảnh hoặc lưu một công thức.", color = Color(0xFFFFB74D), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.batch_no_recipe), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
 
         val settings = remember { (context.applicationContext as LumenApp).settings.load() }
@@ -109,14 +112,14 @@ fun BatchScreen(vm: BatchViewModel, onClose: () -> Unit) {
             enabled = vm.canStart,
             onClick = { vm.start(context, previewView, ExportOptions(settings.exportFormat, settings.exportQuality, settings.editorExportSize)) },
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        ) { Text("Áp dụng và lưu tất cả") }
+        ) { Text(stringResource(R.string.batch_apply_all)) }
 
         if (vm.running || vm.finished) {
             val handled = done + failed
             LinearProgressIndicator(progress = { if (total == 0) 0f else handled.toFloat() / total }, modifier = Modifier.fillMaxWidth())
             Text(
-                if (vm.finished) "Đã lưu $done ảnh, lỗi $failed ảnh" else "Đã lưu $done/$total",
-                color = Color.White,
+                if (vm.finished) stringResource(R.string.batch_result, done, failed) else stringResource(R.string.batch_progress, done, total),
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(vertical = 4.dp),
             )
         }
@@ -132,7 +135,7 @@ fun BatchScreen(vm: BatchViewModel, onClose: () -> Unit) {
                 val thumb by produceState<ImageBitmap?>(null, item.path) {
                     value = runCatching { ImageIO.decode(item.path, THUMB_SIDE).asImageBitmap() }.getOrNull()
                 }
-                Box(Modifier.fillMaxWidth().aspectRatio(1f).background(Color(0xFF26262A))) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant)) {
                     thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     val (mark, tint) = when (item.status) {
                         "done" -> "✓" to Color(0xFF43A047)

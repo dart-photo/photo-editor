@@ -1,6 +1,8 @@
 package app.lumen.editor.ui.settings
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
@@ -30,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import app.lumen.editor.R
+import app.lumen.editor.ui.i18n.Strings
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.LumenApp
 import app.lumen.editor.data.ExportFormat
@@ -38,7 +43,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private val EDITOR_SIZES = listOf("Gốc" to Int.MAX_VALUE, "4096" to 4096, "2048" to 2048, "1080" to 1080)
+private val EDITOR_SIZES: List<Pair<Int?, Int>> = listOf(R.string.home_settings_size_original to Int.MAX_VALUE, null to 4096, null to 2048, null to 1080)
+private val LANGUAGE_LABELS = listOf("system" to R.string.home_settings_language_system, "vi" to R.string.home_settings_language_vi, "en" to R.string.home_settings_language_en)
+private val THEME_LABELS = listOf("system" to R.string.home_settings_theme_system, "dark" to R.string.home_settings_theme_dark, "light" to R.string.home_settings_theme_light)
 private val COLLAGE_SIZES = listOf(2000, 3000, 4000, 6000)
 
 @Composable
@@ -58,6 +65,12 @@ fun SettingsScreen(onClose: () -> Unit) {
         app.settings.save(next)
     }
 
+    // Language and theme are read when the activity starts, so a change recreates it.
+    fun updateAndRecreate(next: app.lumen.editor.data.AppSettings) {
+        update(next)
+        context.findActivity()?.recreate()
+    }
+
     suspend fun refreshStorage() {
         withContext(Dispatchers.IO) {
             draftBytes = app.drafts.storageBytes()
@@ -68,23 +81,23 @@ fun SettingsScreen(onClose: () -> Unit) {
     LaunchedEffect(Unit) { refreshStorage() }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF121214)).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onClose) { Text("Quay lại") }
-            Text("Cài đặt", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            TextButton(onClick = onClose) { Text(stringResource(R.string.home_settings_back)) }
+            Text(stringResource(R.string.home_settings_title), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
         }
 
-        Section("Lưu ảnh")
-        Label("Định dạng mặc định")
+        Section(stringResource(R.string.home_settings_save_section))
+        Label(stringResource(R.string.home_settings_format))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ExportFormat.entries.forEach { f ->
                 FilterChip(selected = f == settings.exportFormat, onClick = { update(settings.copy(exportFormat = f)) }, label = { Text(f.label) })
             }
         }
         if (settings.exportFormat.lossy) {
-            Label("Chất lượng ${quality.roundToInt()}")
+            Label(stringResource(R.string.home_settings_quality, quality.roundToInt()))
             Slider(
                 value = quality,
                 onValueChange = { quality = it },
@@ -92,33 +105,47 @@ fun SettingsScreen(onClose: () -> Unit) {
                 valueRange = 70f..100f,
             )
         }
-        Label("Kích thước ảnh chỉnh (cạnh dài)")
+        Label(stringResource(R.string.home_settings_edit_size))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EDITOR_SIZES.forEach { (label, side) ->
-                FilterChip(selected = side == settings.editorExportSize, onClick = { update(settings.copy(editorExportSize = side)) }, label = { Text(label) })
+            EDITOR_SIZES.forEach { (labelRes, side) ->
+                FilterChip(selected = side == settings.editorExportSize, onClick = { update(settings.copy(editorExportSize = side)) }, label = { Text(if (labelRes != null) stringResource(labelRes) else "$side") })
             }
         }
-        Label("Kích thước ảnh ghép (cạnh dài)")
+        Label(stringResource(R.string.home_settings_collage_size))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             COLLAGE_SIZES.forEach { side ->
                 FilterChip(selected = side == settings.collageExportSize, onClick = { update(settings.copy(collageExportSize = side)) }, label = { Text("$side") })
             }
         }
 
-        Section("Bộ nhớ")
-        Label("Bản nháp: ${formatMb(draftBytes)}")
-        Label("LUT đã nhập: $lutCount · Công thức đã lưu: $presetCount")
+        Section(stringResource(R.string.home_settings_storage_section))
+        Label(stringResource(R.string.home_settings_drafts_size, formatMb(draftBytes)))
+        Label(stringResource(R.string.home_settings_counts, lutCount, presetCount))
         TextButton(onClick = {
             scope.launch {
                 val freed = app.drafts.cleanOrphanSources()
-                Toast.makeText(context, "Đã giải phóng ${formatMb(freed)}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, Strings.t(R.string.home_freed, formatMb(freed)), Toast.LENGTH_SHORT).show()
                 refreshStorage()
             }
-        }) { Text("Dọn bộ nhớ") }
+        }) { Text(stringResource(R.string.home_clean_storage)) }
 
-        Section("Giới thiệu")
-        Label("Lumen · phiên bản ${versionName(context)}")
-        Label("Hoạt động hoàn toàn offline. Không quảng cáo, không thu thập dữ liệu.")
+        Section(stringResource(R.string.home_settings_language_section))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LANGUAGE_LABELS.forEach { (code, labelRes) ->
+                FilterChip(selected = code == settings.language, onClick = { if (code != settings.language) updateAndRecreate(settings.copy(language = code)) }, label = { Text(stringResource(labelRes)) })
+            }
+        }
+
+        Section(stringResource(R.string.home_settings_theme_section))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            THEME_LABELS.forEach { (code, labelRes) ->
+                FilterChip(selected = code == settings.theme, onClick = { if (code != settings.theme) updateAndRecreate(settings.copy(theme = code)) }, label = { Text(stringResource(labelRes)) })
+            }
+        }
+
+        Section(stringResource(R.string.home_settings_about_section))
+        Label(stringResource(R.string.home_settings_version, versionName(context)))
+        Label(stringResource(R.string.home_settings_offline))
     }
 }
 
@@ -129,7 +156,16 @@ private fun Section(title: String) {
 
 @Composable
 private fun Label(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f))
+}
+
+private fun Context.findActivity(): Activity? {
+    var c: Context? = this
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
 }
 
 private fun formatMb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576.0)
