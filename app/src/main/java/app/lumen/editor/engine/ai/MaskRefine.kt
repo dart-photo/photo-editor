@@ -50,7 +50,7 @@ object MaskRefine {
         return Mask(w, h, a)
     }
 
-    private fun stamp(a: ByteArray, w: Int, h: Int, s: Stroke) {
+    internal fun stamp(a: ByteArray, w: Int, h: Int, s: Stroke) {
         val erase = s.brush == "eraser"
         val wf = if (s.width.isNaN()) 0.05f else s.width.coerceIn(MIN_WIDTH, MAX_WIDTH)
         val r = max(wf * min(w, h) / 2f, 0.75f)
@@ -77,7 +77,7 @@ object MaskRefine {
         }
     }
 
-    private fun dab(a: ByteArray, w: Int, h: Int, cx: Float, cy: Float, r: Float, erase: Boolean) {
+    internal fun dab(a: ByteArray, w: Int, h: Int, cx: Float, cy: Float, r: Float, erase: Boolean) {
         if (cx < -w.toFloat() || cx > 2f * w || cy < -h.toFloat() || cy > 2f * h) return
         val y0 = max(0, floor(cy - r).toInt())
         val y1 = min(h - 1, ceil(cy + r).toInt())

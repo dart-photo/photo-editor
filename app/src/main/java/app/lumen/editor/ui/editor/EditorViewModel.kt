@@ -11,6 +11,9 @@ import androidx.lifecycle.viewModelScope
 import app.lumen.editor.data.Draft
 import app.lumen.editor.data.DraftStore
 import app.lumen.editor.data.MaskStore
+import app.lumen.editor.engine.BokehFieldMath
+import app.lumen.editor.engine.ai.DepthEstimator
+import app.lumen.editor.model.BokehState
 import app.lumen.editor.engine.ai.Mask
 import app.lumen.editor.engine.ai.MaskRefine
 import app.lumen.editor.engine.ai.ModelRunner
@@ -94,11 +97,75 @@ class EditorViewModel(
 
     /** Runs the models for [mode] ("dslr": depth + subject, "classic": subject) on the preview, saves the masks, records them in state.bokeh as one step (Task 1). */
     fun runBokeh(mode: String) {
-        error = "Chưa dùng được tính năng xoá phông"
+        val runner = models
+        val store = masks
+        val photo = preview
+        if (runner == null || store == null || photo == null) {
+            error = "Chưa dùng được tính năng xoá phông"
+            return
+        }
+        if (bokehBusy) return
+        bokehBusy = true
+        viewModelScope.launch {
+            try {
+                val subject = Segmenter.segment(runner, photo, "subject")
+                    .takeIf { SegmenterMath.coverage(it.alpha) >= MIN_SUBJECT_COVERAGE }
+                if (mode == "classic" && subject == null) {
+                    error = "Không tìm thấy chủ thể"
+                    return@launch
+                }
+                val depth = if (mode == "dslr") DepthEstimator.estimate(runner, photo) else null
+                val depthId = depth?.let { withContext(Dispatchers.IO) { store.save(it) } }
+                val maskId = subject?.let { withContext(Dispatchers.IO) { store.save(it) } }
+                if (depthId != null && depth != null) bokehMaskCache[depthId] = depth
+                if (maskId != null && subject != null) bokehMaskCache[maskId] = subject
+                applyStep {
+                    val b = it.bokeh
+                    it.copy(bokeh = b.copy(
+                        mode = mode, depthId = depthId, maskId = maskId, focusX = null, focusY = null,
+                        strokes = emptyList(), amount = if (b.amount == 0f) 0.5f else b.amount,
+                    ))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = "Xoá phông thất bại: ${e.message ?: "lỗi không rõ"}"
+            } catch (e: OutOfMemoryError) {
+                error = "Xoá phông thất bại: không đủ bộ nhớ"
+            } finally {
+                bokehBusy = false
+            }
+        }
     }
 
-    /** Recomputes [bokehField] when the parts of state.bokeh that shape it change (Task 1). */
-    private fun refreshBokeh() {}
+    // Stored depth/subject masks by id, so slider drags and taps only redo the cheap compose.
+    private val bokehMaskCache = HashMap<String, Mask>()
+    private var bokehFor: BokehState? = null
+    private var bokehJob: Job? = null
+
+    /** Recomputes [bokehField] when the parts of state.bokeh that shape it change; shader-only sliders do not rebuild it. */
+    private fun refreshBokeh() {
+        val b = state.bokeh
+        val key = b.copy(amount = 0f, range = 0f, shape = "", highlight = 0f)
+        if (key == bokehFor) return
+        bokehFor = key
+        bokehJob?.cancel()
+        val depthId = b.depthId
+        val maskId = b.maskId
+        if (depthId == null && maskId == null) { bokehField = null; return }
+        bokehJob = viewModelScope.launch {
+            // A missing file (lost draft mask) just drops that part; compose copes with either being null.
+            suspend fun load(id: String?): Mask? {
+                if (id == null) return null
+                bokehMaskCache[id]?.let { return it }
+                return withContext(Dispatchers.IO) { masks?.load(id) }?.also { bokehMaskCache[id] = it }
+            }
+            val depth = load(depthId)
+            val subject = load(maskId)
+            val aspect = preview?.let { it.width.toFloat() / max(1, it.height) } ?: 1f
+            bokehField = withContext(Dispatchers.Default) { BokehFieldMath.compose(depth, subject, b, aspect) }
+        }
+    }
 
     // Stored AI mask for the current maskId, so slider drags only redo the cheap refine.
     private var baseCache: Pair<String, Mask>? = null
