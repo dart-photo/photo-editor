@@ -33,7 +33,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.lumen.editor.engine.FaceMasks
+import app.lumen.editor.engine.FaceRender
+import app.lumen.editor.engine.FaceWarp
+import app.lumen.editor.engine.ai.Face
+import app.lumen.editor.model.FaceEdit
+import app.lumen.editor.model.FaceState
 import kotlin.math.max
+import kotlin.math.roundToInt
 import java.util.UUID
 
 /**
@@ -102,11 +109,86 @@ class EditorViewModel(
 
     /** Detects faces on the preview, saves them and records state.face (dataId + one FaceEdit per face) as one step (Task 1). */
     fun detectFaces() {
-        error = "Chưa dùng được tính năng khuôn mặt"
+        val detector = faceDetector
+        val store = faceStore
+        val photo = preview
+        if (detector == null || store == null || photo == null) {
+            error = "Chưa dùng được tính năng khuôn mặt"
+            return
+        }
+        if (faceBusy) return
+        faceBusy = true
+        viewModelScope.launch {
+            try {
+                val found = detector.detect(photo)
+                if (found.isEmpty()) {
+                    error = "Không tìm thấy khuôn mặt"
+                    return@launch
+                }
+                val id = withContext(Dispatchers.IO) { store.save(found) }
+                faceCache = id to found
+                applyStep { it.copy(face = FaceState(dataId = id, edits = found.indices.map { i -> FaceEdit(index = i) })) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = "Tìm khuôn mặt thất bại: ${e.message ?: "lỗi không rõ"}"
+            } catch (e: OutOfMemoryError) {
+                error = "Tìm khuôn mặt thất bại: không đủ bộ nhớ"
+            } finally {
+                faceBusy = false
+            }
+        }
     }
 
-    /** Reloads faces for state.face.dataId and rebuilds [faceRender] when state.face changes (Task 1). */
-    private fun refreshFace() {}
+    // Loaded faces by FaceStore id, so slider drags only redo the mask bake.
+    private var faceCache: Pair<String, List<Face>>? = null
+    private var faceFor: FaceState? = null
+    private var faceJob: Job? = null
+
+    /** Reloads faces for state.face.dataId and rebuilds [faceRender] when state.face changes; cancels a stale bake like the bokeh refresh. */
+    private fun refreshFace() {
+        val f = state.face
+        if (f == faceFor) return
+        faceFor = f
+        faceJob?.cancel()
+        val id = f.dataId
+        if (id == null) {
+            faces = null
+            faceRender = null
+            return
+        }
+        faceJob = viewModelScope.launch {
+            // A missing or damaged file (lost draft data) just means "not detected"; the editor stays usable.
+            val list = faceCache?.takeIf { it.first == id }?.second
+                ?: withContext(Dispatchers.IO) { faceStore?.load(id) }?.also { faceCache = id to it }
+            if (list == null) {
+                faces = null
+                faceRender = null
+                return@launch
+            }
+            faces = list
+            val photo = preview
+            val active = list.indices.any { i -> !list[i].tooSmall && f.edits.any { it.index == i && !isFaceEditNeutral(it) } }
+            if (photo == null || !active) {
+                faceRender = null
+                return@launch
+            }
+            val aspect = photo.width.toFloat() / max(1, photo.height)
+            // Mask grid like Segmenter: long side <= 1024, same proportions as the photo.
+            val scale = minOf(1f, FACE_MASK_SIDE.toFloat() / max(photo.width, photo.height))
+            val gw = max(1, (photo.width * scale).roundToInt())
+            val gh = max(1, (photo.height * scale).roundToInt())
+            faceRender = withContext(Dispatchers.Default) {
+                val (a, b) = FaceMasks.bake(list, f.edits, gw, gh)
+                FaceRender(gw, gh, a, b, FaceWarp.primitives(list, f.edits, aspect))
+            }
+        }
+    }
+
+    private fun isFaceEditNeutral(e: FaceEdit) =
+        e.smooth == 0f && e.even == 0f && e.tone == 0f && e.eyeBright == 0f && e.darkCircles == 0f && e.teeth == 0f &&
+            e.slim == 0f && e.jaw == 0f && e.chin == 0f && e.forehead == 0f &&
+            e.eyeSize == 0f && e.eyeDistance == 0f && e.nose == 0f && e.mouth == 0f
 
     /** Bokeh field (BokehFieldMath.compose of the stored depth + subject masks) for the renderer; null until the model has run. */
     var bokehField by mutableStateOf<app.lumen.editor.engine.BokehField?>(null); private set
@@ -357,6 +439,7 @@ class EditorViewModel(
         const val PREVIEW_MAX_SIDE = 2048
         // Review focus: under 0.5 % of pixels is "no subject", not worth saving.
         private const val MIN_SUBJECT_COVERAGE = 0.005f
+        private const val FACE_MASK_SIDE = 1024
         private const val LAYER_MAX_SIDE = 1024
     }
 }
