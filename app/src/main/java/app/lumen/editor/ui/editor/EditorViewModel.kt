@@ -133,13 +133,22 @@ class EditorViewModel(
         missingPack = null
     }
 
+    /** True while a picked file is hashed and copied (the import dialog shows a spinner). */
+    var importingModel by mutableStateOf(false); private set
+
     /** Imports a picked model file (or pack zip) and reports the outcome as a message. */
     fun importModel(open: () -> java.io.InputStream?) {
         val store = modelStore ?: return
+        if (importingModel) return
+        importingModel = true
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { open()?.use { store.import(it) } ?: app.lumen.editor.data.ImportResult.Failed("?") }
-                    .getOrElse { app.lumen.editor.data.ImportResult.Failed(it.message ?: "?") }
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    runCatching { open()?.use { store.import(it) } ?: app.lumen.editor.data.ImportResult.Failed("?") }
+                        .getOrElse { app.lumen.editor.data.ImportResult.Failed(it.message ?: "?") }
+                }
+            } finally {
+                importingModel = false
             }
             error = when (result) {
                 is app.lumen.editor.data.ImportResult.Installed ->

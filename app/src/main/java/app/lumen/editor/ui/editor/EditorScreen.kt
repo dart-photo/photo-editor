@@ -352,6 +352,15 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         }
     }
 
+    vm.missingPack?.let { pack ->
+        app.lumen.editor.ui.common.ModelPackDialog(
+            pack,
+            importing = vm.importingModel,
+            onPick = { uri -> vm.importModel { context.contentResolver.openInputStream(uri) } },
+            onDismiss = { vm.dismissMissingPack() },
+        )
+    }
+
     if (askExport) {
         val settings = remember { (context.applicationContext as LumenApp).settings.load() }
         ExportDialog(EXPORT_SIZES, ExportOptions(settings.exportFormat, settings.exportQuality, settings.editorExportSize), onDismiss = { askExport = false }) { options ->

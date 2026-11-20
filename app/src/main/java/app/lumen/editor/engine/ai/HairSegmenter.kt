@@ -2,6 +2,7 @@ package app.lumen.editor.engine.ai
 
 import android.content.Context
 import android.graphics.Bitmap
+import app.lumen.editor.data.ModelStore
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.framework.image.ByteBufferExtractor
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -18,7 +19,7 @@ import kotlin.math.min
  * Hair mask with MediaPipe Multiclass Selfie Segmentation (assets/models/selfie_multiclass_256x256.tflite, class 1 = hair),
  * refined against the photo so single strands survive. Runs fully on the device.
  */
-class HairSegmenter(context: Context) {
+class HairSegmenter(context: Context, private val store: ModelStore) {
     private val appContext = context.applicationContext
     private val lock = Mutex()
     private var segmenter: ImageSegmenter? = null
@@ -85,7 +86,7 @@ class HairSegmenter(context: Context) {
 
     private fun create(): ImageSegmenter {
         val options = ImageSegmenter.ImageSegmenterOptions.builder()
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath("models/selfie_multiclass_256x256.tflite").build())
+            .setBaseOptions(ModelAssets.baseOptions(store, "selfie_multiclass_256x256.tflite"))
             .setRunningMode(RunningMode.IMAGE)
             .setOutputConfidenceMasks(true)
             .setOutputCategoryMask(false)

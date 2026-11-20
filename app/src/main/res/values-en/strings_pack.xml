@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_name_portrait">Portrait (MODNet)</string>
+    <string name="pack_name_depth">Depth (Depth Anything V2)</string>
+    <string name="pack_name_hair">Hair (MediaPipe)</string>
+    <string name="pack_name_pose">Body pose (MediaPipe)</string>
+    <string name="pack_name_sam">Tap select (MobileSAM)</string>
+    <string name="pack_name_inpaint">Object removal (MI-GAN)</string>
+    <string name="pack_for_portrait">Portrait cutout that keeps single strands of hair.</string>
+    <string name="pack_for_depth">DSLR-style background blur driven by the photo\'s depth.</string>
+    <string name="pack_for_hair">Finds the hair so you can recolour and restyle it.</string>
+    <string name="pack_for_pose">Finds the body so you can reshape it.</string>
+    <string name="pack_for_sam">Tap an object to select it. Download the zip and pick it as it is, no need to unzip.</string>
+    <string name="pack_for_inpaint">Paint over an object and remove it; the gap is filled to match the background.</string>
+    <string name="pack_dialog_title">Extra model needed: %1$s</string>
+    <string name="pack_size">Size: %1$s</string>
+    <string name="pack_licence">Licence: %1$s</string>
+    <string name="pack_open_page">Open the official download page</string>
+    <string name="pack_pick">Choose the downloaded file</string>
+    <string name="pack_later">Later</string>
+    <string name="pack_importing">Importing the model…</string>
+    <string name="pack_offline_hint">Lumen never connects to the internet. Download the file in your browser, then pick it here.</string>
+    <string name="pack_no_browser">No browser found to open the download page</string>
+    <string name="pack_settings_title">AI models</string>
+    <string name="pack_settings_note">Large models are not inside the app. Download one in your browser and import the file here; the app never uses the internet.</string>
+    <string name="pack_installed">Installed</string>
+    <string name="pack_missing">Not installed</string>
+    <string name="pack_import">Import file</string>
+    <string name="pack_delete">Delete</string>
+    <string name="pack_delete_title">Delete the %1$s model?</string>
+    <string name="pack_delete_message">Frees %1$s. You can import the file again at any time.</string>
+    <string name="pack_deleted">Model deleted</string>
+</resources>

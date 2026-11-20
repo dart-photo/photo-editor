@@ -2,6 +2,7 @@ package app.lumen.editor.engine.ai
 
 import android.content.Context
 import android.graphics.Bitmap
+import app.lumen.editor.data.ModelStore
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.framework.image.ByteBufferExtractor
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -15,7 +16,7 @@ import java.nio.ByteOrder
 import kotlin.math.min
 
 /** Body pose and person mask with MediaPipe Pose Landmarker full (assets/models/pose_landmarker_full.task). Runs fully on the device. */
-class PoseDetector(context: Context) {
+class PoseDetector(context: Context, private val store: ModelStore) {
     private val appContext = context.applicationContext
     private val lock = Mutex()
     private var landmarker: PoseLandmarker? = null
@@ -61,7 +62,7 @@ class PoseDetector(context: Context) {
 
     private fun create(): PoseLandmarker {
         val options = PoseLandmarker.PoseLandmarkerOptions.builder()
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath("models/pose_landmarker_full.task").build())
+            .setBaseOptions(ModelAssets.baseOptions(store, "pose_landmarker_full.task"))
             .setRunningMode(RunningMode.IMAGE)
             .setNumPoses(1)
             .setOutputSegmentationMasks(true)

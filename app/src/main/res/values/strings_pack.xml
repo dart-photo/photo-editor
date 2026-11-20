@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_name_portrait">Chân dung (MODNet)</string>
+    <string name="pack_name_depth">Độ sâu (Depth Anything V2)</string>
+    <string name="pack_name_hair">Tóc (MediaPipe)</string>
+    <string name="pack_name_pose">Dáng người (MediaPipe)</string>
+    <string name="pack_name_sam">Chạm chọn (MobileSAM)</string>
+    <string name="pack_name_inpaint">Xoá vật thể (MI-GAN)</string>
+    <string name="pack_for_portrait">Tách nền chân dung mịn đến từng sợi tóc.</string>
+    <string name="pack_for_depth">Xoá phông kiểu máy ảnh DSLR theo độ sâu của ảnh.</string>
+    <string name="pack_for_hair">Nhận diện tóc để đổi màu và chỉnh tóc.</string>
+    <string name="pack_for_pose">Nhận diện dáng người để chỉnh dáng.</string>
+    <string name="pack_for_sam">Chạm vào vật để chọn vùng. Tải file zip và chọn thẳng file đó, không cần giải nén.</string>
+    <string name="pack_for_inpaint">Tô lên vật thể rồi xoá, vùng trống được lấp liền với nền.</string>
+    <string name="pack_dialog_title">Cần tải thêm model: %1$s</string>
+    <string name="pack_size">Dung lượng: %1$s</string>
+    <string name="pack_licence">Giấy phép: %1$s</string>
+    <string name="pack_open_page">Mở trang tải chính thức</string>
+    <string name="pack_pick">Chọn file đã tải về</string>
+    <string name="pack_later">Để sau</string>
+    <string name="pack_importing">Đang nhập model…</string>
+    <string name="pack_offline_hint">Lumen không kết nối internet. Tải file bằng trình duyệt, rồi chọn file đó ở đây.</string>
+    <string name="pack_no_browser">Không tìm thấy trình duyệt để mở trang tải</string>
+    <string name="pack_settings_title">Model AI</string>
+    <string name="pack_settings_note">Model lớn không nằm trong ứng dụng. Tải bằng trình duyệt rồi nhập file vào đây; ứng dụng không dùng internet.</string>
+    <string name="pack_installed">Đã cài</string>
+    <string name="pack_missing">Chưa cài</string>
+    <string name="pack_import">Nhập file</string>
+    <string name="pack_delete">Xoá</string>
+    <string name="pack_delete_title">Xoá model %1$s?</string>
+    <string name="pack_delete_message">Giải phóng %1$s. Có thể nhập lại file bất cứ lúc nào.</string>
+    <string name="pack_deleted">Đã xoá model</string>
+</resources>
