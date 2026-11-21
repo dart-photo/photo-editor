@@ -95,16 +95,18 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var drafts by remember { mutableStateOf<List<Draft>>(emptyList()) }
+    // null until the first read, so "no drafts yet" never flashes while drafts are still loading.
+    var drafts by remember { mutableStateOf<List<Draft>?>(null) }
     var damaged by remember { mutableStateOf<List<String>>(emptyList()) }
     var importing by remember { mutableStateOf(false) }
     // Tool chosen from a card or the tool row; the picker result opens the editor straight on it.
     var pendingTool by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        store.cleanOrphanSources()
+        // Show drafts first; the orphan clean-up scans every source file and is slow.
         drafts = recentDrafts(store.list())
         damaged = store.damaged()
+        store.cleanOrphanSources()
     }
 
     val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -266,7 +268,11 @@ fun HomeScreen(
                 Text(stringResource(R.string.home_see_all))
             }
         }
-        if (drafts.isEmpty()) {
+        val recent = drafts
+        if (recent == null) {
+            // Still loading: keep the row's height so the page does not jump.
+            Spacer(Modifier.height(104.dp))
+        } else if (recent.isEmpty()) {
             Text(
                 stringResource(R.string.home_no_recent),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -275,7 +281,7 @@ fun HomeScreen(
             )
         } else {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(drafts, key = { it.id }) { d ->
+                items(recent, key = { it.id }) { d ->
                     DraftThumb(store, d, modifier = Modifier.size(104.dp)) {
                         if (d.kind == DraftKind.Edit) onOpenEditor(d.id, null) else onOpenCollage(d.id)
                     }
