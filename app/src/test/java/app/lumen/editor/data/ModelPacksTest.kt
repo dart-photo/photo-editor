@@ -5,22 +5,55 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelPacksTest {
+    // A pack URL must name a fixed version: a Hugging Face commit or a GitHub (LFS media) commit, never a branch.
+    private val pinned = listOf(
+        Regex("^https://huggingface\\.co/[^/]+/[^/]+/resolve/[0-9a-f]{40}/.+"),
+        Regex("^https://media\\.githubusercontent\\.com/media/[^/]+/[^/]+/[0-9a-f]{40}/.+"),
+    )
+
+    private fun isPinned(url: String) = pinned.any { it.matches(url) }
+
     @Test fun batch31PacksArePinnedAndListed() {
         val text = ModelPacks.byId("text")!!
         val read = ModelPacks.byId("textread")!!
         val color = ModelPacks.byId("color")!!
         for (p in listOf(text, read, color)) {
             assertTrue(p in ModelPacks.ALL)
-            // Pinned to a Hugging Face commit, never a branch.
-            assertTrue(p.sourceUrl, Regex("^https://huggingface\\.co/[^/]+/[^/]+/resolve/[0-9a-f]{40}/.+").matches(p.sourceUrl))
+            assertTrue(p.sourceUrl, isPinned(p.sourceUrl))
             assertEquals("Apache-2.0", p.licence)
             assertEquals(1, p.files.size)
             assertTrue(Regex("[0-9a-f]{64}").matches(p.files.single().sha256))
         }
         assertEquals(ModelFile("ppocrv5_mobile_det.onnx", "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d", 4_826_518), text.files.single())
         assertEquals(ModelFile("latin_ppocrv5_mobile_rec.onnx", "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498", 8_042_023), read.files.single())
-        assertEquals(ModelFile("ddcolor_tiny_fp16.onnx", "2653da00dc15e54a45e5200b61dbf82ee9ceaf56b02bb9b9657569ac775e82e6", 135_444_402), color.files.single())
         assertEquals(text, ModelPacks.ofFile("ppocrv5_mobile_det.onnx"))
+    }
+
+    @Test fun everyPackIsPinned() {
+        for (p in ModelPacks.ALL) assertTrue(p.id + ": " + p.sourceUrl, isPinned(p.sourceUrl) || p.id == "hair" || p.id == "pose")
+    }
+
+    @Test fun int8PacksComeFromTheModelRepo() {
+        val repo = "https://media.githubusercontent.com/media/thanhngochoang/image-generator-model/8744a795882bce7118dda1d0917497aefa6d9a09/"
+        val face = ModelPacks.byId("face")!!
+        assertEquals(repo + "gfpgan/GFPGANv1.4_int8w.onnx", face.sourceUrl)
+        assertEquals(ModelFile("GFPGANv1.4.onnx", "e482f34e97745f38c680fe8b315d81cce57067b2f700829411a71f7be0cb0665", 85_533_709), face.files.single())
+
+        // New file name: an installed fp16 copy (over-saturated on Android) must not count as this pack.
+        val color = ModelPacks.byId("color")!!
+        assertEquals(repo + "ddcolor/ddcolor_tiny_int8w.onnx", color.sourceUrl)
+        assertEquals(ModelFile("ddcolor_tiny_int8w.onnx", "1115e67387c7a2134594ce7d786d466c9b9b5fc6d301ae1413651475c0df90c2", 68_810_235), color.files.single())
+
+        val sam = ModelPacks.byId("sam")!!
+        assertEquals(repo + "mobile_sam/mobile_sam_int8w.zip", sam.sourceUrl)
+        assertEquals("bb8358e614f4d717b49c8ef73a2dcdc990c771ef0d18b4cbe51f2021551264ec", sam.zipSha256)
+        assertEquals(
+            listOf(
+                ModelFile("mobile_sam_encoder.onnx", "64ede3fbdfc1011cf7463ce6911c5b9de8e8e16c0df8af0d449b61b58a2c976a", 8_397_427),
+                ModelFile("mobile_sam_decoder.onnx", "13a8e755cd3a0394d2f5a4d5c6c7943fc809ac233e189de70761dbc67359ffbc", 4_885_592),
+            ),
+            sam.files,
+        )
     }
 
     @Test fun fileNamesAreUnique() {

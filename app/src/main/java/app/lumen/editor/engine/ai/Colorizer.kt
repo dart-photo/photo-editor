@@ -8,7 +8,7 @@ import kotlin.math.min
 
 /** DDColor tiny (pack "color", 13 A5): predicts an ab map for a photo; [apply] recombines it with any resolution's L. */
 object Colorizer {
-    const val MODEL = "ddcolor_tiny_fp16.onnx"
+    const val MODEL = "ddcolor_tiny_int8w.onnx"
     const val SIDE = 512
     private const val BAND = 256
 

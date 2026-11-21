@@ -45,15 +45,20 @@ object ModelPacks {
         "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task",
         "Apache-2.0",
     )
+    // Int8-weight copies of MobileSAM, GFPGAN and DDColor live in the project's model repo, pinned to one commit: ~4× smaller
+    // downloads, same inputs and outputs (validated against the originals and on Android; see that repo's README).
+    private const val MODEL_REPO = "https://media.githubusercontent.com/media/thanhngochoang/image-generator-model/8744a795882bce7118dda1d0917497aefa6d9a09/"
+
+    // MobileSAM int8 (weights from vietanhdev/segment-anything-onnx-models): one zip holding encoder + decoder.
     val SAM = ModelPack(
         "sam",
         listOf(
-            ModelFile("mobile_sam_encoder.onnx", "20deef402855b31222b528f52b04807e41ebe47216ac0e39a0729f43491a0209", 28_157_093),
-            ModelFile("mobile_sam_decoder.onnx", "22cf85e35d14182f4b4712364264c06b22edbef63f065189586f080ef4e2f325", 16_500_272),
+            ModelFile("mobile_sam_encoder.onnx", "64ede3fbdfc1011cf7463ce6911c5b9de8e8e16c0df8af0d449b61b58a2c976a", 8_397_427),
+            ModelFile("mobile_sam_decoder.onnx", "13a8e755cd3a0394d2f5a4d5c6c7943fc809ac233e189de70761dbc67359ffbc", 4_885_592),
         ),
-        "https://huggingface.co/vietanhdev/segment-anything-onnx-models/resolve/9effc01a9e135621d710d49159f1ffb0b6f724dc/mobile_sam_20230629.zip",
+        MODEL_REPO + "mobile_sam/mobile_sam_int8w.zip",
         "Apache-2.0",
-        zipSha256 = "41aff2660b7531becfee21fb257c49933ddc892c554507bdb775bf504d443942",
+        zipSha256 = "bb8358e614f4d717b49c8ef73a2dcdc990c771ef0d18b4cbe51f2021551264ec",
     )
     val INPAINT = ModelPack(
         "inpaint",
@@ -66,8 +71,9 @@ object ModelPacks {
     // free, non-commercial app; the ONNX export's page carries the full upstream licence.
     val FACE = ModelPack(
         "face",
-        listOf(ModelFile("GFPGANv1.4.onnx", "15c36ba1a8304e077a9d99954427eac3fb604bb790636dd5e34e72cdeb0830d8", 340_357_025)),
-        "https://huggingface.co/HowToSD/GFPGAN-ONNX/resolve/ae7b761a0dd6da7ccd7d1f02cc584a2f1df39620/GFPGANv1.4.onnx",
+        // Int8 weights of HowToSD/GFPGAN-ONNX (340 MB → 86 MB); same file name, so an installed fp32 copy keeps working.
+        listOf(ModelFile("GFPGANv1.4.onnx", "e482f34e97745f38c680fe8b315d81cce57067b2f700829411a71f7be0cb0665", 85_533_709)),
+        MODEL_REPO + "gfpgan/GFPGANv1.4_int8w.onnx",
         "Apache-2.0 + NC (GFPGAN LICENSE)",
     )
 
@@ -85,11 +91,12 @@ object ModelPacks {
         "Apache-2.0",
     )
 
-    // DDColor tiny (Kang et al., ICCV 2023, Apache-2.0), fp16 weights with float32 input / output (13 A5).
+    // DDColor tiny (Kang et al., ICCV 2023, Apache-2.0), int8 weights computed in fp32 (13 A5). The fp16 release
+    // over-saturated on ONNX Runtime Android (fp16 arithmetic); a new file name keeps that copy from counting as installed.
     val COLOR = ModelPack(
         "color",
-        listOf(ModelFile("ddcolor_tiny_fp16.onnx", "2653da00dc15e54a45e5200b61dbf82ee9ceaf56b02bb9b9657569ac775e82e6", 135_444_402)),
-        "https://huggingface.co/edgetools/ddcolor/resolve/4755ae9f1f7a35a9e7693b96c2a88f3432cb6ab0/ddcolor-tiny-fp16.onnx",
+        listOf(ModelFile("ddcolor_tiny_int8w.onnx", "1115e67387c7a2134594ce7d786d466c9b9b5fc6d301ae1413651475c0df90c2", 68_810_235)),
+        MODEL_REPO + "ddcolor/ddcolor_tiny_int8w.onnx",
         "Apache-2.0",
     )
 

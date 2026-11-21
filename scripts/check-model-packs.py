@@ -21,16 +21,23 @@ from pathlib import Path
 CATALOG = Path(__file__).resolve().parent.parent / "app/src/main/java/app/lumen/editor/data/ModelPacks.kt"
 UA = {"User-Agent": "lumen-model-check"}
 HF = re.compile(r"^https://huggingface\.co/(?P<repo>[^/]+/[^/]+)/resolve/(?P<rev>[^/]+)/(?P<path>.+)$")
+GH = re.compile(r"^https://media\.githubusercontent\.com/media/(?P<repo>[^/]+/[^/]+)/(?P<rev>[0-9a-f]{40})/(?P<path>.+)$")
 MP = re.compile(r"^(?P<base>https://storage\.googleapis\.com/mediapipe-models/.+?)/(?P<ver>latest|\d+)/(?P<file>[^/]+)$")
 
 
 def parse_catalog(text):
     packs = []
+    # URLs may be built as CONST + "path" (e.g. MODEL_REPO + "gfpgan/…"); resolve the string constants first.
+    consts = dict(re.findall(r'const val ([A-Z_]+) = "([^"]+)"', text))
     for block in re.split(r"\n\s*val [A-Z_]+ = ModelPack\(", text)[1:]:
         block = block.split("\n    )")[0]
         pid = re.search(r'"([a-z_]+)"', block).group(1)
         files = [(n, s, int(b.replace("_", ""))) for n, s, b in re.findall(r'ModelFile\("([^"]+)", "([0-9a-f]{64})", ([0-9_]+)\)', block)]
-        url = re.search(r'"(https://[^"]+)"', block).group(1)
+        joined = re.search(r'\b([A-Z_]+) \+ "([^"]+)"', block)
+        if joined and joined.group(1) in consts:
+            url = consts[joined.group(1)] + joined.group(2)
+        else:
+            url = re.search(r'"(https://[^"]+)"', block).group(1)
         zip_sha = re.search(r'zipSha256 = "([0-9a-f]{64})"', block)
         packs.append({"id": pid, "files": files, "url": url, "zip": zip_sha.group(1) if zip_sha else None})
     return packs
@@ -110,6 +117,11 @@ def check(pack):
                 lsha, lsize = sha256_of(latest_url)
                 if lsha != expected:
                     updates.append(f"`latest` differs from the pinned folder: sha256 {lsha}, {lsize} bytes")
+    elif m := GH.match(url):
+        # Our own model repo, pinned to a commit: a commit never changes, so only check the file is still served.
+        sha, size = sha256_of(url)
+        if sha != expected or (expected_size and size != expected_size):
+            broken.append(f"pinned file changed or missing: sha256 {sha} ({size} bytes), expected {expected}")
     else:
         sha, size = sha256_of(url)
         if sha != expected:

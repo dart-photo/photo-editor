@@ -154,14 +154,14 @@ Model nhỏ nằm sẵn trong app. Model lớn tự tải **khi bạn dùng tín
 | Depth Anything V2 Small | xoá phông DSLR | 47 MB | Apache-2.0 | tải khi cần |
 | MediaPipe Multiclass Selfie | tóc | 16 MB | Apache-2.0 | tải khi cần |
 | MediaPipe Pose Landmarker full | dáng người | 9 MB | Apache-2.0 | tải khi cần |
-| MobileSAM | chạm chọn | 43 MB | Apache-2.0 | tải khi cần |
+| MobileSAM (int8) | chạm chọn | 13 MB | Apache-2.0 | tải khi cần |
 | MI-GAN | xoá vật thể | 27 MB | MIT | tải khi cần |
-| GFPGAN v1.4 | nét mặt AI | 325 MB | Apache-2.0 + phần phi thương mại | tải khi cần |
+| GFPGAN v1.4 (int8) | nét mặt AI | 82 MB | Apache-2.0 + phần phi thương mại | tải khi cần |
 | PP-OCRv5 mobile det | tìm chữ (xoá / trích / sửa chữ) | 4,6 MB | Apache-2.0 | tải khi cần |
 | latin PP-OCRv5 mobile rec | đọc chữ Latin (trích / sửa chữ) | 7,7 MB | Apache-2.0 | tải khi cần |
-| DDColor tiny (fp16) | tô màu ảnh đen trắng | 129 MB | Apache-2.0 | tải khi cần |
+| DDColor tiny (int8) | tô màu ảnh đen trắng | 66 MB | Apache-2.0 | tải khi cần |
 
-Nguồn, SHA-256 và giấy phép chi tiết của từng file nằm trong [`app/src/main/assets/models/MODELS.md`](app/src/main/assets/models/MODELS.md). Link tải ghim theo commit Hugging Face hoặc thư mục phiên bản MediaPipe (riêng dáng người phải theo `latest`) trong `data/ModelPacks.kt`.
+Nguồn, SHA-256 và giấy phép chi tiết của từng file nằm trong [`app/src/main/assets/models/MODELS.md`](app/src/main/assets/models/MODELS.md). Link tải ghim theo commit Hugging Face, commit của repo model [image-generator-model](https://github.com/thanhngochoang/image-generator-model) (bản int8 của MobileSAM, GFPGAN, DDColor: nhẹ hơn khoảng 4 lần, cùng đầu vào / đầu ra) hoặc thư mục phiên bản MediaPipe (riêng dáng người phải theo `latest`) trong `data/ModelPacks.kt`.
 
 CI hằng tuần ([`.github/workflows/model-packs.yml`](.github/workflows/model-packs.yml), script `scripts/check-model-packs.py`) làm hai việc. Nó kiểm tra từng link còn trả về đúng file; nếu không, lượt chạy báo đỏ. Nó cũng kiểm tra nguồn có model mới hơn không; nếu có, CI mở một issue. Cập nhật model vẫn làm tay: kiểm tra đầu vào / đầu ra, thử trên máy, rồi đổi URL, SHA và cỡ file.
 
@@ -202,7 +202,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 1150 unit test pass; `lintDebug` không có lỗi.
+- 1152 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 
