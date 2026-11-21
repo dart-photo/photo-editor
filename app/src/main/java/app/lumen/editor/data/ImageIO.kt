@@ -84,18 +84,30 @@ object ImageIO {
         } else {
             bitmap
         }
+        try {
+            insert(context, "$name.${format.extension}", format.mime) { toWrite.compress(compress, quality, it) }
+        } finally {
+            if (toWrite !== bitmap) toWrite.recycle()
+        }
+    }
+
+    /** Writes ready-made file bytes (e.g. a JPEG with its DPI patched, 13 E5) into Pictures/Lumen. */
+    suspend fun saveBytesToGallery(context: Context, bytes: ByteArray, name: String, mime: String, extension: String): Uri =
+        withContext(Dispatchers.IO) { insert(context, "$name.$extension", mime) { it.write(bytes) } }
+
+    /** MediaStore insert into Pictures/Lumen, pending until [write] has finished; the entry is removed if it fails. */
+    private fun insert(context: Context, displayName: String, mime: String, write: (java.io.OutputStream) -> Unit): Uri {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "$name.${format.extension}")
-            put(MediaStore.Images.Media.MIME_TYPE, format.mime)
+            put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
+            put(MediaStore.Images.Media.MIME_TYPE, mime)
             put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Lumen")
             put(MediaStore.Images.Media.IS_PENDING, 1)
         }
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = resolver.insert(collection, values) ?: error("MediaStore insert failed")
         try {
-            resolver.openOutputStream(uri)?.use { toWrite.compress(compress, quality, it) }
-                ?: error("Cannot open output for $uri")
+            resolver.openOutputStream(uri)?.use(write) ?: error("Cannot open output for $uri")
             values.clear()
             values.put(MediaStore.Images.Media.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
@@ -103,7 +115,6 @@ object ImageIO {
             resolver.delete(uri, null, null)
             throw e
         }
-        if (toWrite !== bitmap) toWrite.recycle()
-        uri
+        return uri
     }
 }

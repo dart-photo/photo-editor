@@ -15,6 +15,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,6 +84,7 @@ fun HomeScreen(
     onOpenCollage: (String) -> Unit,
     onOpenSettings: () -> Unit = {},
     onOpenBatch: (List<String>) -> Unit = {},
+    onOpenIdPhoto: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     // Spoken form of a draft's last-edit time for TalkBack, in the chosen language.
@@ -167,6 +170,21 @@ fun HomeScreen(
         }
     }
 
+    // ID photo (13 E5): the photo is copied in like a draft source (Home's orphan clean-up removes it later) and opened in its own screen.
+    val pickIdPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        importing = true
+        scope.launch {
+            try {
+                onOpenIdPhoto(store.importSource(uri))
+            } catch (e: Exception) {
+                Toast.makeText(context, Strings.t(R.string.home_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+            } finally {
+                importing = false
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LumenLogo(40.dp, Modifier.padding(end = 12.dp))
@@ -192,7 +210,7 @@ fun HomeScreen(
                 Text(stringResource(R.string.mont_home))
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp).horizontalScroll(rememberScrollState())) {
             OutlinedButton(enabled = !importing, onClick = { pickMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                 Text(stringResource(R.string.home_collage))
             }
@@ -200,6 +218,10 @@ fun HomeScreen(
                 enabled = !importing,
                 onClick = { pickBatch.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             ) { Text(stringResource(R.string.home_batch)) }
+            OutlinedButton(
+                enabled = !importing,
+                onClick = { pickIdPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            ) { Text(stringResource(R.string.id_home)) }
         }
         Text(stringResource(R.string.home_tools), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         // Tool ids match the editor's Tool enum names.

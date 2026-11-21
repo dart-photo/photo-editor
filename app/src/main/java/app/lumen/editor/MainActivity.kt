@@ -33,6 +33,8 @@ import app.lumen.editor.ui.collage.CollageViewModel
 import app.lumen.editor.ui.editor.EditorScreen
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.home.HomeScreen
+import app.lumen.editor.ui.idphoto.IdPhotoScreen
+import app.lumen.editor.ui.idphoto.IdPhotoViewModel
 import app.lumen.editor.ui.batch.BatchScreen
 import app.lumen.editor.ui.batch.BatchViewModel
 import app.lumen.editor.ui.settings.SettingsScreen
@@ -45,6 +47,7 @@ private sealed interface Screen {
     data class Editor(val draftId: String, val tool: String? = null) : Screen
     data class Collage(val draftId: String) : Screen
     data class Batch(val paths: List<String>) : Screen
+    data class IdPhoto(val path: String) : Screen
 }
 
 /** Screen <-> a list of strings: kind first, then the screen's arguments. */
@@ -56,6 +59,7 @@ private val ScreenSaver = Saver<Screen, List<String>>(
             is Screen.Editor -> listOf("editor", s.draftId, s.tool ?: "")
             is Screen.Collage -> listOf("collage", s.draftId)
             is Screen.Batch -> listOf("batch") + s.paths
+            is Screen.IdPhoto -> listOf("idphoto", s.path)
         }
     },
     restore = { l ->
@@ -64,6 +68,7 @@ private val ScreenSaver = Saver<Screen, List<String>>(
             "editor" -> Screen.Editor(l[1], l.getOrNull(2)?.takeIf { it.isNotEmpty() })
             "collage" -> Screen.Collage(l[1])
             "batch" -> Screen.Batch(l.drop(1))
+            "idphoto" -> Screen.IdPhoto(l[1])
             else -> Screen.Home
         }
     },
@@ -177,6 +182,7 @@ private fun AppRoot(store: DraftStore) {
             onOpenSettings = { screen = Screen.Settings },
             onOpenCollage = { screen = Screen.Collage(it) },
             onOpenBatch = { screen = Screen.Batch(it) },
+            onOpenIdPhoto = { screen = Screen.IdPhoto(it) },
         )
         Screen.Settings -> {
             BackHandler { screen = Screen.Home }
@@ -191,6 +197,11 @@ private fun AppRoot(store: DraftStore) {
             val app = LocalContext.current.applicationContext as LumenApp
             val vm = viewModel { BatchViewModel(store, app.presets, s.paths, app.models, WatermarkStore(File(app.filesDir, WatermarkStore.DIR))) }
             BatchScreen(vm, onClose = { screen = Screen.Home })
+        }
+        is Screen.IdPhoto -> ScreenScope(s) {
+            val app = LocalContext.current.applicationContext as LumenApp
+            val vm = viewModel { IdPhotoViewModel(s.path, app.models, app.modelStore, app.faceDetector, app.modelDownloads) }
+            IdPhotoScreen(vm, onClose = { screen = Screen.Home })
         }
         is Screen.Collage -> ScreenScope(s) {
             val vm = viewModel { CollageViewModel(store, s.draftId) }
