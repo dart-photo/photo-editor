@@ -129,6 +129,20 @@ fun BatchScreen(vm: BatchViewModel, onClose: () -> Unit) {
                 )
             }
         }
+        // "Watermark" (13 D5): stamp one saved watermark on every photo.
+        if (vm.markList.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.batch_watermark), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+                vm.markList.forEach { m ->
+                    FilterChip(
+                        selected = vm.selectedMark == m.id,
+                        enabled = !vm.running && !vm.finished,
+                        onClick = { vm.chooseMark(m.id) },
+                        label = { Text(m.text.ifBlank { stringResource(R.string.tb_wm_logo) }, maxLines = 1) },
+                    )
+                }
+            }
+        }
         if (!EditClipboard.hasContent && vm.presetList.isEmpty()) {
             Text(stringResource(R.string.batch_no_recipe), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }

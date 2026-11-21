@@ -269,4 +269,17 @@
     <string name="tb_magnifier_border">Border colour</string>
     <string name="tb_magnifier_connector">Connector line</string>
     <string name="tb_magnifier_hint">Drag the small ring to pick the area to enlarge, drag the big circle to place the lens.</string>
+    <string name="tb_wm_title">Watermark</string>
+    <string name="tb_wm_add">+ New watermark</string>
+    <string name="tb_wm_new">New watermark</string>
+    <string name="tb_wm_text">Text</string>
+    <string name="tb_wm_logo">Logo</string>
+    <string name="tb_wm_save">Save and insert</string>
+    <string name="tb_wm_delete">Delete this watermark?</string>
+    <string name="tb_wm_empty">No watermarks yet. Make one to insert it with a tap (hold to delete).</string>
+    <string name="tb_wm_corner_tl">Top left</string>
+    <string name="tb_wm_corner_tr">Top right</string>
+    <string name="tb_wm_corner_bl">Bottom left</string>
+    <string name="tb_wm_corner_br">Bottom right</string>
+    <string name="tb_wm_corner_center">Centre</string>
 </resources>

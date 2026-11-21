@@ -269,4 +269,17 @@
     <string name="tb_magnifier_border">Màu viền</string>
     <string name="tb_magnifier_connector">Đường nối</string>
     <string name="tb_magnifier_hint">Kéo vòng nhỏ để chọn vùng phóng to, kéo vòng lớn để đặt kính.</string>
+    <string name="tb_wm_title">Watermark</string>
+    <string name="tb_wm_add">+ Tạo watermark</string>
+    <string name="tb_wm_new">Watermark mới</string>
+    <string name="tb_wm_text">Chữ</string>
+    <string name="tb_wm_logo">Logo</string>
+    <string name="tb_wm_save">Lưu và chèn</string>
+    <string name="tb_wm_delete">Xoá watermark này?</string>
+    <string name="tb_wm_empty">Chưa có watermark. Tạo một cái để chèn bằng một chạm (giữ để xoá).</string>
+    <string name="tb_wm_corner_tl">Trên trái</string>
+    <string name="tb_wm_corner_tr">Trên phải</string>
+    <string name="tb_wm_corner_bl">Dưới trái</string>
+    <string name="tb_wm_corner_br">Dưới phải</string>
+    <string name="tb_wm_corner_center">Giữa</string>
 </resources>

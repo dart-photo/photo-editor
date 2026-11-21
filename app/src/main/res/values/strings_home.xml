@@ -129,4 +129,5 @@
     <string name="batch_cutout_clear">Trong suốt (PNG)</string>
     <string name="batch_cutout_white">Nền trắng</string>
     <string name="batch_cutout_grey">Nền xám</string>
+    <string name="batch_watermark">Watermark</string>
 </resources>

@@ -1350,6 +1350,38 @@ class EditorViewModel(
         return id
     }
 
+    /**
+     * Inserts a saved watermark (13 D5) as layers placed against its corner of the current output, as one step. The logo is
+     * copied into the draft like any image layer. False when there is nothing to insert.
+     */
+    suspend fun insertWatermark(w: app.lumen.editor.model.Watermark, logo: java.io.File?): Boolean {
+        val photo = preview ?: return false
+        val (ow, oh) = app.lumen.editor.engine.Geometry.outputSize(photo.width, photo.height, state.crop)
+        if (ow <= 0 || oh <= 0) return false
+        val logoPath = logo?.let { store.importSource(Uri.fromFile(it)) }
+        // Only the logo's aspect is needed to place it; read its header off the main thread.
+        val logoAspect = logoPath?.let { path ->
+            withContext(Dispatchers.IO) {
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(path, o)
+                if (o.outWidth > 0 && o.outHeight > 0) o.outHeight.toFloat() / o.outWidth else null
+            }
+        }
+        // Normalised extents do not depend on the pixel size, so a nominal 1000 px tall output is enough.
+        val h = 1000f
+        val wPx = h * ow / oh
+        val layers = app.lumen.editor.engine.WatermarkMath.layers(w, logoPath.takeIf { logoAspect != null }, ow.toFloat() / oh, { UUID.randomUUID().toString() }) { l ->
+            if (l is ImageLayer) {
+                app.lumen.editor.engine.LayerMath.Extent(l.scale / 2f, l.scale * wPx * (logoAspect ?: 1f) / 2f / h)
+            } else {
+                app.lumen.editor.engine.LayerRenderer.measure(l, wPx, h) { null }
+            }
+        }
+        if (layers.isEmpty()) return false
+        applyStep { it.copy(layers = it.layers + layers) }
+        return true
+    }
+
     /** Full-resolution source with committed clone strokes applied. */
     suspend fun loadFullRes(maxSide: Int): Bitmap {
         val decoded = ImageIO.decode(draft!!.sources.first(), maxSide)

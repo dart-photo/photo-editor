@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import android.graphics.BitmapFactory
 import android.net.Uri
 import app.lumen.editor.data.StickerLibrary
+import app.lumen.editor.data.WatermarkStore
+import app.lumen.editor.model.Watermark
 import app.lumen.editor.engine.LayerMask
 import app.lumen.editor.engine.LayerMath
 import app.lumen.editor.engine.MagnifierMath
@@ -109,6 +111,18 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
     var toDelete by remember { mutableStateOf<File?>(null) }
     // Read on open (and after a delete), off the main thread: the folder can hold many PNGs.
     LaunchedEffect(Unit) { mine = withContext(Dispatchers.IO) { library.list() } }
+    // "Watermark của tôi" (13 D5): saved watermarks, inserted with one tap.
+    val wmStore = remember { WatermarkStore(File(context.filesDir, WatermarkStore.DIR)) }
+    var marks by remember { mutableStateOf<List<Watermark>>(emptyList()) }
+    var wmRow by remember { mutableStateOf(false) }
+    var wmDialog by remember { mutableStateOf(false) }
+    var wmDelete by remember { mutableStateOf<Watermark?>(null) }
+    LaunchedEffect(Unit) { marks = withContext(Dispatchers.IO) { wmStore.list() } }
+    fun insertMark(w: Watermark) = scope.launch {
+        val logo = withContext(Dispatchers.IO) { wmStore.logoFile(w) }
+        vm.insertWatermark(w, logo)
+        onSelect(null)
+    }
 
     fun edit(l: Layer) = vm.update { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
     fun step(l: Layer) = vm.applyStep { s -> s.copy(layers = LayerMath.replace(s.layers, LayerMath.clamp(l))) }
@@ -127,6 +141,30 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                 }) { Text(stringResource(R.string.tb_delete)) }
             },
             dismissButton = { TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.tb_cancel)) } },
+        )
+    }
+
+    if (wmDialog) {
+        WatermarkDialog(wmStore, onDismiss = { wmDialog = false }) { w ->
+            wmDialog = false
+            scope.launch { marks = withContext(Dispatchers.IO) { wmStore.list() } }
+            insertMark(w)
+        }
+    }
+    wmDelete?.let { w ->
+        AlertDialog(
+            onDismissRequest = { wmDelete = null },
+            title = { Text(stringResource(R.string.tb_wm_delete)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    wmDelete = null
+                    scope.launch {
+                        withContext(Dispatchers.IO) { wmStore.delete(w.id) }
+                        marks = withContext(Dispatchers.IO) { wmStore.list() }
+                    }
+                }) { Text(stringResource(R.string.tb_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { wmDelete = null }) { Text(stringResource(R.string.tb_cancel)) } },
         )
     }
 
@@ -152,6 +190,23 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                 vm.applyStep { it.copy(layers = it.layers + m) }
                 onSelect(m.id)
             }) { Text(stringResource(R.string.tb_layers_magnifier)) }
+            OutlinedButton(onClick = { wmRow = !wmRow }) { Text(stringResource(R.string.tb_wm_title)) }
+        }
+        if (wmRow) {
+            Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = { wmDialog = true }) { Text(stringResource(R.string.tb_wm_add)) }
+                marks.forEach { w ->
+                    Box(
+                        Modifier.heightIn(min = 40.dp).border(1.dp, Color.Gray, MaterialTheme.shapes.small)
+                            .combinedClickable(onClick = { insertMark(w) }, onLongClick = { wmDelete = w })
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(w.text.ifBlank { stringResource(R.string.tb_wm_logo) }, maxLines = 1)
+                    }
+                }
+            }
+            if (marks.isEmpty()) Text(stringResource(R.string.tb_wm_empty), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
         }
         if (stickerRow) {
             // Scrolling chip row stands in for a grid so the capped panel height holds.

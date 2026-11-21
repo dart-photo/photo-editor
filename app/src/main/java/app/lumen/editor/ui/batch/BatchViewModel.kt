@@ -19,6 +19,11 @@ import app.lumen.editor.engine.ColorTransfer
 import app.lumen.editor.engine.DenoiseBitmap
 import app.lumen.editor.engine.PreviewView
 import app.lumen.editor.model.EditState
+import app.lumen.editor.model.Watermark
+import app.lumen.editor.engine.LayerRenderer
+import app.lumen.editor.engine.WatermarkMath
+import android.graphics.Canvas
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,6 +38,8 @@ class BatchViewModel(
     paths: List<String>,
     /** Runs the subject model for "Tách nền" (13 C5); null = the option does nothing. */
     private val models: app.lumen.editor.engine.ai.ModelRunner? = null,
+    /** Saved watermarks (13 D5) to stamp on every photo; null = the row is empty. */
+    private val watermarks: app.lumen.editor.data.WatermarkStore? = null,
 ) : ViewModel() {
 
     var items by mutableStateOf(paths.take(BatchPlan.MAX_PHOTOS).map { BatchItem(it) }); private set
@@ -45,14 +52,24 @@ class BatchViewModel(
     var matchFirst by mutableStateOf(false); private set
     /** "Tách nền" (13 C5): BatchPlan.CUTOUT_OFF or one of BatchPlan.CUTOUT_CHOICES. */
     var cutout by mutableStateOf(BatchPlan.CUTOUT_OFF); private set
+    var markList by mutableStateOf<List<Watermark>>(emptyList()); private set
+    /** "Watermark" (13 D5): id of the saved watermark stamped on every photo, or null. */
+    var selectedMark by mutableStateOf<String?>(null); private set
 
     private var job: Job? = null
 
     init {
         viewModelScope.launch { presetList = withContext(Dispatchers.IO) { presets.list() } }
+        viewModelScope.launch { markList = withContext(Dispatchers.IO) { watermarks?.list().orEmpty() } }
     }
 
-    val canStart: Boolean get() = !running && !finished && (recipe() != null || matchFirst || cutout != BatchPlan.CUTOUT_OFF)
+    /** Picks a watermark; picking the current one again turns it off. */
+    fun chooseMark(id: String) {
+        if (running) return
+        selectedMark = if (selectedMark == id) null else id
+    }
+
+    val canStart: Boolean get() = !running && !finished && (recipe() != null || matchFirst || cutout != BatchPlan.CUTOUT_OFF || selectedMark != null)
 
     /** Picks a cutout background; picking the current one again turns the cutout off. */
     fun chooseCutout(choice: String) {
@@ -89,7 +106,8 @@ class BatchViewModel(
 
     fun start(context: Context, view: PreviewView, options: ExportOptions) {
         if (running || finished) return
-        val state = BatchPlan.stateFor(recipe() ?: (if (matchFirst || cutout != BatchPlan.CUTOUT_OFF) EditState() else return))
+        val mark = markList.firstOrNull { it.id == selectedMark }
+        val state = BatchPlan.stateFor(recipe() ?: (if (matchFirst || cutout != BatchPlan.CUTOUT_OFF || mark != null) EditState() else return))
         val cut = cutout
         val appContext = context.applicationContext
         val match = matchFirst
@@ -97,13 +115,15 @@ class BatchViewModel(
         job = viewModelScope.launch {
             try {
                 view.setState(state, false)
+                // The logo is decoded once for the whole run; a missing logo leaves the text part only.
+                val stamp = mark?.let { m -> Stamp(m, withContext(Dispatchers.IO) { watermarks?.logoFile(m)?.let { f -> runCatching { android.graphics.BitmapFactory.decodeFile(f.path) }.getOrNull() } }) }
                 // The first photo's colour statistics; an unreadable first photo just turns matching off.
                 val first = if (match) labStats(items.first().path) else null
                 for (index in items.indices) {
                     val own = if (first == null) null else if (index == 0) first else labStats(items[index].path)
                     val photoState = if (first != null && own != null) BatchPlan.matchToFirst(state, index, own, first) else state
                     view.setState(photoState, false)
-                    process(appContext, view, options, index, photoState, cut)
+                    process(appContext, view, options, index, photoState, cut, stamp)
                 }
             } finally {
                 running = false
@@ -112,7 +132,23 @@ class BatchViewModel(
         }
     }
 
-    private suspend fun process(context: Context, view: PreviewView, options: ExportOptions, index: Int, state: EditState, cut: String) {
+    private class Stamp(val mark: Watermark, val logo: Bitmap?)
+
+    /** Draws the watermark with the editor's layer renderer, so it looks the same as one inserted in the editor. */
+    private fun applyStamp(photo: Bitmap, stamp: Stamp): Bitmap {
+        val out = if (photo.isMutable) photo else photo.copy(Bitmap.Config.ARGB_8888, true)
+        val w = out.width.toFloat()
+        val h = out.height.toFloat()
+        val logoKey = "watermark-logo"
+        val image: (String) -> Bitmap? = { if (it == logoKey) stamp.logo else null }
+        val layers = WatermarkMath.layers(stamp.mark, logoKey.takeIf { stamp.logo != null }, w / h, { UUID.randomUUID().toString() }) {
+            LayerRenderer.measure(it, w, h, image)
+        }
+        LayerRenderer.draw(Canvas(out), w, h, layers, image = image)
+        return out
+    }
+
+    private suspend fun process(context: Context, view: PreviewView, options: ExportOptions, index: Int, state: EditState, cut: String, stamp: Stamp?) {
         var full: Bitmap? = null
         var out: Bitmap? = null
         try {
@@ -139,6 +175,11 @@ class BatchViewModel(
                     Bitmap.createBitmap(cutPx, w, h, Bitmap.Config.ARGB_8888)
                 }
                 rendered.recycle()
+            }
+            if (stamp != null) {
+                val plain = out
+                out = withContext(Dispatchers.Default) { applyStamp(plain, stamp) }
+                if (out !== plain) plain.recycle()
             }
             ImageIO.saveToGallery(context, out, "lumen_batch_${System.currentTimeMillis()}_$index", BatchPlan.cutoutFormat(cut, options.format), options.quality)
             mark(index, "done")

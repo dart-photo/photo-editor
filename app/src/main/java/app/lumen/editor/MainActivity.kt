@@ -1,5 +1,7 @@
 package app.lumen.editor
 
+import app.lumen.editor.data.WatermarkStore
+import java.io.File
 import android.os.Bundle
 import android.content.Intent
 import androidx.activity.ComponentActivity
@@ -187,7 +189,7 @@ private fun AppRoot(store: DraftStore) {
         }
         is Screen.Batch -> ScreenScope(s) {
             val app = LocalContext.current.applicationContext as LumenApp
-            val vm = viewModel { BatchViewModel(store, app.presets, s.paths, app.models) }
+            val vm = viewModel { BatchViewModel(store, app.presets, s.paths, app.models, WatermarkStore(File(app.filesDir, WatermarkStore.DIR))) }
             BatchScreen(vm, onClose = { screen = Screen.Home })
         }
         is Screen.Collage -> ScreenScope(s) {
