@@ -89,6 +89,10 @@ dependencies {
     // On-device inference for background removal (MIT).
     implementation(libs.onnxruntime.android)
     implementation(libs.mediapipe.tasks.vision)
+    // Camera screen (10 §10.3): frames go through the develop shader for live looks; full-resolution capture.
+    implementation(libs.camerax.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
 
     testImplementation(libs.junit)
 }

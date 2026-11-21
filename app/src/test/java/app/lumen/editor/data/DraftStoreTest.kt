@@ -90,6 +90,14 @@ class DraftStoreTest {
         assertFalse(orphan.exists())
     }
 
+    // Camera captures are stored like picked photos: a private copy that drafts reference by path.
+    @Test fun importBytesStoresAPrivateSource() = runBlocking {
+        val path = store.importBytes(byteArrayOf(1, 2, 3))
+        assertEquals(sources.canonicalPath, File(path).parentFile!!.canonicalPath)
+        assertEquals(listOf<Byte>(1, 2, 3), File(path).readBytes().toList())
+        assertNotEquals(path, store.importBytes(byteArrayOf(1, 2, 3)))
+    }
+
     @Test fun deleteAllRemovesFiles() = runBlocking {
         store.save(Draft("a", DraftKind.Edit, listOf(source("s1").path), edit = EditState()))
         store.save(Draft("b", DraftKind.Edit, listOf(source("s2").path), edit = EditState()))

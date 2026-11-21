@@ -65,6 +65,9 @@ uniform float uVignette;
 uniform float uLight;
 uniform float uDehaze;
 uniform float uTexture;
+// Camera live beauty (10 §10.3): skin smoothing and brightening without face masks; 0 everywhere else.
+uniform float uLiveSmooth;
+uniform float uLiveBright;
 uniform float uClarity;
 uniform float uStructure;
 uniform float uGrain;
@@ -250,6 +253,24 @@ vec3 sampleLut(vec3 c) {
 // looks the same in the preview and in the full-resolution export.
 float lodFor(float fraction) {
     return max(log2(fraction * uShort), 0.0);
+}
+
+// Camera live beauty: edge-preserving smoothing (a blurred sample, weighted down where it differs from the pixel, so
+// eyes, brows and hair keep their edges) and a gentle lift, both only where the colour looks like skin (YCbCr box).
+vec3 liveBeauty(vec3 c, vec2 uv) {
+    if (uLiveSmooth <= 0.0 && uLiveBright <= 0.0) return c;
+    float y = dot(c, LUMA);
+    float cb = (c.b - y) * 0.564;
+    float cr = (c.r - y) * 0.713;
+    float off = max(abs(cb + 0.10) - 0.10, 0.0) + max(abs(cr - 0.10) - 0.08, 0.0);
+    float skin = (1.0 - smoothstep(0.0, 0.04, off)) * smoothstep(0.12, 0.25, y);
+    if (skin <= 0.0) return c;
+    vec3 blur = textureLod(uSrc, uv, lodFor(0.006)).rgb;
+    float d = length(blur - c);
+    float keep = exp(-d * d * 60.0);
+    c = mix(c, blur, clamp(uLiveSmooth, 0.0, 1.0) * skin * keep * 0.85);
+    c += clamp(uLiveBright, 0.0, 1.0) * skin * 0.18 * (1.0 - c);
+    return c;
 }
 
 // Exposure, white balance, levels and brightness; shared by the pixel and the blurred
@@ -1223,7 +1244,7 @@ void main() {
     // After the outside-image test, so the black fill of a rotated canvas is not pulled into the picture.
     uv = warpUv(uv);
 
-    vec3 c = lensTone(hairFx(beautyFx(bokehFx(textureLod(uSrc, uv, 0.0).rgb, uv, o), uv), uv), uv);
+    vec3 c = lensTone(hairFx(beautyFx(bokehFx(liveBeauty(textureLod(uSrc, uv, 0.0).rgb, uv), uv, o), uv), uv), uv);
 
     if (uTexture != 0.0 || uClarity != 0.0 || uStructure != 0.0 || uDehaze != 0.0) {
         vec3 fine = textureLod(uSrc, uv, lodFor(0.004)).rgb;

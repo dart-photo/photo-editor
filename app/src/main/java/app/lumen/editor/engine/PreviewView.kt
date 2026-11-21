@@ -95,6 +95,13 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    /** Camera live beauty (smooth, bright), 0..1 each. */
+    fun setLiveBeauty(smooth: Float, bright: Float) {
+        if (renderer.liveBeauty == (smooth to bright)) return
+        renderer.liveBeauty = smooth to bright
+        requestRender()
+    }
+
     fun setState(state: EditState, showFullCanvas: Boolean) {
         renderer.state = state
         renderer.showFullCanvas = showFullCanvas

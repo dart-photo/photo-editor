@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.ViewDay
 import androidx.compose.material.icons.outlined.Slideshow
 import app.lumen.editor.ui.slideshow.SlideshowViewModel
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -95,6 +96,7 @@ fun HomeScreen(
     onOpenIdPhoto: (String) -> Unit = {},
     onOpenDrafts: () -> Unit = {},
     onOpenSlideshow: (List<String>) -> Unit = {},
+    onOpenCamera: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -273,6 +275,7 @@ fun HomeScreen(
             HomeAction.Meme -> pickMeme.launch()
             HomeAction.Screenshots -> pickShots.launch()
             HomeAction.Slideshow -> pickSlides.launch()
+            HomeAction.Camera -> onOpenCamera()
         }
     }
 
@@ -480,6 +483,7 @@ private fun heroIcon(id: String): ImageVector = when (id) {
 
 /** Screen entries get their own icons; editor tools share the editor's tool bar icons. */
 private fun entryIcon(id: String): ImageVector = when (id) {
+    "camera" -> Icons.Outlined.PhotoCamera
     "montage" -> Icons.Outlined.Wallpaper
     "idphoto" -> Icons.Outlined.Badge
     "batch" -> Icons.Outlined.DynamicFeed

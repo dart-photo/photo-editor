@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cam_home">Camera</string>
+    <string name="cam_permission_title">Camera access needed</string>
+    <string name="cam_permission_body">Lumen uses the camera to take photos with filters and beauty, right on your phone. Photos are never sent anywhere.</string>
+    <string name="cam_allow">Allow</string>
+    <string name="cam_settings">Open app settings</string>
+    <string name="cam_close">Close</string>
+    <string name="cam_flip">Switch camera</string>
+    <string name="cam_shutter">Take photo</string>
+    <string name="cam_none">Original</string>
+    <string name="cam_smooth">Smooth</string>
+    <string name="cam_bright">Brighten</string>
+    <string name="cam_no_camera">Cannot open the camera: %1$s</string>
+    <string name="cam_capture_failed">Taking the photo failed: %1$s</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cam_home">Máy ảnh</string>
+    <string name="cam_permission_title">Cần quyền máy ảnh</string>
+    <string name="cam_permission_body">Lumen dùng máy ảnh để chụp với bộ lọc và làm đẹp ngay trên máy. Ảnh không được gửi đi đâu.</string>
+    <string name="cam_allow">Cho phép</string>
+    <string name="cam_settings">Mở Cài đặt ứng dụng</string>
+    <string name="cam_close">Đóng</string>
+    <string name="cam_flip">Đổi camera</string>
+    <string name="cam_shutter">Chụp ảnh</string>
+    <string name="cam_none">Gốc</string>
+    <string name="cam_smooth">Làm mịn</string>
+    <string name="cam_bright">Sáng da</string>
+    <string name="cam_no_camera">Không mở được máy ảnh: %1$s</string>
+    <string name="cam_capture_failed">Chụp ảnh thất bại: %1$s</string>
+</resources>

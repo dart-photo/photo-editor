@@ -21,6 +21,9 @@ class EditRenderer {
 
     /** While cropping, show the whole rotated canvas so the overlay can frame it. */
     @Volatile var showFullCanvas: Boolean = false
+
+    /** Camera live beauty strengths (smooth, bright), 0..1; 0 outside the camera screen. */
+    @Volatile var liveBeauty: Pair<Float, Float> = 0f to 0f
     @Volatile var cutoutMask: Mask? = null
     // On-screen only: tint what lies outside the mask while the cutout tool is open.
     @Volatile var showCutoutMask: Boolean = false
@@ -295,6 +298,8 @@ class EditRenderer {
         GLES30.glUniform1f(loc("uLight"), a.light)
         GLES30.glUniform1f(loc("uDehaze"), a.dehaze)
         GLES30.glUniform1f(loc("uTexture"), a.texture)
+        GLES30.glUniform1f(loc("uLiveSmooth"), liveBeauty.first)
+        GLES30.glUniform1f(loc("uLiveBright"), liveBeauty.second)
         GLES30.glUniform1f(loc("uClarity"), a.clarity)
         GLES30.glUniform1f(loc("uStructure"), a.structure)
         GLES30.glUniform1f(loc("uGrain"), a.grain)

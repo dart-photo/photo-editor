@@ -26,6 +26,9 @@ sealed interface HomeAction {
 
     /** Pick 2–20 photos, then open the slideshow screen (MP4 / GIF, 13 E4). */
     data object Slideshow : HomeAction
+
+    /** Open the camera (live filter and beauty, 10 §10.3); a capture opens in the editor. No picker. */
+    data object Camera : HomeAction
 }
 
 /** One Home hero card or tool-row icon; [id] is the stable lazy-list key. */
@@ -41,6 +44,7 @@ val HOME_HEROES: List<HomeEntry> = listOf(
 
 /** The scrolling row of round tool icons; editor ids match the editor's Tool enum names. */
 val HOME_TOOL_ROW: List<HomeEntry> = listOf(
+    HomeEntry("camera", R.string.cam_home, HomeAction.Camera),
     HomeEntry("montage", R.string.mont_home, HomeAction.EditorTool(MONTAGE_TOOL)),
     HomeEntry("idphoto", R.string.id_home, HomeAction.IdPhoto),
     HomeEntry("batch", R.string.home_batch, HomeAction.Batch),

@@ -189,6 +189,13 @@ class DraftStore internal constructor(
         file.absolutePath
     }
 
+    /** Stores encoded image bytes (a camera capture) as a new source and returns its path. */
+    suspend fun importBytes(bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        val file = File(sourceDir, UUID.randomUUID().toString())
+        file.writeBytes(bytes)
+        file.absolutePath
+    }
+
     fun newId(): String = UUID.randomUUID().toString()
 
     private companion object {

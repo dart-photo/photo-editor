@@ -3,7 +3,7 @@
 App chỉnh ảnh, làm đẹp chân dung và ghép ảnh cho Android. Phiên bản **0.2.1** (versionCode 4).
 
 - **Xử lý ngay trên máy:** ảnh vào qua Photo Picker của hệ thống, ra qua MediaStore, không gửi đi đâu.
-- **Quyền mạng:** app chỉ xin quyền `INTERNET`, và chỉ dùng để tải gói model AI khi bạn cần (link cố định, kiểm SHA-256 trước khi cài). Không quảng cáo, không thu thập dữ liệu, không giới hạn hay trả phí.
+- **Quyền:** `INTERNET` chỉ để tải gói model AI khi bạn cần (link cố định, kiểm SHA-256 trước khi cài); `CAMERA` chỉ xin khi bạn mở màn Máy ảnh, khung hình xử lý ngay trên máy. Không quảng cáo, không thu thập dữ liệu, không giới hạn hay trả phí.
 - **Viết mới hoàn toàn:** thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research.md); toàn bộ code, shader, bộ lọc, model và layout đều viết mới hoặc lấy từ nguồn mở có giấy phép rõ ràng (xem [Giấy phép](#giấy-phép-và-nguồn)).
 
 Kotlin + Jetpack Compose (Material 3), engine OpenGL ES 3.0, ONNX Runtime và MediaPipe cho AI. minSdk 29, chỉ build `arm64-v8a`.
@@ -15,7 +15,7 @@ Gọn trong một màn hình, chạy theo giao diện sáng / tối và tiếng 
 - **Thanh trên:** logo, chữ Lumen, nút Cài đặt (icon).
 - **Chọn ảnh từ:** mỗi lần chọn ảnh (trang chủ, bố cục, các công cụ trong màn sửa) đều hỏi nguồn: **Thư viện ảnh** (Photo Picker của hệ thống) hoặc **Google Photos** (cả ảnh chỉ có trên mây; Google Photos tự tải về, Lumen không dùng mạng); máy chưa cài Google Photos thì là **Ứng dụng khác…**. Ảnh được chép vào app ngay, không cần quyền đọc bộ nhớ.
 - **Ba thẻ lớn:** **Chỉnh ảnh**, **Làm đẹp** (chọn ảnh rồi mở thẳng công cụ Khuôn mặt), **Bố cục** (ghép 2–9 ảnh).
-- **Công cụ:** hàng icon tròn vuốt ngang: **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Ảnh thẻ**, **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, tách nền cả lô: PNG trong suốt hoặc nền trắng / xám, và đóng watermark đã lưu lên mọi ảnh), Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong, Xoá vật thể, Tách nền, Meme (chọn 1–9 ảnh, mở thẳng màn ghép ở chế độ Meme với mẫu chữ trên – dưới), **Ghép ảnh chụp màn hình** (chọn 2–9 ảnh chụp màn hình, mở ghép dọc đã tự cắt phần trùng), **Trình chiếu** (2–20 ảnh thành video MP4 hoặc GIF). Công cụ sửa ảnh: chọn ảnh rồi mở thẳng công cụ đó.
+- **Công cụ:** hàng icon tròn vuốt ngang: **Máy ảnh** (chụp với bộ lọc và làm đẹp xem trực tiếp: chọn một trong 8 preset làm màu, làm mịn và sáng da theo vùng màu da; bấm chụp là ảnh độ phân giải đầy đủ mở thẳng màn sửa, bộ lọc thành thông số màu và làm đẹp thành chỉnh sửa khuôn mặt, đều chỉnh lại được; camera trước hiện như gương), **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Ảnh thẻ**, **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, tách nền cả lô: PNG trong suốt hoặc nền trắng / xám, và đóng watermark đã lưu lên mọi ảnh), Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong, Xoá vật thể, Tách nền, Meme (chọn 1–9 ảnh, mở thẳng màn ghép ở chế độ Meme với mẫu chữ trên – dưới), **Ghép ảnh chụp màn hình** (chọn 2–9 ảnh chụp màn hình, mở ghép dọc đã tự cắt phần trùng), **Trình chiếu** (2–20 ảnh thành video MP4 hoặc GIF). Công cụ sửa ảnh: chọn ảnh rồi mở thẳng công cụ đó.
 - **Ảnh thẻ:** chọn một ảnh chân dung và quy cách (2×3, 3×4, 4×6 cm, hộ chiếu VN 4×6, visa Mỹ 2×2 in, Schengen 3,5×4,5, Trung Quốc 33×48, Nhật 45×45, hoặc tự nhập mm; 300 DPI). App tách người, đổi nền (trắng / xanh / đỏ / xám và vài màu khác), tự căn: đầu chiếm đúng tỉ lệ chiều cao, mắt nằm trên đường mắt, xoay cho hai mắt ngang; chỉnh cỡ đầu và dịch lên / xuống. Làm đẹp nhẹ (chỉ da, có kiểu nam). Kiểm tra: một khuôn mặt, nhìn thẳng, đầu thẳng, hai mắt mở, đủ sáng, đầu nằm trọn khung. Lưu ảnh đơn (JPEG ghi sẵn DPI) hoặc bản in 10×15 (4×6 in) xếp nhiều ảnh có đường cắt. Quy cách là gợi ý; cần kiểm tra yêu cầu chính thức.
 - **Nháp gần đây:** hàng ảnh nhỏ (8 nháp mới nhất), chạm để mở tiếp. **Xem tất cả** mở màn **Bản nháp**:
   - Mọi chỉnh sửa tự lưu.
@@ -202,7 +202,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 1167 unit test pass; `lintDebug` không có lỗi.
+- 1177 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 

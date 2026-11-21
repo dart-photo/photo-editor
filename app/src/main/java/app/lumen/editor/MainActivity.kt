@@ -1,5 +1,8 @@
 package app.lumen.editor
 
+import app.lumen.editor.ui.camera.CameraScreen
+import app.lumen.editor.ui.camera.CameraViewModel
+
 import app.lumen.editor.data.WatermarkStore
 import java.io.File
 import android.os.Bundle
@@ -53,6 +56,7 @@ private sealed interface Screen {
     data class Batch(val paths: List<String>) : Screen
     data class IdPhoto(val path: String) : Screen
     data class Slideshow(val paths: List<String>) : Screen
+    data object Camera : Screen
 }
 
 /** Screen <-> a list of strings: kind first, then the screen's arguments. */
@@ -67,6 +71,7 @@ private val ScreenSaver = Saver<Screen, List<String>>(
             is Screen.Batch -> listOf("batch") + s.paths
             is Screen.IdPhoto -> listOf("idphoto", s.path)
             is Screen.Slideshow -> listOf("slideshow") + s.paths
+            Screen.Camera -> listOf("camera")
         }
     },
     restore = { l ->
@@ -78,6 +83,7 @@ private val ScreenSaver = Saver<Screen, List<String>>(
             "batch" -> Screen.Batch(l.drop(1))
             "idphoto" -> Screen.IdPhoto(l[1])
             "slideshow" -> Screen.Slideshow(l.drop(1))
+            "camera" -> Screen.Camera
             else -> Screen.Home
         }
     },
@@ -194,6 +200,7 @@ private fun AppRoot(store: DraftStore) {
             onOpenIdPhoto = { screen = Screen.IdPhoto(it) },
             onOpenDrafts = { screen = Screen.Drafts },
             onOpenSlideshow = { screen = Screen.Slideshow(it) },
+            onOpenCamera = { screen = Screen.Camera },
         )
         Screen.Drafts -> {
             BackHandler { screen = Screen.Home }
@@ -226,6 +233,12 @@ private fun AppRoot(store: DraftStore) {
         is Screen.Slideshow -> ScreenScope(s) {
             val vm = viewModel { SlideshowViewModel(s.paths) }
             SlideshowScreen(vm, onClose = { screen = Screen.Home })
+        }
+        Screen.Camera -> ScreenScope(s) {
+            BackHandler { screen = Screen.Home }
+            val app = LocalContext.current.applicationContext as LumenApp
+            val vm = viewModel { CameraViewModel(store, app.faceDetector, app.faces) }
+            CameraScreen(vm, onClose = { screen = Screen.Home }, onCaptured = { id -> screen = Screen.Editor(id, null) })
         }
         is Screen.Collage -> ScreenScope(s) {
             val vm = viewModel { CollageViewModel(store, s.draftId) }
