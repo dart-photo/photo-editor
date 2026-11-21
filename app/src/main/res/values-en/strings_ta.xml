@@ -285,7 +285,7 @@
     <string name="ta_cutout_product_title">Product shot</string>
     <string name="ta_cutout_product_shadow">Contact shadow</string>
     <string name="ta_cutout_product_save">Save (%1$d)</string>
-    <string name="ta_cutout_product_saved">Saved %1$d photos to the gallery</string>
+    <string name="ta_cutout_product_saved">Saved to the gallery: %1$d</string>
     <string name="ta_cutout_product_failed">Could not save the product shot</string>
     <string name="ta_product_bg_white">White</string>
     <string name="ta_product_bg_grey">Grey</string>

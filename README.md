@@ -11,7 +11,7 @@ Kotlin + Jetpack Compose (Material 3), engine OpenGL ES 3.0, ONNX Runtime và Me
 ## Tính năng
 
 ### Trang chủ
-- **Chỉnh ảnh**, **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Bố cục** (ghép nhiều ảnh), **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên).
+- **Chỉnh ảnh**, **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Bố cục** (ghép nhiều ảnh), **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, và tách nền cả lô: PNG trong suốt hoặc nền trắng / xám).
 - Lưới lối tắt có icon: Khuôn mặt, Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong.
 - **Bản nháp:**
   - Mọi chỉnh sửa tự lưu.
@@ -75,6 +75,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - Nền: giữ nguyên / **ảnh khác** (phóng 1–4×, dịch ngang / dọc) / trong suốt / màu / chuyển màu / làm mờ.
   - Viền (6 kiểu + viền thứ hai) và bóng (lệch, mềm, đổi màu).
   - "Thành sticker" và "Thêm ảnh tách nền" (tách người từ ảnh khác rồi ghép vào).
+  - **Sản phẩm / Nhiều nền:** chủ thể đặt giữa khung vuông (lề 8 %), bóng dưới chân; xem cùng lúc nền trắng / xám / studio / ấm / mát / trong suốt và lưu những nền đã chọn.
   - **Clipboard:** nhấn giữ lên ảnh để copy chủ thể (PNG nền trong suốt) vào clipboard; nút "Dán từ clipboard" tách nền ảnh vừa copy rồi ghép vào.
 - **Xoá phông:** kiểu DSLR (theo độ sâu ảnh) hoặc cổ điển; chạm để đổi điểm nét, 7 kiểu đốm sáng, cọ giữ nét / làm mờ.
 - **Xoá vật thể:** tô lên vật, hoặc chạm để chọn cả vật (MobileSAM), hoặc "Tìm người phía sau" để tự chọn người qua đường; AI lấp lại vùng trống cho liền với nền.
@@ -85,9 +86,11 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - Layer chữ: font, kiểu chữ mẫu, viền, bóng, nền.
   - Layer ảnh, hình khối, 12 sticker vector và sticker của bạn.
   - 7 chế độ hoà trộn, mask cho layer, watermark lặp.
+  - **Sau chủ thể:** chữ / ảnh / hình khối nằm sau người (tự tách nền nếu chưa có).
+  - **Viền sticker:** viền theo đường bao trong suốt của layer ảnh, chỉnh độ rộng và màu.
   - Kéo để dời, chụm để phóng / xoay.
 - **Vẽ:** nét thường, neon, nét đứt, tẩy.
-- **Che:** cọ ô vuông hoặc làm mờ.
+- **Che:** cọ ô vuông hoặc làm mờ; kéo khung chữ nhật để che; "Che mặt tự động" (mọi mặt hoặc trừ mặt lớn nhất).
 
 **Biến dạng:** hoá lỏng, chỉnh dáng theo vùng elip, kéo dài một dải.
 
@@ -166,7 +169,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 795 unit test pass; `lintDebug` không có lỗi.
+- 827 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 
