@@ -257,6 +257,8 @@ fun SettingsScreen(onClose: () -> Unit) {
         Section(stringResource(R.string.home_settings_about_section))
         LumenLogo(64.dp, Modifier.padding(vertical = 8.dp))
         Label(stringResource(R.string.home_settings_version, versionName(context)))
+        // The one-line description that used to sit under the Home header.
+        Label(stringResource(R.string.home_tagline))
         Label(stringResource(R.string.home_settings_offline))
     }
 

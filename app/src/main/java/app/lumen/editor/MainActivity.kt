@@ -32,6 +32,7 @@ import app.lumen.editor.ui.collage.CollageScreen
 import app.lumen.editor.ui.collage.CollageViewModel
 import app.lumen.editor.ui.editor.EditorScreen
 import app.lumen.editor.ui.editor.EditorViewModel
+import app.lumen.editor.ui.home.DraftsScreen
 import app.lumen.editor.ui.home.HomeScreen
 import app.lumen.editor.ui.idphoto.IdPhotoScreen
 import app.lumen.editor.ui.idphoto.IdPhotoViewModel
@@ -44,6 +45,7 @@ import app.lumen.editor.ui.theme.LightColors
 private sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
+    data object Drafts : Screen
     data class Editor(val draftId: String, val tool: String? = null) : Screen
     data class Collage(val draftId: String) : Screen
     data class Batch(val paths: List<String>) : Screen
@@ -56,6 +58,7 @@ private val ScreenSaver = Saver<Screen, List<String>>(
         when (s) {
             Screen.Home -> listOf("home")
             Screen.Settings -> listOf("settings")
+            Screen.Drafts -> listOf("drafts")
             is Screen.Editor -> listOf("editor", s.draftId, s.tool ?: "")
             is Screen.Collage -> listOf("collage", s.draftId)
             is Screen.Batch -> listOf("batch") + s.paths
@@ -65,6 +68,7 @@ private val ScreenSaver = Saver<Screen, List<String>>(
     restore = { l ->
         when (l.firstOrNull()) {
             "settings" -> Screen.Settings
+            "drafts" -> Screen.Drafts
             "editor" -> Screen.Editor(l[1], l.getOrNull(2)?.takeIf { it.isNotEmpty() })
             "collage" -> Screen.Collage(l[1])
             "batch" -> Screen.Batch(l.drop(1))
@@ -183,7 +187,17 @@ private fun AppRoot(store: DraftStore) {
             onOpenCollage = { screen = Screen.Collage(it) },
             onOpenBatch = { screen = Screen.Batch(it) },
             onOpenIdPhoto = { screen = Screen.IdPhoto(it) },
+            onOpenDrafts = { screen = Screen.Drafts },
         )
+        Screen.Drafts -> {
+            BackHandler { screen = Screen.Home }
+            DraftsScreen(
+                store = store,
+                onOpenEditor = { id, tool -> screen = Screen.Editor(id, tool) },
+                onOpenCollage = { screen = Screen.Collage(it) },
+                onClose = { screen = Screen.Home },
+            )
+        }
         Screen.Settings -> {
             BackHandler { screen = Screen.Home }
             SettingsScreen(onClose = { screen = Screen.Home })
