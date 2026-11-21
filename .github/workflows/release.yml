@@ -1,0 +1,143 @@
+# Builds the signed release APK and puts it on a DRAFT GitHub release. Publishing stays manual: review the draft (notes,
+# APK) on GitHub, then press "Publish release" (that is when the tag is created, if it does not exist yet).
+#
+# Triggers:
+# - push a tag `vX.Y.Z` (must match versionName in app/build.gradle.kts);
+# - or run it by hand (Actions → Release draft → Run workflow): the tag is `v<versionName>` on the chosen branch's commit.
+#
+# Repository secrets (Settings → Secrets and variables → Actions), the same values as ~/.gradle/gradle.properties:
+#   LUMEN_KEYSTORE_BASE64   the keystore file, base64-encoded
+#   LUMEN_STORE_PASSWORD, LUMEN_KEY_ALIAS, LUMEN_KEY_PASSWORD
+# Without them the run fails instead of shipping a debug-signed APK (which could not update an installed release).
+name: Release draft
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version and tag
+        id: ver
+        run: |
+          name=$(sed -nE 's/^\s*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          code=$(sed -nE 's/^\s*versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)
+          [ -n "$name" ] && [ -n "$code" ] || { echo "::error::versionName / versionCode not found in app/build.gradle.kts"; exit 1; }
+          tag="v$name"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match versionName $name (expected $tag). Bump the version or fix the tag."
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse to overwrite a published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+        run: |
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          if [ "$draft" = "false" ]; then
+            echo "::error::Release $TAG is already published. Bump versionName/versionCode for a new release."
+            exit 1
+          fi
+
+      - name: Release key
+        env:
+          KEYSTORE_B64: ${{ secrets.LUMEN_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.LUMEN_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.LUMEN_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.LUMEN_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Release key secrets are missing (LUMEN_KEYSTORE_BASE64, LUMEN_STORE_PASSWORD, LUMEN_KEY_ALIAS, LUMEN_KEY_PASSWORD)."
+            exit 1
+          fi
+          ks="$RUNNER_TEMP/lumen-release.jks"
+          echo "$KEYSTORE_B64" | base64 -d > "$ks"
+          # app/build.gradle.kts reads these as Gradle properties (ORG_GRADLE_PROJECT_<name>).
+          {
+            echo "ORG_GRADLE_PROJECT_LUMEN_STORE_FILE=$ks"
+            echo "ORG_GRADLE_PROJECT_LUMEN_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "ORG_GRADLE_PROJECT_LUMEN_KEY_ALIAS=$KEY_ALIAS"
+            echo "ORG_GRADLE_PROJECT_LUMEN_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Test, lint, build
+        run: ./gradlew --console=plain testDebugUnitTest lintDebug assembleRelease
+
+      - name: Check the APK
+        id: apk
+        env:
+          NAME: ${{ steps.ver.outputs.name }}
+          CODE: ${{ steps.ver.outputs.code }}
+        run: |
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          src=app/build/outputs/apk/release/app-release.apk
+          "$bt/aapt2" dump badging "$src" | head -1 | grep -q "versionCode='$CODE' versionName='$NAME'" \
+            || { echo "::error::APK version does not match $NAME ($CODE)"; exit 1; }
+          certs=$("$bt/apksigner" verify --print-certs "$src")
+          echo "$certs" | grep -q "CN=Android Debug" && { echo "::error::APK is debug-signed"; exit 1; }
+          apk="Lumen-$NAME.apk"
+          cp "$src" "$apk"
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          cert=$(echo "$certs" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]+).*/\1/p' | head -1)
+          echo "file=$apk" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "cert=$cert" >> "$GITHUB_OUTPUT"
+          echo "APK $apk  SHA-256 $sha  signer $cert" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          NAME: ${{ steps.ver.outputs.name }}
+          APK: ${{ steps.apk.outputs.file }}
+          SHA: ${{ steps.apk.outputs.sha }}
+          CERT: ${{ steps.apk.outputs.cert }}
+        run: |
+          {
+            echo "Draft built by CI from \`${GITHUB_SHA::7}\`. Edit these notes, then publish."
+            echo
+            echo "## Install"
+            echo
+            echo "Download \`$APK\` and open it on the phone (allow installing unknown apps). Android 10+, 64-bit ARM (arm64-v8a)."
+            echo
+            echo "## Checksum"
+            echo
+            echo "- \`$APK\` SHA-256: \`$SHA\`"
+            echo "- Signing certificate SHA-256: \`$CERT\`"
+          } > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+            gh release edit "$TAG" --draft --target "$GITHUB_SHA" --notes-file notes.md
+          else
+            gh release create "$TAG" "$APK" --draft --target "$GITHUB_SHA" --title "Lumen $NAME" \
+              --notes-file notes.md --generate-notes
+          fi
+          echo "Draft: $(gh release view "$TAG" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/lumen-release.jks"
