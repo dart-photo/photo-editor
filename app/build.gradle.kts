@@ -13,7 +13,7 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = 2
-        versionName = "0.2.0"
+        versionName = "0.1.1"
         // 64-bit ARM only: ONNX Runtime adds 26–45 MB per ABI, and nearly every current phone (and the Apple-silicon emulator) is arm64.
         ndk {
             abiFilters += listOf("arm64-v8a")
