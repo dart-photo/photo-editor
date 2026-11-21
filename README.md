@@ -32,9 +32,9 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 **Chân dung**
 - **Khuôn mặt:** mở công cụ là app tự nhận diện mặt; nhiều mặt thì chọn từng mặt hoặc "Áp cho tất cả".
   - Tự động: một thanh làm đẹp.
-  - Da: làm mịn, đều màu, tông da, kết cấu, 6 preset da.
+  - Da: làm mịn, đều màu, tông da, kết cấu, 6 preset da, giảm bóng dầu một chạm.
   - Mụn & nếp: xoá mụn / nốt ruồi tự động, rãnh cười, nếp quanh miệng, nếp nhăn, cọ che khuyết điểm.
-  - Mắt & răng: sáng mắt, quầng thâm, trắng răng.
+  - Mắt & răng: sáng mắt, quầng thâm, trắng răng, sửa mắt đỏ một chạm.
   - Dáng mặt: thon mặt, xương hàm, cằm, trán, mắt to, khoảng cách mắt, mũi, miệng, chân tóc.
   - Che mặt.
 - **Trang điểm** theo từng mặt:
@@ -74,7 +74,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - "Thành sticker" và "Thêm ảnh tách nền" (tách người từ ảnh khác rồi ghép vào).
   - **Clipboard:** nhấn giữ lên ảnh để copy chủ thể (PNG nền trong suốt) vào clipboard; nút "Dán từ clipboard" tách nền ảnh vừa copy rồi ghép vào.
 - **Xoá phông:** kiểu DSLR (theo độ sâu ảnh) hoặc cổ điển; chạm để đổi điểm nét, 7 kiểu đốm sáng, cọ giữ nét / làm mờ.
-- **Xoá vật thể:** tô lên vật, AI lấp lại vùng trống cho liền với nền.
+- **Xoá vật thể:** tô lên vật, hoặc chạm để chọn cả vật (MobileSAM), hoặc "Tìm người phía sau" để tự chọn người qua đường; AI lấp lại vùng trống cho liền với nền.
 - **Sao chép / vá.**
 
 **Chữ & vẽ**
@@ -163,7 +163,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 686 unit test pass; `lintDebug` không có lỗi.
+- 705 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 
