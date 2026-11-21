@@ -36,6 +36,8 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.DynamicFeed
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.ViewDay
+import androidx.compose.material.icons.outlined.Slideshow
+import app.lumen.editor.ui.slideshow.SlideshowViewModel
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Icon
@@ -93,6 +95,7 @@ fun HomeScreen(
     onOpenBatch: (List<String>) -> Unit = {},
     onOpenIdPhoto: (String) -> Unit = {},
     onOpenDrafts: () -> Unit = {},
+    onOpenSlideshow: (List<String>) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -236,6 +239,24 @@ fun HomeScreen(
         }
     }
 
+    // Slideshow (13 E4): photos are copied in like batch sources (the orphan clean-up removes them later).
+    val pickSlides = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(SlideshowViewModel.MAX_PHOTOS)) { uris ->
+        if (uris.size < SlideshowViewModel.MIN_PHOTOS) {
+            if (uris.isNotEmpty()) Toast.makeText(context, Strings.t(R.string.slide_pick_range), Toast.LENGTH_SHORT).show()
+            return@rememberLauncherForActivityResult
+        }
+        importing = true
+        scope.launch {
+            try {
+                val paths = uris.take(SlideshowViewModel.MAX_PHOTOS).mapNotNull { runCatching { store.importSource(it) }.getOrNull() }
+                if (paths.size < SlideshowViewModel.MIN_PHOTOS) Toast.makeText(context, Strings.t(R.string.home_import_none), Toast.LENGTH_LONG).show()
+                else onOpenSlideshow(paths)
+            } finally {
+                importing = false
+            }
+        }
+    }
+
     val images = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     val run: (HomeAction) -> Unit = { action ->
         when (action) {
@@ -248,6 +269,7 @@ fun HomeScreen(
             HomeAction.IdPhoto -> pickIdPhoto.launch(images)
             HomeAction.Meme -> pickMeme.launch(images)
             HomeAction.Screenshots -> pickShots.launch(images)
+            HomeAction.Slideshow -> pickSlides.launch(images)
         }
     }
 
@@ -415,6 +437,7 @@ private fun entryIcon(id: String): ImageVector = when (id) {
     "batch" -> Icons.Outlined.DynamicFeed
     "meme" -> Icons.Outlined.EmojiEmotions
     "screenshots" -> Icons.Outlined.ViewDay
+    "slideshow" -> Icons.Outlined.Slideshow
     else -> toolIcon(id)
 }
 

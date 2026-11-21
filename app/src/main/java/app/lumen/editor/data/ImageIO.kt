@@ -136,21 +136,26 @@ object ImageIO {
     suspend fun saveBytesToGallery(context: Context, bytes: ByteArray, name: String, mime: String, extension: String): Uri =
         withContext(Dispatchers.IO) { insert(context, "$name.$extension", mime) { it.write(bytes) } }
 
-    /** MediaStore insert into Pictures/Lumen, pending until [write] has finished; the entry is removed if it fails. */
-    private fun insert(context: Context, displayName: String, mime: String, write: (java.io.OutputStream) -> Unit): Uri {
+    /** Copies a finished file (slideshow GIF or MP4, 13 E4) into Pictures/Lumen, or Movies/Lumen when [video]. */
+    suspend fun saveFileToGallery(context: Context, file: File, name: String, mime: String, extension: String, video: Boolean): Uri =
+        withContext(Dispatchers.IO) { insert(context, "$name.$extension", mime, video) { out -> file.inputStream().use { it.copyTo(out) } } }
+
+    /** MediaStore insert into Pictures/Lumen (Movies/Lumen for [video]), pending until [write] has finished; the entry is removed if it fails. */
+    private fun insert(context: Context, displayName: String, mime: String, video: Boolean = false, write: (java.io.OutputStream) -> Unit): Uri {
         val resolver = context.contentResolver
+        // The MediaColumns keys are shared by the image and video tables.
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
-            put(MediaStore.Images.Media.MIME_TYPE, mime)
-            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Lumen")
-            put(MediaStore.Images.Media.IS_PENDING, 1)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "${if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES}/Lumen")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val collection = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val uri = resolver.insert(collection, values) ?: error("MediaStore insert failed")
         try {
             resolver.openOutputStream(uri)?.use(write) ?: error("Cannot open output for $uri")
             values.clear()
-            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
         } catch (e: Exception) {
             resolver.delete(uri, null, null)

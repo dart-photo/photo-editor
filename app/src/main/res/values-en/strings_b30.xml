@@ -11,4 +11,25 @@
     <string name="size_result">Output: %1$d × %2$d px</string>
     <string name="size_max_kb">Maximum file size (KB)</string>
     <string name="size_saved">Saved %1$d × %2$d px, %3$d KB</string>
+    <string name="slide_home">Slideshow (video, GIF)</string>
+    <string name="slide_title">Slideshow</string>
+    <string name="slide_fade">Fade</string>
+    <string name="slide_slide">Slide</string>
+    <string name="slide_kenburns">Ken Burns zoom</string>
+    <string name="slide_format">Format</string>
+    <string name="slide_mp4">MP4 video</string>
+    <string name="slide_transition">Transition</string>
+    <string name="slide_seconds">Per photo: %1$s s</string>
+    <string name="slide_ratio">Ratio</string>
+    <string name="slide_size">Resolution</string>
+    <string name="slide_dither">Dithering</string>
+    <string name="slide_total">Total length: %1$s s</string>
+    <string name="slide_exporting">Creating… %1$d%%</string>
+    <string name="slide_saved">Slideshow saved, %1$d × %2$d</string>
+    <string name="slide_failed">Could not create the slideshow: %1$s</string>
+    <string name="slide_photo_cd">Photo %1$d</string>
+    <string name="slide_remove">Remove</string>
+    <string name="slide_earlier">‹ Earlier</string>
+    <string name="slide_later">Later ›</string>
+    <string name="slide_pick_range">Pick 2 to 20 photos</string>
 </resources>

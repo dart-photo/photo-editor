@@ -23,6 +23,9 @@ sealed interface HomeAction {
 
     /** Pick 2–9 screenshots, then open the collage in vertical stitch with trimming on (13 E2). */
     data object Screenshots : HomeAction
+
+    /** Pick 2–20 photos, then open the slideshow screen (MP4 / GIF, 13 E4). */
+    data object Slideshow : HomeAction
 }
 
 /** One Home hero card or tool-row icon; [id] is the stable lazy-list key. */
@@ -50,6 +53,7 @@ val HOME_TOOL_ROW: List<HomeEntry> = listOf(
 ).map { (tool, label) -> HomeEntry(tool, label, HomeAction.EditorTool(tool)) } + listOf(
     HomeEntry("meme", R.string.home_tool_meme, HomeAction.Meme),
     HomeEntry("screenshots", R.string.shot_home, HomeAction.Screenshots),
+    HomeEntry("slideshow", R.string.slide_home, HomeAction.Slideshow),
 )
 
 /** How many drafts the Home "recent" row shows; the rest are on the Drafts screen. */

@@ -11,4 +11,25 @@
     <string name="size_result">Ảnh ra: %1$d × %2$d px</string>
     <string name="size_max_kb">Dung lượng tối đa (KB)</string>
     <string name="size_saved">Đã lưu %1$d × %2$d px, %3$d KB</string>
+    <string name="slide_home">Trình chiếu (video, GIF)</string>
+    <string name="slide_title">Trình chiếu</string>
+    <string name="slide_fade">Mờ dần</string>
+    <string name="slide_slide">Trượt</string>
+    <string name="slide_kenburns">Zoom Ken Burns</string>
+    <string name="slide_format">Định dạng</string>
+    <string name="slide_mp4">Video MP4</string>
+    <string name="slide_transition">Chuyển cảnh</string>
+    <string name="slide_seconds">Mỗi ảnh: %1$s giây</string>
+    <string name="slide_ratio">Tỉ lệ</string>
+    <string name="slide_size">Độ phân giải</string>
+    <string name="slide_dither">Khuếch tán màu (dithering)</string>
+    <string name="slide_total">Tổng thời lượng: %1$s giây</string>
+    <string name="slide_exporting">Đang tạo… %1$d%%</string>
+    <string name="slide_saved">Đã lưu trình chiếu %1$d × %2$d</string>
+    <string name="slide_failed">Không tạo được trình chiếu: %1$s</string>
+    <string name="slide_photo_cd">Ảnh %1$d</string>
+    <string name="slide_remove">Bỏ ảnh</string>
+    <string name="slide_earlier">‹ Lên trước</string>
+    <string name="slide_later">Ra sau ›</string>
+    <string name="slide_pick_range">Chọn từ 2 đến 20 ảnh</string>
 </resources>

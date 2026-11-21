@@ -39,6 +39,8 @@ import app.lumen.editor.ui.idphoto.IdPhotoViewModel
 import app.lumen.editor.ui.batch.BatchScreen
 import app.lumen.editor.ui.batch.BatchViewModel
 import app.lumen.editor.ui.settings.SettingsScreen
+import app.lumen.editor.ui.slideshow.SlideshowScreen
+import app.lumen.editor.ui.slideshow.SlideshowViewModel
 import app.lumen.editor.ui.theme.DarkColors
 import app.lumen.editor.ui.theme.LightColors
 
@@ -50,6 +52,7 @@ private sealed interface Screen {
     data class Collage(val draftId: String) : Screen
     data class Batch(val paths: List<String>) : Screen
     data class IdPhoto(val path: String) : Screen
+    data class Slideshow(val paths: List<String>) : Screen
 }
 
 /** Screen <-> a list of strings: kind first, then the screen's arguments. */
@@ -63,6 +66,7 @@ private val ScreenSaver = Saver<Screen, List<String>>(
             is Screen.Collage -> listOf("collage", s.draftId)
             is Screen.Batch -> listOf("batch") + s.paths
             is Screen.IdPhoto -> listOf("idphoto", s.path)
+            is Screen.Slideshow -> listOf("slideshow") + s.paths
         }
     },
     restore = { l ->
@@ -73,6 +77,7 @@ private val ScreenSaver = Saver<Screen, List<String>>(
             "collage" -> Screen.Collage(l[1])
             "batch" -> Screen.Batch(l.drop(1))
             "idphoto" -> Screen.IdPhoto(l[1])
+            "slideshow" -> Screen.Slideshow(l.drop(1))
             else -> Screen.Home
         }
     },
@@ -188,6 +193,7 @@ private fun AppRoot(store: DraftStore) {
             onOpenBatch = { screen = Screen.Batch(it) },
             onOpenIdPhoto = { screen = Screen.IdPhoto(it) },
             onOpenDrafts = { screen = Screen.Drafts },
+            onOpenSlideshow = { screen = Screen.Slideshow(it) },
         )
         Screen.Drafts -> {
             BackHandler { screen = Screen.Home }
@@ -216,6 +222,10 @@ private fun AppRoot(store: DraftStore) {
             val app = LocalContext.current.applicationContext as LumenApp
             val vm = viewModel { IdPhotoViewModel(s.path, app.models, app.modelStore, app.faceDetector, app.modelDownloads) }
             IdPhotoScreen(vm, onClose = { screen = Screen.Home })
+        }
+        is Screen.Slideshow -> ScreenScope(s) {
+            val vm = viewModel { SlideshowViewModel(s.paths) }
+            SlideshowScreen(vm, onClose = { screen = Screen.Home })
         }
         is Screen.Collage -> ScreenScope(s) {
             val vm = viewModel { CollageViewModel(store, s.draftId) }
