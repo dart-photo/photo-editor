@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import androidx.core.graphics.withClip
 import app.lumen.editor.model.CellImage
 import app.lumen.editor.model.CollageMode
 import app.lumen.editor.model.CollageState
@@ -321,15 +322,14 @@ object CollageRenderer {
             if (rect.width() <= 0f || rect.height() <= 0f) continue
             val bitmap = bitmaps.getOrNull(slot)
             val image = state.images.getOrNull(slot)
-            canvas.save()
-            canvas.clipRect(rect)
-            if (bitmap != null && image != null) {
-                val (ow, oh) = orientedSize(bitmap, image)
-                drawOriented(canvas, bitmap, imageRect(rect, ow, oh, image), image)
-            } else {
-                canvas.drawColor(0xFF2A2A2E.toInt())
+            canvas.withClip(rect) {
+                if (bitmap != null && image != null) {
+                    val (ow, oh) = orientedSize(bitmap, image)
+                    drawOriented(this, bitmap, imageRect(rect, ow, oh, image), image)
+                } else {
+                    drawColor(0xFF2A2A2E.toInt())
+                }
             }
-            canvas.restore()
             if (slot == selected) {
                 selectPaint.color = 0xFFF4B860.toInt()
                 selectPaint.strokeWidth = max(3f, side * 0.006f)
