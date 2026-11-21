@@ -123,7 +123,11 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
     }
 
     /** Switches meme template; captions restart from the new template's defaults (undo brings the old ones back). */
-    fun setMemeTemplate(id: String) = applyStep { it.copy(memeTemplate = id, memeCaptions = MemeLayouts.captionsFor(emptyList(), memeDefaults(id))) }
+    fun setMemeTemplate(id: String) = applyStep {
+        // Tapping the current template again must not wipe the typed captions.
+        if (it.memeTemplate == id && it.memeCaptions.isNotEmpty()) return@applyStep it
+        it.copy(memeTemplate = id, memeCaptions = MemeLayouts.captionsFor(emptyList(), memeDefaults(id)))
+    }
 
     /** Live caption edit; call [commit] when the edit is finished. */
     fun updateCaption(index: Int, transform: (MemeCaption) -> MemeCaption) = update { s ->
