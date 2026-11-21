@@ -16,6 +16,10 @@ import app.lumen.editor.collage.CollageRenderer
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.collage.Divider
 import app.lumen.editor.collage.FreeLayout
+import app.lumen.editor.collage.MemeLayouts
+import app.lumen.editor.R
+import app.lumen.editor.model.MemeCaption
+import app.lumen.editor.ui.i18n.Strings
 import app.lumen.editor.collage.PolyLayouts
 import app.lumen.editor.collage.TemplateRanking
 import app.lumen.editor.model.CollageMode
@@ -98,7 +102,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
     fun transformSlot(slot: Int, panX: Float, panY: Float, zoom: Float, cellW: Float, cellH: Float) {
         val bmp = bitmaps.getOrNull(slot) ?: return
         update { s ->
-            if (s.mode != CollageMode.Grid) return@update s     // stitch/free cells show the whole photo, nothing to pan
+            if (s.mode != CollageMode.Grid && s.mode != CollageMode.Meme) return@update s     // stitch/free cells show the whole photo, nothing to pan
             val img = s.images[slot]
             val moved = img.copy(zoom = img.zoom * zoom, offsetX = img.offsetX + panX / cellW, offsetY = img.offsetY + panY / cellH)
             val (ow, oh) = CollageRenderer.orientedSize(bmp, img)
@@ -110,8 +114,25 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
     fun setMode(mode: CollageMode) = applyStep { s ->
         // First visit to Free: photos still sit at the defaults, so spread them out.
         val untouched = s.images.all { it.cx == 0.5f && it.cy == 0.5f && it.size == 0.45f && it.rotation == 0f }
-        if (mode == CollageMode.Free && untouched) s.copy(mode = mode, images = FreeLayout.arrange(s.images, s.aspect)) else s.copy(mode = mode)
+        when {
+            mode == CollageMode.Free && untouched -> s.copy(mode = mode, images = FreeLayout.arrange(s.images, s.aspect))
+            // Fill any missing captions with this template's localised defaults; typed ones are kept.
+            mode == CollageMode.Meme -> s.copy(mode = mode, memeCaptions = MemeLayouts.captionsFor(s.memeCaptions, memeDefaults(s.memeTemplate)))
+            else -> s.copy(mode = mode)
+        }
     }
+
+    /** Switches meme template; captions restart from the new template's defaults (undo brings the old ones back). */
+    fun setMemeTemplate(id: String) = applyStep { it.copy(memeTemplate = id, memeCaptions = MemeLayouts.captionsFor(emptyList(), memeDefaults(id))) }
+
+    /** Live caption edit; call [commit] when the edit is finished. */
+    fun updateCaption(index: Int, transform: (MemeCaption) -> MemeCaption) = update { s ->
+        val caps = MemeLayouts.captionsFor(s.memeCaptions, memeDefaults(s.memeTemplate))
+        if (index !in caps.indices) return@update s
+        s.copy(memeCaptions = caps.toMutableList().also { it[index] = transform(it[index]) })
+    }
+
+    private fun memeDefaults(id: String): List<String> = (MEME_DEFAULTS[id] ?: MEME_DEFAULTS.getValue("meme_classic")).map { Strings.t(it) }
 
     /** Free mode: scatter the photos again from a clean grid. */
     fun rearrangeFree() = applyStep { it.copy(images = FreeLayout.arrange(it.images, it.aspect)) }
@@ -210,13 +231,15 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
             rects = plan.cells.mapIndexed { i, c -> i to RectF(c.left.toFloat(), c.top.toFloat(), c.right.toFloat(), c.bottom.toFloat()) }.toMap()
         } else {
             if (s.aspect >= 1f) { w = longSide; h = (longSide / s.aspect).toInt() } else { h = longSide; w = (longSide * s.aspect).toInt() }
-            rects = CollageRenderer.slotRects(s, bitmaps, w.toFloat(), h.toFloat()).toMap()
+            // Meme cells can repeat a photo; decode it for its largest cell.
+            rects = CollageRenderer.slotRects(s, bitmaps, w.toFloat(), h.toFloat())
+                .groupBy({ it.first }, { it.second }).mapValues { (_, list) -> list.maxBy { it.width() * it.height() } }
         }
         val full = coroutineScope {
             s.images.mapIndexed { slot, img ->
                 async {
                     val r = rects[slot] ?: return@async null
-                    val zoom = if (s.mode == CollageMode.Grid) img.zoom * 1.25f else 1f
+                    val zoom = if (s.mode == CollageMode.Grid || s.mode == CollageMode.Meme) img.zoom * 1.25f else 1f
                     val need = ceil(max(r.width(), r.height()) * zoom).toInt().coerceIn(256, 6000)
                     runCatching { ImageIO.decode(img.source, need) }.getOrNull()
                 }
@@ -257,5 +280,16 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         const val EXPORT_LONG_SIDE = 3000
         const val STITCH_MAX_CROSS_SIDE = 4000
         const val STITCH_MAX_PIXELS = 50_000_000L
+
+        /** Default caption text per meme template box, in box order. */
+        val MEME_DEFAULTS: Map<String, List<Int>> = mapOf(
+            "meme_classic" to listOf(R.string.meme_def_top, R.string.meme_def_bottom),
+            "meme_caption" to listOf(R.string.meme_def_caption),
+            "meme_poster" to listOf(R.string.meme_def_poster_title, R.string.meme_def_poster_sub),
+            "meme_choice" to listOf(R.string.meme_def_choice_no, R.string.meme_def_choice_yes),
+            "meme_compare" to listOf(R.string.meme_def_expect, R.string.meme_def_reality),
+            "meme_four" to listOf(R.string.meme_def_four_1, R.string.meme_def_four_2, R.string.meme_def_four_3, R.string.meme_def_four_4),
+            "meme_buttons" to listOf(R.string.meme_def_button_1, R.string.meme_def_button_2),
+        )
     }
 }

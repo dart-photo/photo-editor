@@ -8,9 +8,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import app.lumen.editor.model.CellImage
 import app.lumen.editor.model.CollageMode
 import app.lumen.editor.model.CollageState
+import app.lumen.editor.model.MemeCaption
 import kotlin.math.max
 import kotlin.math.min
 
@@ -180,6 +182,7 @@ object CollageRenderer {
             return cellRects(state, width, height)
         }
         if (state.mode == CollageMode.Free) return state.images.indices.map { i -> i to freeRect(state, i, aspectOf(state, bitmaps, i), width, height) }
+        if (state.mode == CollageMode.Meme) return memeCells(state, width, height)
         val vertical = state.mode == CollageMode.StitchVertical
         val r = stitchLayout(state, slotSizes(state, bitmaps), (if (vertical) width else height).toInt().coerceAtLeast(1))
         if (r.width <= 0 || r.height <= 0) return emptyList()
@@ -193,6 +196,11 @@ object CollageRenderer {
         // Compose's Canvas does not clip to its bounds, so drawColor would flood the whole window.
         val outer = canvas.save()
         canvas.clipRect(0f, 0f, width, height)
+        if (state.mode == CollageMode.Meme) {
+            drawMeme(canvas, width, height, state, bitmaps, selected)
+            canvas.restoreToCount(outer)
+            return
+        }
         drawBackground(canvas, width, height, state, bitmaps)
         if (state.mode == CollageMode.Free) {
             drawFree(canvas, width, height, state, bitmaps, selected)
@@ -267,6 +275,109 @@ object CollageRenderer {
                 selectPaint.color = 0xFFF4B860.toInt()
                 selectPaint.strokeWidth = max(3f, side * 0.006f)
                 canvas.drawPath(path, selectPaint)
+            }
+        }
+    }
+
+    /** Meme template for the canvas size; geometry depends on the aspect only. */
+    fun memeLayout(state: CollageState, width: Float, height: Float): MemeLayout =
+        MemeLayouts.compute(state.memeTemplate, if (height > 0f) width / height else 1f)
+
+    private fun px(r: MemeRect, width: Float, height: Float) = RectF(r.left * width, r.top * height, r.right * width, r.bottom * height)
+
+    /** Meme photo cells in canvas pixels, paired with the image slot each one shows (cells reuse photos when there are fewer). */
+    fun memeCells(state: CollageState, width: Float, height: Float): List<Pair<Int, RectF>> {
+        val n = state.images.size
+        if (n == 0) return emptyList()
+        return memeLayout(state, width, height).photos.mapIndexed { i, r -> MemeLayouts.slotFor(i, n) to px(r, width, height) }
+    }
+
+    /** Meme caption boxes in canvas pixels, in caption order. */
+    fun memeBoxes(state: CollageState, width: Float, height: Float): List<RectF> =
+        memeLayout(state, width, height).boxes.map { px(it.rect, width, height) }
+
+    private fun drawMeme(canvas: Canvas, width: Float, height: Float, state: CollageState, bitmaps: List<Bitmap?>, selected: Int?) {
+        val layout = memeLayout(state, width, height)
+        val side = min(width, height)
+        canvas.drawColor(layout.background.toInt())
+        // Fresh paints: export runs on a background thread while the preview may be drawing.
+        val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (shape in layout.shapes) {
+            val r = px(shape.rect, width, height)
+            val corner = shape.corner * side
+            if (shape.fill != 0L) {
+                shapePaint.style = Paint.Style.FILL
+                shapePaint.color = shape.fill.toInt()
+                canvas.drawRoundRect(r, corner, corner, shapePaint)
+            }
+            if (shape.stroke != 0L && shape.strokeWidth > 0f) {
+                shapePaint.style = Paint.Style.STROKE
+                shapePaint.strokeWidth = shape.strokeWidth * side
+                shapePaint.color = shape.stroke.toInt()
+                canvas.drawRoundRect(r, corner, corner, shapePaint)
+            }
+        }
+        for ((slot, rect) in memeCells(state, width, height)) {
+            if (rect.width() <= 0f || rect.height() <= 0f) continue
+            val bitmap = bitmaps.getOrNull(slot)
+            val image = state.images.getOrNull(slot)
+            canvas.save()
+            canvas.clipRect(rect)
+            if (bitmap != null && image != null) {
+                val (ow, oh) = orientedSize(bitmap, image)
+                drawOriented(canvas, bitmap, imageRect(rect, ow, oh, image), image)
+            } else {
+                canvas.drawColor(0xFF2A2A2E.toInt())
+            }
+            canvas.restore()
+            if (slot == selected) {
+                selectPaint.color = 0xFFF4B860.toInt()
+                selectPaint.strokeWidth = max(3f, side * 0.006f)
+                canvas.drawRect(rect, selectPaint)
+            }
+        }
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+        layout.boxes.forEachIndexed { i, box ->
+            drawCaption(canvas, textPaint, px(box.rect, width, height), state.memeCaptions.getOrNull(i) ?: MemeCaption(), box.style, side)
+        }
+    }
+
+    private const val OUTLINE = 0.16f    // outline width / font size
+
+    /** Auto-fits and draws one caption: outline stroke first, fill on top, so the outline never covers the letters. */
+    private fun drawCaption(canvas: Canvas, paint: Paint, box: RectF, caption: MemeCaption, style: MemeStyle, side: Float) {
+        val text = MemeLayouts.displayText(caption.text, style)
+        if (text.isBlank() || box.width() <= 0f || box.height() <= 0f) return
+        val look = MemeLayouts.resolve(caption, style)
+        paint.typeface = if (style.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        paint.textAlign = Paint.Align.LEFT
+        paint.style = Paint.Style.FILL
+        val outline = if (look.outline) OUTLINE else 0f
+        paint.textSize = 100f
+        val fm100 = paint.fontMetrics
+        // Line pitch from the font's own ascent and descent, which leaves room for stacked Vietnamese accents.
+        val lineHeight = (fm100.descent - fm100.ascent) / 100f + outline
+        val measure = { s: String, size: Float -> paint.textSize = size; paint.measureText(s) + size * outline }
+        val fit = MemeText.fit(text, box.width(), box.height(), look.maxSize * side, side * 0.012f, lineHeight, measure)
+        paint.textSize = fit.size
+        val ascent = paint.fontMetrics.ascent
+        val pitch = fit.size * lineHeight
+        val top = box.top + (box.height() - pitch * fit.lines.size) * style.vAlign.coerceIn(0f, 1f) + fit.size * outline / 2f
+        val passes = if (look.outline) listOf(true, false) else listOf(false)
+        for (stroke in passes) {
+            if (stroke) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = fit.size * outline
+                paint.strokeJoin = Paint.Join.ROUND
+                paint.color = style.outlineColor.toInt()
+            } else {
+                paint.style = Paint.Style.FILL
+                paint.color = look.color.toInt()
+            }
+            fit.lines.forEachIndexed { li, line ->
+                val w = paint.measureText(line)
+                val x = if (style.align == MemeAlign.Center) box.centerX() - w / 2f else box.left + fit.size * outline / 2f
+                canvas.drawText(line, x, top + li * pitch - ascent, paint)
             }
         }
     }

@@ -23,6 +23,8 @@ data class MemeStyle(
     val align: MemeAlign,
     val maxSize: Float,
     val outlineColor: Long = 0xFF000000,
+    /** Where the text block sits in its box: 0 = top, 0.5 = middle, 1 = bottom. */
+    val vAlign: Float = 0.5f,
 )
 
 data class MemeBox(val rect: MemeRect, val style: MemeStyle)
@@ -44,7 +46,7 @@ object MemeLayouts {
     private const val GAP = 0.008f      // separator line, shorter-side units
     private const val PAD = 0.03f
 
-    private fun impact(maxSize: Float) = MemeStyle(WHITE, outline = true, uppercase = true, bold = true, align = MemeAlign.Center, maxSize = maxSize)
+    private fun impact(maxSize: Float, vAlign: Float) = MemeStyle(WHITE, outline = true, uppercase = true, bold = true, align = MemeAlign.Center, maxSize = maxSize, vAlign = vAlign)
 
     fun compute(id: String, aspect: Float): MemeLayout {
         val a = if (aspect > 0f) aspect else 1f
@@ -95,7 +97,7 @@ object MemeLayouts {
                 } else {
                     listOf(MemeRect(0f, 0f, 1f, 0.5f - fy(GAP) / 2f), MemeRect(0f, 0.5f + fy(GAP) / 2f, 1f, 1f))
                 }
-                MemeLayout(WHITE, photos, photos.map { p -> MemeBox(MemeRect(p.left + fx(PAD), p.top + fy(PAD), p.right - fx(PAD), p.top + p.height * 0.22f), impact(0.09f)) })
+                MemeLayout(WHITE, photos, photos.map { p -> MemeBox(MemeRect(p.left + fx(PAD), p.top + fy(PAD), p.right - fx(PAD), p.top + p.height * 0.22f), impact(0.09f, 0f)) })
             }
             "meme_four" -> {
                 val hx = fx(GAP) / 2f
@@ -104,7 +106,7 @@ object MemeLayouts {
                     MemeRect(0f, 0f, 0.5f - hx, 0.5f - hy), MemeRect(0.5f + hx, 0f, 1f, 0.5f - hy),
                     MemeRect(0f, 0.5f + hy, 0.5f - hx, 1f), MemeRect(0.5f + hx, 0.5f + hy, 1f, 1f),
                 )
-                MemeLayout(WHITE, photos, photos.map { p -> MemeBox(MemeRect(p.left + fx(0.02f), p.bottom - p.height * 0.28f, p.right - fx(0.02f), p.bottom - fy(0.02f)), impact(0.065f)) })
+                MemeLayout(WHITE, photos, photos.map { p -> MemeBox(MemeRect(p.left + fx(0.02f), p.bottom - p.height * 0.28f, p.right - fx(0.02f), p.bottom - fy(0.02f)), impact(0.065f, 1f)) })
             }
             "meme_buttons" -> {
                 val band = fy(0.42f).coerceIn(0.25f, 0.5f)
@@ -125,8 +127,8 @@ object MemeLayouts {
                 BLACK,
                 photos = listOf(MemeRect(0f, 0f, 1f, 1f)),
                 boxes = listOf(
-                    MemeBox(MemeRect(fx(PAD), fy(PAD), 1f - fx(PAD), 0.22f), impact(0.12f)),
-                    MemeBox(MemeRect(fx(PAD), 0.78f, 1f - fx(PAD), 1f - fy(PAD)), impact(0.12f)),
+                    MemeBox(MemeRect(fx(PAD), fy(PAD), 1f - fx(PAD), 0.22f), impact(0.12f, 0f)),
+                    MemeBox(MemeRect(fx(PAD), 0.78f, 1f - fx(PAD), 1f - fy(PAD)), impact(0.12f, 1f)),
                 ),
             )
         }

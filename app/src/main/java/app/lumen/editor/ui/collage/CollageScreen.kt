@@ -96,12 +96,20 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.MutableState
 import app.lumen.editor.ui.editor.LabeledSlider
+import app.lumen.editor.collage.MemeAlign
+import app.lumen.editor.collage.MemeLayout
+import app.lumen.editor.collage.MemeLayouts
+import app.lumen.editor.model.MemeCaption
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
 
 private enum class CollageTool(val label: Int) { Layout(R.string.collage_tool_layout), Ratio(R.string.collage_tool_ratio), Border(R.string.collage_tool_border), Photo(R.string.collage_tool_photo) }
 
-private val MODES = listOf(CollageMode.Grid to R.string.collage_mode_grid, CollageMode.StitchVertical to R.string.collage_mode_stitch_v, CollageMode.StitchHorizontal to R.string.collage_mode_stitch_h, CollageMode.Free to R.string.collage_mode_free)
+private val MODES = listOf(CollageMode.Grid to R.string.collage_mode_grid, CollageMode.StitchVertical to R.string.collage_mode_stitch_v, CollageMode.StitchHorizontal to R.string.collage_mode_stitch_h, CollageMode.Free to R.string.collage_mode_free, CollageMode.Meme to R.string.meme_mode)
 private val RATIOS = listOf(1 to 1, 4 to 5, 3 to 4, 9 to 16, 16 to 9, 3 to 2)
 private val EXPORT_SIZES = listOf(SizeOption("2000", 2000), SizeOption("3000", 3000), SizeOption("4000", 4000), SizeOption("6000", 6000))
 private val BACKGROUND_KINDS = listOf("color" to R.string.collage_bg_color, "gradient" to R.string.collage_bg_gradient, "blur" to R.string.collage_bg_blur)
@@ -120,7 +128,11 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
     val state = vm.state
     val stitch = state != null && (state.mode == CollageMode.StitchVertical || state.mode == CollageMode.StitchHorizontal)
     val free = state != null && state.mode == CollageMode.Free
-    val activeTool = if (stitch && tool == CollageTool.Ratio) CollageTool.Layout else tool
+    val meme = state != null && state.mode == CollageMode.Meme
+    var editCaption by remember { mutableStateOf<Int?>(null) }
+    // Meme templates set their own gaps and colours, so the border tab does not apply there.
+    val hiddenTool = when { stitch -> CollageTool.Ratio; meme -> CollageTool.Border; else -> null }
+    val activeTool = if (tool == hiddenTool) CollageTool.Layout else tool
 
     val replacePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val slot = vm.selected
@@ -165,6 +177,10 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
         }
     }
 
+    editCaption?.let { i ->
+        if (state != null && meme && i in CollageRenderer.memeLayout(state, state.aspect, 1f).boxes.indices) MemeCaptionDialog(i, state, vm) { editCaption = null }
+    }
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = ::close, modifier = Modifier.semantics { contentDescription = doneCd }) { Text(stringResource(R.string.collage_done)) }
@@ -179,7 +195,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                 CircularProgressIndicator()
             } else {
                 when (state.mode) {
-                    CollageMode.Grid, CollageMode.Free, CollageMode.Meme -> CollageCanvas(state, vm, dragTarget, Modifier.aspectRatio(state.aspect))
+                    CollageMode.Grid, CollageMode.Free, CollageMode.Meme -> CollageCanvas(state, vm, dragTarget, Modifier.aspectRatio(state.aspect)) { box -> vm.selected = null; editCaption = box }
                     // The strip is as long as it needs to be; the preview scrolls along it.
                     CollageMode.StitchVertical -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         CollageCanvas(state, vm, dragTarget, Modifier.fillMaxWidth().aspectRatio(CollageRenderer.stitchAspect(state, vm.bitmaps)))
@@ -215,6 +231,13 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                         } else if (state.mode == CollageMode.Grid) {
                             Spacer(Modifier.size(8.dp))
                             LayoutPicker(state, vm, suggested)
+                        } else if (meme) {
+                            Spacer(Modifier.size(8.dp))
+                            MemePicker(state, vm)
+                            Text(
+                                stringResource(R.string.meme_hint), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f), modifier = Modifier.padding(16.dp, 8.dp),
+                            )
                         }
                     }
                     CollageTool.Ratio -> LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -315,8 +338,8 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
         }
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            // The ratio is decided by the photos in stitch modes, so that tab goes away.
-            CollageTool.entries.filter { !(stitch && it == CollageTool.Ratio) }.forEach { t ->
+            // The ratio is decided by the photos in stitch modes, so that tab goes away (and borders in meme mode).
+            CollageTool.entries.filter { it != hiddenTool }.forEach { t ->
                 Text(
                     stringResource(t.label),
                     color = if (t == activeTool) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
@@ -337,7 +360,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
  * resize cells; otherwise → select the cell under the finger and pan/zoom its photo.
  */
 @Composable
-private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget: MutableState<Int?>, modifier: Modifier) {
+private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget: MutableState<Int?>, modifier: Modifier, onCaptionTap: (Int) -> Unit = {}) {
     val current by rememberUpdatedState(state)
     val handleRadius = with(LocalDensity.current) { 10.dp.toPx() }
     val hitRadius = with(LocalDensity.current) { 28.dp.toPx() }
@@ -373,6 +396,20 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
                     }
                     if (moved) vm.commit()
                     return@awaitEachGesture
+                }
+                if (s.mode == CollageMode.Meme) {
+                    val box = MemeLayouts.boxAt(CollageRenderer.memeLayout(s, w, h), down.position.x / w, down.position.y / h)
+                    if (box != null) {
+                        // Only a tap edits a caption, so a stray drag over the text does nothing.
+                        var moved = false
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                            if (!change.pressed) break
+                        }
+                        if (!moved) onCaptionTap(box)
+                        return@awaitEachGesture
+                    }
                 }
                 val poly = if (grid) s.poly else null
                 if (poly != null) {
@@ -415,7 +452,8 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
                 val slot = CollageRenderer.slotAt(s, vm.bitmaps, w, h, down.position.x, down.position.y)
                 vm.selected = slot
                 if (slot == null) return@awaitEachGesture
-                val rect = rects.first { it.first == slot }.second
+                // Meme cells may repeat a photo, so prefer the cell actually under the finger.
+                val rect = rects.lastOrNull { it.first == slot && it.second.contains(down.position.x, down.position.y) }?.second ?: rects.first { it.first == slot }.second
 
                 // Holding a cell for the long-press timeout (~400 ms) turns the gesture into drag-to-swap.
                 val held = awaitLongPressOrCancellation(down.id)
@@ -431,7 +469,7 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
                     return@awaitEachGesture
                 }
                 // Stitched cells show the whole photo; leave other drags to the scrolling preview.
-                if (!grid) return@awaitEachGesture
+                if (!grid && s.mode != CollageMode.Meme) return@awaitEachGesture
                 var moved = false
                 while (true) {
                     val event = awaitPointerEvent()
@@ -449,6 +487,13 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
         },
     ) {
         drawIntoCanvas { CollageRenderer.draw(it.nativeCanvas, size.width, size.height, state, vm.bitmaps, vm.selected) }
+        // Preview-only dashed outline, so people can see where the editable captions are.
+        if (state.mode == CollageMode.Meme) CollageRenderer.memeBoxes(state, size.width, size.height).forEach { r ->
+            drawRect(
+                accent.copy(alpha = 0.7f), Offset(r.left, r.top), androidx.compose.ui.geometry.Size(r.width(), r.height()),
+                style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+            )
+        }
         dragTarget.value?.let { t ->
             CollageRenderer.polyCells(state, size.width, size.height)?.firstOrNull { it.first == t }?.second?.let { p ->
                 drawPath(CollageRenderer.polyPath(p, 0f).asComposePath(), accent, style = Stroke(4.dp.toPx()))
@@ -591,4 +636,116 @@ private fun MyTemplates(state: CollageState, vm: CollageViewModel) {
             }
         }
     }
+}
+
+private val MEME_LABELS = mapOf(
+    "meme_classic" to R.string.meme_tpl_classic, "meme_caption" to R.string.meme_tpl_caption, "meme_poster" to R.string.meme_tpl_poster,
+    "meme_choice" to R.string.meme_tpl_choice, "meme_compare" to R.string.meme_tpl_compare, "meme_four" to R.string.meme_tpl_four,
+    "meme_buttons" to R.string.meme_tpl_buttons,
+)
+
+/** Caption colours offered besides the template's own ("Mặc định"). */
+private val MEME_COLORS = listOf(0xFFFFFFFF, 0xFF000000, 0xFFFFEB3B, 0xFFE53935, 0xFF1E88E5, 0xFF43A047, 0xFFFF80AB)
+private const val MEME_MAX_TEXT = 200
+
+@Composable
+private fun MemePicker(state: CollageState, vm: CollageViewModel) {
+    val photoFill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+    // Thumbnails follow the canvas ratio, because some templates (compare) change with it.
+    val thumbW = if (state.aspect >= 1f) 48f else 48f * state.aspect
+    val thumbH = if (state.aspect >= 1f) 48f / state.aspect else 48f
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+        items(MemeLayouts.IDS, key = { it }) { id ->
+            val on = id == state.memeTemplate
+            val layout = remember(id, state.aspectW, state.aspectH) { MemeLayouts.compute(id, state.aspect) }
+            Column(
+                Modifier.width(80.dp).semantics { role = Role.Button; selected = on }.clickable { vm.setMemeTemplate(id) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.size(56.dp).border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else Color.Gray),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(Modifier.size(thumbW.dp, thumbH.dp)) { drawMemeThumb(layout, photoFill) }
+                }
+                Text(
+                    stringResource(MEME_LABELS.getValue(id)), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2,
+                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                )
+            }
+        }
+    }
+}
+
+/** Template sketch: real background and shapes, grey photo cells, a bar in each caption's colour. */
+private fun DrawScope.drawMemeThumb(layout: MemeLayout, photoFill: Color) {
+    val w = size.width
+    val h = size.height
+    val side = size.minDimension
+    drawRect(Color(layout.background))
+    layout.shapes.forEach { shape ->
+        val tl = Offset(shape.rect.left * w, shape.rect.top * h)
+        val sz = androidx.compose.ui.geometry.Size(shape.rect.width * w, shape.rect.height * h)
+        val corner = CornerRadius(shape.corner * side)
+        if (shape.fill != 0L) drawRoundRect(Color(shape.fill), tl, sz, corner)
+        if (shape.stroke != 0L) drawRoundRect(Color(shape.stroke), tl, sz, corner, style = Stroke(maxOf(1f, shape.strokeWidth * side)))
+    }
+    layout.photos.forEach { r -> drawRect(photoFill, Offset(r.left * w, r.top * h), androidx.compose.ui.geometry.Size(r.width * w, r.height * h)) }
+    layout.boxes.forEach { box ->
+        val r = box.rect
+        val barH = minOf(r.height * h * 0.45f, side * 0.09f)
+        val top = r.top * h + (r.height * h - barH) * box.style.vAlign
+        val barW = r.width * w * 0.8f
+        val left = if (box.style.align == MemeAlign.Center) r.centerX * w - barW / 2f else r.left * w
+        if (box.style.outline) drawRect(Color.Black, Offset(left - 1f, top - 1f), androidx.compose.ui.geometry.Size(barW + 2f, barH + 2f))
+        drawRect(Color(box.style.color), Offset(left, top), androidx.compose.ui.geometry.Size(barW, barH))
+    }
+}
+
+/** Edits one caption live on the preview; the whole edit becomes one undo step when the dialog closes. */
+@Composable
+private fun MemeCaptionDialog(index: Int, state: CollageState, vm: CollageViewModel, onClose: () -> Unit) {
+    val style = CollageRenderer.memeLayout(state, state.aspect, 1f).boxes[index].style
+    val caption = state.memeCaptions.getOrNull(index) ?: MemeCaption()
+    val look = MemeLayouts.resolve(caption, style)
+    val finish = { vm.commit(); onClose() }
+    AlertDialog(
+        onDismissRequest = finish,
+        title = { Text(stringResource(R.string.meme_edit_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = caption.text,
+                    onValueChange = { v -> vm.updateCaption(index) { it.copy(text = v.take(MEME_MAX_TEXT)) } },
+                    label = { Text(stringResource(R.string.meme_text)) },
+                    minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.size(8.dp))
+                LabeledSlider(stringResource(R.string.meme_size), caption.scale, 0.4f..1.6f,
+                    onChange = { v -> vm.updateCaption(index) { it.copy(scale = v) } }, onCommit = {}, reset = 1f)
+                Text(stringResource(R.string.meme_color), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilterChip(selected = caption.color == null, onClick = { vm.updateCaption(index) { it.copy(color = null) } }, label = { Text(stringResource(R.string.meme_color_default)) })
+                    MEME_COLORS.forEachIndexed { i, c ->
+                        val on = caption.color == c
+                        val cd = stringResource(R.string.meme_color_cd, i + 1)
+                        Box(
+                            Modifier.size(28.dp).background(Color(c), CircleShape)
+                                .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
+                                .semantics { contentDescription = cd; role = Role.RadioButton; selected = on }
+                                .clickable { vm.updateCaption(index) { it.copy(color = c) } },
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.meme_outline), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
+                    Switch(checked = look.outline, onCheckedChange = { on -> vm.updateCaption(index) { it.copy(outline = on) } })
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = finish) { Text(stringResource(R.string.meme_done)) } },
+    )
 }

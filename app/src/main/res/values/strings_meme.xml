@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="meme_mode">Meme</string>
+    <string name="meme_tpl_classic">Chữ trên – dưới</string>
+    <string name="meme_tpl_caption">Chú thích nền trắng</string>
+    <string name="meme_tpl_poster">Khung đen + tiêu đề</string>
+    <string name="meme_tpl_choice">Hai lựa chọn</string>
+    <string name="meme_tpl_compare">Kỳ vọng – thực tế</string>
+    <string name="meme_tpl_four">Bốn ô phản ứng</string>
+    <string name="meme_tpl_buttons">Hai nút khó chọn</string>
+    <string name="meme_hint">Chạm vào chữ để sửa. Kéo ảnh để dời, giữ lâu để đổi chỗ.</string>
+    <string name="meme_edit_title">Sửa chữ</string>
+    <string name="meme_text">Nội dung</string>
+    <string name="meme_size">Cỡ chữ</string>
+    <string name="meme_color">Màu chữ</string>
+    <string name="meme_color_default">Mặc định</string>
+    <string name="meme_color_cd">Màu %1$d</string>
+    <string name="meme_outline">Viền chữ</string>
+    <string name="meme_done">Xong</string>
+    <string name="meme_def_top">Khi bạn định ngủ sớm</string>
+    <string name="meme_def_bottom">Nhưng điện thoại vẫn sáng</string>
+    <string name="meme_def_caption">Tôi lúc 3 giờ sáng khi nhớ ra mình chưa làm bài tập</string>
+    <string name="meme_def_poster_title">Kiên trì</string>
+    <string name="meme_def_poster_sub">Thất bại chỉ là bước đệm, trừ khi bạn ngủ quên.</string>
+    <string name="meme_def_choice_no">Dậy sớm tập thể dục</string>
+    <string name="meme_def_choice_yes">Ngủ thêm năm phút</string>
+    <string name="meme_def_expect">Kỳ vọng</string>
+    <string name="meme_def_reality">Thực tế</string>
+    <string name="meme_def_four_1">Thứ Hai</string>
+    <string name="meme_def_four_2">Thứ Tư</string>
+    <string name="meme_def_four_3">Thứ Sáu</string>
+    <string name="meme_def_four_4">Chủ Nhật</string>
+    <string name="meme_def_button_1">Ăn kiêng</string>
+    <string name="meme_def_button_2">Trà sữa</string>
+</resources>
