@@ -127,7 +127,11 @@ object CollageRenderer {
 
     /** Stitch geometry for [state] with [crossSide] as the shared width (vertical) or height (horizontal). */
     fun stitchLayout(state: CollageState, sizes: List<Pair<Int, Int>>, crossSide: Int): StitchLayout.Result =
-        StitchLayout.compute(sizes, state.mode == CollageMode.StitchVertical, crossSide, (state.spacing * crossSide).toInt(), state.subtitleBand)
+        StitchLayout.compute(
+            sizes, state.mode == CollageMode.StitchVertical, crossSide, (state.spacing * crossSide).toInt(), state.subtitleBand,
+            // Stale crops (photo added, removed or replaced) are ignored until they are recomputed.
+            crops = if (state.shotTrim && state.shotCrops.size == state.images.size) state.shotCrops else emptyList(),
+        )
 
     /** Per-slot oriented sizes; slots without a bitmap count as squares. */
     fun slotSizes(state: CollageState, bitmaps: List<Bitmap?>): List<Pair<Int, Int>> =
@@ -218,12 +222,14 @@ object CollageRenderer {
         val stitch = state.mode != CollageMode.Grid
         val rects: List<Pair<Int, RectF>>
         var tops: List<Float> = emptyList()
+        var bottoms: List<Float> = emptyList()
         if (stitch) {
             val vertical = state.mode == CollageMode.StitchVertical
             val r = stitchLayout(state, slotSizes(state, bitmaps), (if (vertical) width else height).toInt().coerceAtLeast(1))
             // Decoded sizes can differ by a pixel from the planned ones, so fit the strip to the canvas.
             if (r.width > 0 && r.height > 0) canvas.scale(width / r.width, height / r.height)
             tops = r.sourceTop
+            bottoms = r.sourceBottom
             rects = r.cells.mapIndexed { i, c -> i to RectF(c.left.toFloat(), c.top.toFloat(), c.right.toFloat(), c.bottom.toFloat()) }
         } else {
             rects = cellRects(state, width, height)
@@ -238,8 +244,10 @@ object CollageRenderer {
                 val (ow, oh) = orientedSize(bitmap, image)
                 // Stitch cells already match the image aspect, so the cover fit does not crop.
                 val top = tops.getOrElse(slot) { 0f }
-                // Subtitle strip: draw the whole photo so its bottom lands in the cell; the clip hides the rest.
-                val shown = if (top > 0f) RectF(rect.left, rect.bottom - rect.height() / (1f - top), rect.right, rect.bottom) else rect
+                val bottom = bottoms.getOrElse(slot) { 1f }
+                // Cropped strip (subtitle band, trimmed screenshot): draw the whole photo so its visible part lands in the cell; the clip hides the rest.
+                val full = rect.height() / (bottom - top).coerceAtLeast(1e-3f)
+                val shown = if (top > 0f || bottom < 1f) RectF(rect.left, rect.top - top * full, rect.right, rect.top - top * full + full) else rect
                 drawOriented(canvas, bitmap, if (stitch) shown else imageRect(rect, ow, oh, image), image)
             } else {
                 canvas.drawColor(0xFF2A2A2E.toInt())

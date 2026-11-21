@@ -16,6 +16,8 @@ import app.lumen.editor.collage.CollageRenderer
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.collage.Divider
 import app.lumen.editor.collage.FreeLayout
+import app.lumen.editor.collage.GrayImage
+import app.lumen.editor.collage.ScreenshotStitch
 import app.lumen.editor.collage.MemeLayouts
 import app.lumen.editor.R
 import app.lumen.editor.model.MemeCaption
@@ -60,7 +62,51 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
             history = History(s)
             state = s
             bitmaps = loadPreviews(s)
+            // A Home screenshot stitch arrives with trimming on but nothing computed yet.
+            if (s.shotTrim && s.shotCrops.size != s.images.size) refreshShotCrops()
         }
+    }
+
+    var analysing by mutableStateOf(false); private set
+
+    /** Vertical stitch screenshot trimming (13 E2) on / off; turning it on measures the photos and removes the gaps. */
+    fun setShotTrim(on: Boolean) {
+        if (!on) { applyStep { it.copy(shotTrim = false) }; return }
+        applyStep { it.copy(shotTrim = true, spacing = 0f, cornerRadius = 0f) }
+        refreshShotCrops()
+    }
+
+    /** Recomputes the crops for the current photo order and orientation, as its own undo step. */
+    private fun refreshShotCrops() {
+        val s = state ?: return
+        if (!s.shotTrim) return
+        analysing = true
+        viewModelScope.launch {
+            val crops = runCatching { withContext(Dispatchers.Default) { ScreenshotStitch.plan(s.images.map { grayOf(it) }) } }.getOrNull()
+            analysing = false
+            if (crops != null && state?.images == s.images) applyStep { it.copy(shotCrops = crops) }
+        }
+    }
+
+    /** Grey rows of one photo at a shared 540 px width, 96 sampled columns, so shots of any resolution compare. */
+    private suspend fun grayOf(img: CellImage): GrayImage {
+        val decoded = ImageIO.decode(img.source, SHOT_ANALYSIS_SIDE)
+        val oriented = if (img.quarterTurns % 4 == 0 && !img.flipH) decoded else {
+            val m = android.graphics.Matrix().apply { if (img.flipH) postScale(-1f, 1f); postRotate(img.quarterTurns * 90f) }
+            Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
+        }
+        val h = (oriented.height * SHOT_WIDTH.toFloat() / oriented.width).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(oriented, SHOT_WIDTH, h, true)
+        val row = IntArray(SHOT_WIDTH)
+        val data = IntArray(SHOT_COLUMNS * h)
+        for (y in 0 until h) {
+            scaled.getPixels(row, 0, SHOT_WIDTH, 0, y, SHOT_WIDTH, 1)
+            for (c in 0 until SHOT_COLUMNS) {
+                val p = row[(c * SHOT_WIDTH + SHOT_WIDTH / 2) / SHOT_COLUMNS]
+                data[y * SHOT_COLUMNS + c] = (((p shr 16) and 255) * 77 + ((p shr 8) and 255) * 150 + (p and 255) * 29) shr 8
+            }
+        }
+        return GrayImage(SHOT_COLUMNS, h, data)
     }
 
     fun update(transform: (CollageState) -> CollageState) {
@@ -169,13 +215,23 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         }
     }
 
-    fun rotateSlot(slot: Int) = applyStep { s ->
+    fun rotateSlot(slot: Int) {
+        rotateSlotStep(slot)
+        refreshShotCrops()
+    }
+
+    fun flipSlot(slot: Int) {
+        flipSlotStep(slot)
+        refreshShotCrops()
+    }
+
+    private fun rotateSlotStep(slot: Int) = applyStep { s ->
         val img = s.images.getOrNull(slot) ?: return@applyStep s
         // Pan limits depend on orientation, so reset them with the turn.
         s.copy(images = s.images.toMutableList().also { it[slot] = img.copy(quarterTurns = (img.quarterTurns + 1) % 4, zoom = 1f, offsetX = 0f, offsetY = 0f) })
     }
 
-    fun flipSlot(slot: Int) = applyStep { s ->
+    private fun flipSlotStep(slot: Int) = applyStep { s ->
         val img = s.images.getOrNull(slot) ?: return@applyStep s
         s.copy(images = s.images.toMutableList().also { it[slot] = img.copy(flipH = !img.flipH) })
     }
@@ -198,6 +254,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
             s.copy(images = imgs)
         }
         bitmaps = bitmaps.toMutableList().also { val t = it[a]; it[a] = it[b]; it[b] = t }
+        refreshShotCrops()
     }
 
     fun replace(slot: Int, uri: Uri) {
@@ -207,6 +264,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
             applyStep { s -> s.copy(images = s.images.toMutableList().also { it[slot] = CellImage(path) }) }
             bitmaps = bitmaps.toMutableList().also { it[slot] = bmp }
             draft = draft?.copy(sources = state?.images?.map { it.source }.orEmpty())
+            refreshShotCrops()
         }
     }
 
@@ -221,7 +279,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         if (s.mode == CollageMode.Free) {
             if (s.aspect >= 1f) { w = longSide; h = (longSide / s.aspect).toInt() } else { h = longSide; w = (longSide * s.aspect).toInt() }
             rects = s.images.indices.associateWith { CollageRenderer.freeRect(s, it, CollageRenderer.aspectOf(s, bitmaps, it), w.toFloat(), h.toFloat()) }
-        } else if (s.mode != CollageMode.Grid) {
+        } else if (s.mode == CollageMode.StitchVertical || s.mode == CollageMode.StitchHorizontal) {
             val sizes = CollageRenderer.slotSizes(s, bitmaps)
             var cross = min(longSide, STITCH_MAX_CROSS_SIDE)
             var plan = CollageRenderer.stitchLayout(s, sizes, cross)
@@ -232,7 +290,11 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
                 plan = CollageRenderer.stitchLayout(s, sizes, cross)
             }
             w = plan.width; h = plan.height
-            rects = plan.cells.mapIndexed { i, c -> i to RectF(c.left.toFloat(), c.top.toFloat(), c.right.toFloat(), c.bottom.toFloat()) }.toMap()
+            // A cropped photo (subtitle band, trimmed screenshot) is drawn whole, so it is decoded for its full height.
+            rects = plan.cells.mapIndexed { i, c ->
+                val shown = (plan.sourceBottom[i] - plan.sourceTop[i]).coerceAtLeast(1e-3f)
+                i to RectF(c.left.toFloat(), c.top.toFloat(), c.right.toFloat(), c.top + (c.bottom - c.top) / shown)
+            }.toMap()
         } else {
             if (s.aspect >= 1f) { w = longSide; h = (longSide / s.aspect).toInt() } else { h = longSide; w = (longSide * s.aspect).toInt() }
             // Meme cells can repeat a photo; decode it for its largest cell.
@@ -284,6 +346,9 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         const val EXPORT_LONG_SIDE = 3000
         const val STITCH_MAX_CROSS_SIDE = 4000
         const val STITCH_MAX_PIXELS = 50_000_000L
+        private const val SHOT_ANALYSIS_SIDE = 2400
+        private const val SHOT_WIDTH = 540
+        private const val SHOT_COLUMNS = 96
 
         /** Default caption text per meme template box, in box order. */
         val MEME_DEFAULTS: Map<String, List<Int>> = mapOf(

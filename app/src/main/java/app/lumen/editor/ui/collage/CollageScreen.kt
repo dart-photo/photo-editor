@@ -226,6 +226,16 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                             item { FilterChip(selected = !mine, onClick = { mine = false }, label = { Text(stringResource(R.string.collage_templates_builtin)) }) }
                             item { FilterChip(selected = mine, onClick = { mine = true }, label = { Text(stringResource(R.string.collage_templates_mine)) }) }
                         }
+                        if (state.mode == CollageMode.StitchVertical && !mine) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.shot_trim), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f))
+                                    Text(stringResource(R.string.shot_trim_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
+                                }
+                                if (vm.analysing) CircularProgressIndicator(Modifier.size(20.dp).padding(end = 8.dp), strokeWidth = 2.dp)
+                                Switch(checked = state.shotTrim, enabled = !vm.analysing, onCheckedChange = vm::setShotTrim)
+                            }
+                        }
                         if (mine) {
                             MyTemplates(state, vm)
                         } else if (state.mode == CollageMode.Grid) {

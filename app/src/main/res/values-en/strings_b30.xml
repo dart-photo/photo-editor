@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shot_home">Screenshot stitch</string>
+    <string name="shot_trim">Trim overlaps (screenshots)</string>
+    <string name="shot_trim_hint">Removes status and navigation bars and the part repeated between shots</string>
+</resources>

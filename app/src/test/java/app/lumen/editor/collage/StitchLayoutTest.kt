@@ -1,5 +1,6 @@
 package app.lumen.editor.collage
 
+import app.lumen.editor.model.ShotCrop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +34,23 @@ class StitchLayoutTest {
     }
     @Test fun fullPhotosHaveZeroSourceTop() {
         assertEquals(listOf(0f, 0f), StitchLayout.compute(listOf(10 to 10, 10 to 10), true, 100, 0).sourceTop)
+    }
+    @Test fun cropsShortenCells() {
+        val crops = listOf(ShotCrop(0f, 0.8f), ShotCrop(0.25f, 1f))
+        val r = StitchLayout.compute(List(2) { 1000 to 2000 }, vertical = true, crossSide = 1000, spacing = 0, crops = crops)
+        assertEquals(1600, r.cells[0].bottom - r.cells[0].top)
+        assertEquals(1500, r.cells[1].bottom - r.cells[1].top)
+        assertEquals(listOf(0f, 0.25f), r.sourceTop)
+        assertEquals(listOf(0.8f, 1f), r.sourceBottom)
+        assertEquals(3100, r.height)
+    }
+    @Test fun subtitleBandIsABottomCrop() {
+        val r = StitchLayout.compute(List(2) { 1000 to 500 }, vertical = true, crossSide = 1000, spacing = 0, subtitleBand = 0.2f)
+        assertEquals(listOf(1f, 1f), r.sourceBottom)
+    }
+    @Test fun badCropsFallBackToWholePhoto() {
+        val r = StitchLayout.compute(listOf(1000 to 1000), vertical = true, crossSide = 1000, spacing = 0, crops = listOf(ShotCrop(0.9f, 0.1f)))
+        assertEquals(1000, r.height)
     }
     @Test fun emptyInput() { val r = StitchLayout.compute(emptyList(), true, 1000, 0); assertEquals(0, r.cells.size) }
 }

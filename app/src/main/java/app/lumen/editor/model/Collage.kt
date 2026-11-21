@@ -80,6 +80,10 @@ data class CollageState(
     val memeTemplate: String = "meme_classic",
     /** Meme mode caption boxes, in the template's box order. */
     val memeCaptions: List<MemeCaption> = emptyList(),
+    /** Vertical stitch: cut the shared status / nav bands and overlaps of screenshots (13 E2). */
+    val shotTrim: Boolean = false,
+    /** Per photo visible part found for [shotTrim]; empty or stale (size differs) means not computed yet. */
+    val shotCrops: List<ShotCrop> = emptyList(),
 ) {
     val aspect get() = aspectW.toFloat() / aspectH
 }

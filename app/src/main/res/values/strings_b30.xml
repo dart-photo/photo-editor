@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shot_home">Ghép ảnh chụp màn hình</string>
+    <string name="shot_trim">Tự cắt phần trùng (ảnh chụp màn hình)</string>
+    <string name="shot_trim_hint">Bỏ thanh trạng thái, thanh điều hướng và đoạn lặp giữa các ảnh</string>
+</resources>

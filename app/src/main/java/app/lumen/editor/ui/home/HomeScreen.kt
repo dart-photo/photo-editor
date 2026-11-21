@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.DynamicFeed
 import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material.icons.outlined.ViewDay
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Icon
@@ -209,6 +210,32 @@ fun HomeScreen(
         }
     }
 
+    // Screenshot stitch (13 E2): vertical strip, no gaps; the collage measures and trims the shots when it opens.
+    val pickShots = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(9)) { uris ->
+        if (uris.size < 2) {
+            if (uris.isNotEmpty()) Toast.makeText(context, Strings.t(R.string.home_pick_collage_range), Toast.LENGTH_SHORT).show()
+            return@rememberLauncherForActivityResult
+        }
+        importing = true
+        scope.launch {
+            try {
+                val paths = uris.take(9).map { store.importSource(it) }
+                val template = CollageTemplates.forCount(paths.size).first()
+                val collage = CollageState(
+                    templateId = template.id, root = template.root, images = paths.map { CellImage(it) },
+                    mode = CollageMode.StitchVertical, spacing = 0f, shotTrim = true,
+                )
+                val draft = Draft(id = store.newId(), kind = DraftKind.Collage, sources = paths, collage = collage)
+                store.save(draft)
+                onOpenCollage(draft.id)
+            } catch (e: Exception) {
+                Toast.makeText(context, Strings.t(R.string.home_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+            } finally {
+                importing = false
+            }
+        }
+    }
+
     val images = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     val run: (HomeAction) -> Unit = { action ->
         when (action) {
@@ -220,6 +247,7 @@ fun HomeScreen(
             HomeAction.Batch -> pickBatch.launch(images)
             HomeAction.IdPhoto -> pickIdPhoto.launch(images)
             HomeAction.Meme -> pickMeme.launch(images)
+            HomeAction.Screenshots -> pickShots.launch(images)
         }
     }
 
@@ -386,6 +414,7 @@ private fun entryIcon(id: String): ImageVector = when (id) {
     "idphoto" -> Icons.Outlined.Badge
     "batch" -> Icons.Outlined.DynamicFeed
     "meme" -> Icons.Outlined.EmojiEmotions
+    "screenshots" -> Icons.Outlined.ViewDay
     else -> toolIcon(id)
 }
 

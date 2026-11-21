@@ -14,6 +14,16 @@ class CollageCompatTest {
         assertEquals(CollageMode.Free, s.mode)
         assertEquals("meme_classic", s.memeTemplate)
         assertTrue(s.memeCaptions.isEmpty())
+        assertEquals(false, s.shotTrim)
+        assertTrue(s.shotCrops.isEmpty())
+    }
+
+    @Test fun shotCropsRoundTrip() {
+        val s = CollageState(
+            templateId = "g1", root = LayoutNode.Leaf(0), images = listOf(CellImage("/a.jpg"), CellImage("/b.jpg")),
+            mode = CollageMode.StitchVertical, shotTrim = true, shotCrops = listOf(ShotCrop(0f, 0.9f), ShotCrop(0.3f, 1f)),
+        )
+        assertEquals(s, json.decodeFromString(CollageState.serializer(), json.encodeToString(CollageState.serializer(), s)))
     }
 
     @Test fun memeFieldsRoundTrip() {

@@ -17,7 +17,7 @@ class HomeEntriesTest {
     @Test fun toolRowOrder() = assertEquals(
         listOf(
             "montage", "idphoto", "batch", "Makeup", "Hair", "Body", "Crop", "Adjust", "Filter",
-            "Color", "Local", "Layers", "Paint", "Curves", "Remove", "Cutout", "meme",
+            "Color", "Local", "Layers", "Paint", "Curves", "Remove", "Cutout", "meme", "screenshots",
         ),
         HOME_TOOL_ROW.map { it.id },
     )
@@ -43,6 +43,7 @@ class HomeEntriesTest {
         assertEquals(HomeAction.IdPhoto, byId.getValue("idphoto").action)
         assertEquals(HomeAction.Batch, byId.getValue("batch").action)
         assertEquals(HomeAction.Meme, byId.getValue("meme").action)
+        assertEquals(HomeAction.Screenshots, byId.getValue("screenshots").action)
         assertEquals(R.string.id_home, byId.getValue("idphoto").labelRes)
         assertEquals(R.string.mont_home, byId.getValue("montage").labelRes)
     }
