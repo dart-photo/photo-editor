@@ -428,6 +428,55 @@ class EditorViewModel(
         }
     }
 
+    var copyMakeupBusy by mutableStateOf(false); private set
+
+    /**
+     * Copy makeup (13 B9): finds the largest usable face in [reference] (system photo picker, decoded small; recycled here),
+     * reads its makeup colours and sets lips, blush, eyeshadow and brows of face [faceIndex] as one step.
+     */
+    fun copyMakeup(reference: Bitmap, faceIndex: Int) {
+        val detector = faceDetector
+        if (detector == null || copyMakeupBusy) {
+            reference.recycle()
+            if (detector == null) error = Strings.t(R.string.core_err_face_unavailable)
+            return
+        }
+        copyMakeupBusy = true
+        viewModelScope.launch {
+            try {
+                // MediaPipe gets its own copy: it may recycle the bitmap it is given.
+                val copy = reference.copy(Bitmap.Config.ARGB_8888, false)
+                val found = try { detector.detect(copy) } finally { if (!copy.isRecycled) copy.recycle() }
+                val face = found.filter { !it.tooSmall }.maxByOrNull { (it.right - it.left) * (it.bottom - it.top) }
+                val sample = face?.let { f ->
+                    withContext(Dispatchers.Default) {
+                        val w = reference.width
+                        val h = reference.height
+                        val px = IntArray(w * h).also { reference.getPixels(it, 0, w, 0, 0, w, h) }
+                        app.lumen.editor.engine.MakeupCopy.measure(px, w, h, f)
+                    }
+                }
+                if (sample == null) {
+                    error = Strings.t(R.string.hs_copy_no_face)
+                    return@launch
+                }
+                applyStep { s ->
+                    s.copy(face = s.face.copy(edits = app.lumen.editor.ui.editor.tools.withEdit(s.face.edits, faceIndex) {
+                        it.copy(makeup = app.lumen.editor.engine.MakeupCopy.apply(it.makeup, sample))
+                    }))
+                }
+                error = Strings.t(R.string.hs_copy_done)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.hs_copy_unreadable)
+            } finally {
+                reference.recycle()
+                copyMakeupBusy = false
+            }
+        }
+    }
+
     var matchBusy by mutableStateOf(false); private set
 
     /**

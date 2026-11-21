@@ -1,5 +1,9 @@
 package app.lumen.editor.ui.editor.tools
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +26,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import app.lumen.editor.data.ImageIO
+import app.lumen.editor.ui.i18n.Strings
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +46,9 @@ import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
 import androidx.compose.ui.res.stringResource
 import app.lumen.editor.R
+
+/** Reference photos for copy makeup only need the face: decode small. */
+private const val COPY_REF_SIDE = 1024
 
 @Composable
 private fun ChipRow(content: @Composable RowScope.() -> Unit) {
@@ -111,6 +123,18 @@ fun MakeupPanel(
         val mk = faceMakeup(state.face.edits, sel)
         val tooSmall = faces.getOrNull(sel)?.tooSmall == true
 
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        // 13 B9: reference face from the system photo picker, decoded small, then measured by the view model.
+        val refPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                runCatching { ImageIO.decodeUri(context, uri, COPY_REF_SIDE) }
+                    .onSuccess { vm.copyMakeup(it, sel) }
+                    .onFailure { Toast.makeText(context, Strings.t(R.string.hs_copy_unreadable), Toast.LENGTH_SHORT).show() }
+            }
+        }
+
         fun edit(t: (Makeup) -> Makeup) = vm.update { s ->
             s.copy(face = s.face.copy(edits = withEdit(s.face.edits, sel) { it.copy(makeup = t(it.makeup)) }))
         }
@@ -181,7 +205,16 @@ fun MakeupPanel(
                         onClick = { step { clearItems(it) } },
                         enabled = mk.look.isNotEmpty() || mk.items().any { it.amount > 0f },
                     ) { Text(stringResource(R.string.tb_makeup_remove)) }
+                    OutlinedButton(
+                        onClick = { refPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        enabled = !vm.copyMakeupBusy,
+                    ) { Text(stringResource(R.string.hs_copy_makeup)) }
+                    if (vm.copyMakeupBusy) {
+                        val copyDesc = stringResource(R.string.hs_copy_busy)
+                        CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = copyDesc }, strokeWidth = 2.dp)
+                    }
                 }
+                Text(stringResource(R.string.hs_copy_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
             }
 
             MakeupGroup.Moles -> MoleGroup(mk, ui, onUi, ::edit, ::step, vm)
