@@ -64,7 +64,7 @@ object FlyawayMath {
     }
 
     /** Clears the eye and brow boxes of [f], grown by 4 % of the face width. */
-    private fun excludeFeatures(m: ByteArray, w: Int, h: Int, f: Face) {
+    internal fun excludeFeatures(m: ByteArray, w: Int, h: Int, f: Face) {
         val pad = (f.right - f.left) * FEATURE_PAD
         for (ring in listOf(FaceMath.EYE_L, FaceMath.EYE_R, FaceMath.BROW_L, FaceMath.BROW_R)) {
             var l = Float.MAX_VALUE; var t = Float.MAX_VALUE; var r = -Float.MAX_VALUE; var b = -Float.MAX_VALUE
