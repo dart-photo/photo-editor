@@ -5,70 +5,70 @@ import app.lumen.editor.model.EditState
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Face mask textures (units 9, 10) and uniforms for the beauty block of the develop shader. GL thread only. */
+/**
+ * Face mask texture array (unit 9; layers 0..2 = maskA, maskB, maskC) and uniforms for the beauty block of the develop
+ * shader. One array instead of three 2D textures because all 16 fragment texture units are in use; unit 10 is free since batch 24.
+ * GL thread only.
+ */
 object BeautyUniforms {
-    private const val UNIT_A = 9
-    private const val UNIT_B = 10
+    private const val UNIT = 9
+    private const val LAYERS = 3
 
-    private var texA = 0
-    private var texB = 0
+    private var tex = 0
 
-    // Reference compare, like the other uploads: the view model builds new arrays whenever the masks change.
-    private var uploadedA: ByteArray? = null
-    private var uploadedB: ByteArray? = null
+    // Reference compare, like the other uploads: the view model builds a new FaceRender whenever the masks change.
+    private var uploaded: FaceRender? = null
 
-    /** A new GL context: forget the texture ids and the cached uploads. */
+    /** A new GL context: forget the texture id and the cached upload. */
     fun onContextCreated() {
-        texA = 0
-        texB = 0
-        uploadedA = null
-        uploadedB = null
+        tex = 0
+        uploaded = null
     }
 
-    private fun direct(bytes: ByteArray): ByteBuffer {
-        val buf = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
-        buf.put(bytes)
+    private fun upload(w: Int, h: Int, layers: List<ByteArray>) {
+        val layer = w * h * 4
+        val buf = ByteBuffer.allocateDirect(layer * LAYERS).order(ByteOrder.nativeOrder())
+        // A short array (never expected) is padded with zeros so GL never reads past the buffer.
+        for (bytes in layers) {
+            val start = buf.position()
+            buf.put(bytes, 0, minOf(bytes.size, layer))
+            buf.position(start + layer)
+        }
         buf.position(0)
-        return buf
-    }
-
-    private fun upload(w: Int, h: Int, data: ByteBuffer) {
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
-        GLES30.glTexImage2D(
-            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0,
-            GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, data,
+        GLES30.glTexImage3D(
+            GLES30.GL_TEXTURE_2D_ARRAY, 0, GLES30.GL_RGBA8, w, h, LAYERS, 0,
+            GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, buf,
         )
     }
 
     // Created lazily here, on the GL thread, because this object has no other GL entry point.
-    private fun ensure(unit: Int, current: Int): Int {
-        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
-        if (current != 0) {
-            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, current)
-            return current
+    private fun ensure() {
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + UNIT)
+        if (tex != 0) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, tex)
+            return
         }
-        val t = GlUtil.newTexture(linear = true, mipmap = false)
-        upload(1, 1, direct(ByteArray(4)))
-        return t
+        val ids = IntArray(1)
+        GLES30.glGenTextures(1, ids, 0)
+        tex = ids[0]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, tex)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D_ARRAY, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        uploaded = null
+        // 1 × 1 of zeros until the first bake, so the sampler is always complete.
+        upload(1, 1, List(LAYERS) { ByteArray(4) })
     }
 
     fun bind(loc: (String) -> Int, s: EditState, render: FaceRender?) {
-        val fresh = texA == 0 || texB == 0
-        texA = ensure(UNIT_A, texA)
-        if (fresh) uploadedA = null
-        if (render != null && render.maskA !== uploadedA) {
-            upload(render.maskWidth, render.maskHeight, direct(render.maskA))
-            uploadedA = render.maskA
+        ensure()
+        if (render != null && render !== uploaded) {
+            upload(render.maskWidth, render.maskHeight, listOf(render.maskA, render.maskB, render.maskC))
+            uploaded = render
         }
-        GLES30.glUniform1i(loc("uBeautyMaskA"), UNIT_A)
-
-        texB = ensure(UNIT_B, texB)
-        if (fresh) uploadedB = null
-        if (render != null && render.maskB !== uploadedB) {
-            upload(render.maskWidth, render.maskHeight, direct(render.maskB))
-            uploadedB = render.maskB
-        }
-        GLES30.glUniform1i(loc("uBeautyMaskB"), UNIT_B)
+        GLES30.glUniform1i(loc("uBeautyMasks"), UNIT)
         // Other code in the renderer assumes unit 0 is active.
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
 

@@ -282,7 +282,7 @@ vec3 regrade(vec3 s) {
 // Primitives: 2 texels each (type, cx, cy, radius) and (a, b, 0, 0), RGBA32F on unit 11; same maths as FaceWarp.apply (keep in sync).
 uniform highp sampler2D uFaceWarp;
 uniform int uFaceWarpCount;      // 0 (no faces / all sliders 0): faceWarp returns u untouched
-const int FACE_MAX_PRIMS = 64;
+const int FACE_MAX_PRIMS = 128;     // = FaceWarp.MAX_PRIMS
 
 vec2 faceWarp(vec2 u) {
     if (uFaceWarpCount <= 0) return u;
@@ -635,14 +635,14 @@ vec3 bokehFx(vec3 c, vec2 uv, vec2 o) {
 }
 // <<< bokeh block
 
-// >>> beauty block (batch 11 task 3): its uniforms (texture units 9, 10), gBeautyKeep and beautyFx only.
+// >>> beauty block (batch 11 task 3, maskC batch 24): its uniforms (texture unit 9), gBeautyKeep and beautyFx only.
 // 1 = untouched, lower on smoothed skin; read by main to fade the detail passes, which would put the skin texture back.
 float gBeautyKeep = 1.0;
 
 // Masks laid out like the source (source uv), RGBA8, already weighted by each face's own sliders (see FaceRender):
-// A = (skin*smooth, skin*even, skin*(tone/2+0.5), underEye*darkCircles), B = (eyes*eyeBright, teeth*teeth, skin*texture, lines).
-uniform highp sampler2D uBeautyMaskA;   // unit 9
-uniform highp sampler2D uBeautyMaskB;   // unit 10
+// A = (skin*smooth, skin*even, skin*(tone/2+0.5), underEye*darkCircles), B = (eyes*eyeBright, teeth*teeth, skin*texture, lines),
+// C = (creases: tear trough / neck / chin fold, eye bags, fill light, 0). One array texture, layers 0..2 = A, B, C: all 16 units are taken.
+uniform highp sampler2DArray uBeautyMasks;  // unit 9
 uniform bool uBeautyOn;                 // false: no faces or every colour slider 0 -> beautyFx returns c, gBeautyKeep stays 1
 
 // Mirrors BeautyLook.whitenTeeth: bright, low-saturation pixels only, so lips and gums stay put.
@@ -659,12 +659,13 @@ vec3 beautyTeeth(vec3 c, float amount) {
 // c = the source colour after bokeh, before any grading; uv = source uv.
 vec3 beautyFx(vec3 c, vec2 uv) {
     if (!uBeautyOn) return c;
-    vec4 mA = texture(uBeautyMaskA, uv);
-    vec4 mB = texture(uBeautyMaskB, uv);
+    vec4 mA = texture(uBeautyMasks, vec3(uv, 0.0));
+    vec4 mB = texture(uBeautyMasks, vec3(uv, 1.0));
+    vec4 mC = texture(uBeautyMasks, vec3(uv, 2.0));
     // 128 / 255 is "no change", so a dead zone keeps the encoding error from tinting the whole image.
     float skinTone = (mA.b - 0.5) * 2.0;
     skinTone = abs(skinTone) < 0.02 ? 0.0 : skinTone;
-    if (mA.r + mA.g + abs(skinTone) + mA.a + mB.r + mB.g + mB.b + mB.a < 0.01) return c;
+    if (mA.r + mA.g + abs(skinTone) + mA.a + mB.r + mB.g + mB.b + mB.a + mC.r + mC.g + mC.b < 0.01) return c;
     vec3 c0 = c;
 
     // Smooth: pull toward a low-pass sample where luma is close (edge-preserving), then give back 25 % of the fine detail.
@@ -713,6 +714,28 @@ vec3 beautyFx(vec3 c, vec2 uv) {
         float mid = dot(textureLod(uSrc, uv, lodFor(0.003)).rgb, LUMA);
         float d = mid - low;
         c = clamp(c + vec3(-d * (d < 0.0 ? 1.0 : 0.3)) * mB.a, 0.0, 1.0);
+    }
+
+    // Fine creases of maskC (tear trough, neck lines, chin fold): same maths as the lines above.
+    if (mC.r > 0.004) {
+        float low = dot(textureLod(uSrc, uv, lodFor(0.012)).rgb, LUMA);
+        float mid = dot(textureLod(uSrc, uv, lodFor(0.003)).rgb, LUMA);
+        float d = mid - low;
+        c = clamp(c + vec3(-d * (d < 0.0 ? 1.0 : 0.3)) * mC.r, 0.0, 1.0);
+    }
+
+    // Eye bags: the same crease lift at a coarser scale, because a bag and its shadow are broader than a wrinkle.
+    if (mC.g > 0.004) {
+        float low = dot(textureLod(uSrc, uv, lodFor(0.025)).rgb, LUMA);
+        float mid = dot(textureLod(uSrc, uv, lodFor(0.006)).rgb, LUMA);
+        float d = mid - low;
+        c = clamp(c + vec3(-d * (d < 0.0 ? 1.0 : 0.3)) * mC.g, 0.0, 1.0);
+    }
+
+    // Fill light (mirrors BeautyLook.fillLight): soft light with b = 0.5 + 0.15 w, midtones only.
+    if (mC.b > 0.004) {
+        float b = 0.5 + 0.15 * mC.b;
+        c = clamp((1.0 - 2.0 * b) * c * c + 2.0 * b * c, 0.0, 1.0);
     }
 
     // Texture (mirrors BeautyLook.addTexture): give back pores the smoothing took out.
