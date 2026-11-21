@@ -25,6 +25,7 @@ class EditRenderer {
     // On-screen only: tint what lies outside the mask while the cutout tool is open.
     @Volatile var showCutoutMask: Boolean = false
     @Volatile var bokehField: BokehField? = null
+    @Volatile var flashField: FlashField? = null
     // On-screen only: tint the area kept sharp while the bokeh brush is in use.
     @Volatile var showBokehMask: Boolean = false
     @Volatile var faceRender: FaceRender? = null
@@ -89,6 +90,7 @@ class EditRenderer {
         RegionUniforms.onContextCreated()
         CutoutUniforms.onContextCreated()
         BokehUniforms.onContextCreated()
+        FlashUniforms.onContextCreated()
         FaceWarpUniforms.onContextCreated()
         BeautyUniforms.onContextCreated()
         MakeupUniforms.onContextCreated()
@@ -157,13 +159,14 @@ class EditRenderer {
      * faces, hair or body warp, then puts everything back. Runs on the GL thread like [renderToBitmap].
      */
     fun renderDemos(source: Bitmap, states: List<EditState>, maxSide: Int): List<Bitmap> {
-        val keep = listOf<Any?>(state, showFullCanvas, cutoutMask, showCutoutMask, bokehField, showBokehMask, faceRender, makeupRender, hairField, bodyWarp, showHairMask)
+        val keep = listOf<Any?>(state, showFullCanvas, cutoutMask, showCutoutMask, bokehField, showBokehMask, faceRender, makeupRender, hairField, bodyWarp, showHairMask, flashField)
         showFullCanvas = false
         cutoutMask = null; showCutoutMask = false
         bokehField = null; showBokehMask = false
         faceRender = null; makeupRender = null
         hairField = null; showHairMask = false
         bodyWarp = null
+        flashField = null
         try {
             return states.map { s ->
                 state = s
@@ -183,6 +186,7 @@ class EditRenderer {
                 hairField = keep[8] as HairField?
                 bodyWarp = keep[9] as FloatArray?
                 showHairMask = keep[10] as Boolean
+                flashField = keep[11] as FlashField?
             }
         }
     }
@@ -342,6 +346,7 @@ class EditRenderer {
         WheelUniforms.bind(::loc, s)
         CutoutUniforms.bind(::loc, s, cutout, offscreen, showMask = showCutoutMask && !offscreen)
         BokehUniforms.bind(::loc, s, bokehField, offscreen, showMask = showBokehMask && !offscreen)
+        FlashUniforms.bind(::loc, s, flashField)
         FaceWarpUniforms.bind(::loc, s, faceRender)
         BeautyUniforms.bind(::loc, s, faceRender)
         MakeupUniforms.bind(::loc, s, makeupRender)

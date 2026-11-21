@@ -1128,6 +1128,27 @@ vec3 lightFx(vec3 c, vec2 o, vec2 uv) {
 }
 // <<< light block
 
+// >>> flash block (batch 25, 13 A3): its uniforms (texture unit 10) and flashFx only. Mirrors FlashMath.shade (keep in sync).
+uniform sampler2D uFlashField;  // unit 10: R = person, G = behind the person (source uv)
+uniform bool uFlashOn;
+uniform float uFlash;
+uniform float uFlashAmbient;
+
+vec3 flashFx(vec3 c, vec2 uv) {
+    if (!uFlashOn) return c;
+    vec2 f = textureLod(uFlashField, uv, 0.0).rg;
+    float l = uFlash * f.r;
+    if (l > 0.0) {
+        vec3 x = c * (1.0 + 0.9 * l) + 0.06 * l;
+        c = (c + (x - c) * (1.0 - c)) * vec3(1.0 + 0.08 * l, 1.0, 1.0 - 0.1 * l);
+    }
+    float k = 0.7 * uFlashAmbient * (1.0 - f.r) * (0.35 + 0.65 * f.g);
+    if (k < 0.0) c *= 1.0 + k;
+    else if (k > 0.0) c += c * k * (1.0 - c);
+    return clamp(c, 0.0, 1.0);
+}
+// <<< flash block
+
 // >>> local tone block (batch 25, 13 A2): uLocalTone and localTone only. Mirrors LocalTone (keep in sync).
 uniform float uLocalTone;
 
@@ -1219,6 +1240,8 @@ void main() {
         }
     }
 
+    // Flash lights the scene before exposure and tone, like real light would.
+    c = flashFx(c, uv);
     c = tone(c);
     // Light: lifts shadows and midtones while protecting highlights (and the reverse).
     if (uLight > 0.0) c = 1.0 - pow(1.0 - c, vec3(1.0 + 1.5 * uLight));

@@ -209,4 +209,6 @@
     <string name="core_retouch_failed">Retouch failed: %1$s</string>
     <string name="core_rm_subtract_needs_keep">Select something first, or tap a selected person to drop them</string>
     <string name="core_retouch_under_restore">Undo AI face first, retouch, then run AI face again</string>
+    <string name="core_err_flash_unavailable">AI flash is not available right now</string>
+    <string name="core_err_flash_failed">AI flash failed: %1$s</string>
 </resources>

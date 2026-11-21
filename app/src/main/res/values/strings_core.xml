@@ -209,4 +209,6 @@
     <string name="core_retouch_failed">Sửa ảnh thất bại: %1$s</string>
     <string name="core_rm_subtract_needs_keep">Chạm chọn vật trước rồi mới Bớt, hoặc chạm vào một người đã chọn để bỏ</string>
     <string name="core_retouch_under_restore">Bỏ Nét mặt AI trước, sửa xong rồi chạy lại Nét mặt AI</string>
+    <string name="core_err_flash_unavailable">Chưa dùng được đèn flash AI lúc này</string>
+    <string name="core_err_flash_failed">Đèn flash AI lỗi: %1$s</string>
 </resources>

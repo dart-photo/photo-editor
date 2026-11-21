@@ -226,4 +226,12 @@
     <string name="tb_light_spots_hint">Tap the photo to add a spotlight (up to %1$d).</string>
     <string name="tb_local_place_hint">Tap the photo to place a point (up to %1$d)</string>
     <string name="tb_region_n">Region %1$d · %2$s</string>
+    <string name="tb_flash">AI flash</string>
+    <string name="tb_flash_run">Find person and depth</string>
+    <string name="tb_flash_rerun">Redo</string>
+    <string name="tb_flash_busy">Working…</string>
+    <string name="tb_flash_off">Flash off</string>
+    <string name="tb_flash_hint">Lights the person like a camera flash; the background darkens with distance. Needs the Portrait and Depth packs (or the Body / Bokeh tool run first).</string>
+    <string name="tb_flash_strength">Flash</string>
+    <string name="tb_flash_ambient">Background</string>
 </resources>

@@ -1029,6 +1029,81 @@ class EditorViewModel(
         return result
     }
 
+    /** Flash field (FlashMath.compose of the stored person mask + depth) for the renderer; null until the masks exist. */
+    var flashField by mutableStateOf<app.lumen.editor.engine.FlashField?>(null); private set
+    var flashBusy by mutableStateOf(false); private set
+
+    /**
+     * AI flash (13 A3) as one step: reuses the body tool's person mask and the bokeh depth map when they exist, otherwise
+     * runs MODNet (pack PORTRAIT) and Depth Anything (pack DEPTH) on the preview; a missing pack is asked for first.
+     */
+    fun runFlash() {
+        val runner = models
+        val store = masks
+        val photo = preview
+        if (runner == null || store == null || photo == null) {
+            error = Strings.t(R.string.core_err_flash_unavailable)
+            return
+        }
+        val current = history.current
+        val knownDepth = current.bokeh.depthId
+        val knownPerson = current.body.maskId
+        if (knownDepth == null && !requirePack(app.lumen.editor.data.ModelPacks.DEPTH)) return
+        if (knownPerson == null && !requirePack(app.lumen.editor.data.ModelPacks.PORTRAIT)) return
+        if (flashBusy) return
+        flashBusy = true
+        viewModelScope.launch {
+            try {
+                val personId = knownPerson ?: run {
+                    val m = Segmenter.segment(runner, photo, "portrait")
+                    if (SegmenterMath.coverage(m.alpha) < MIN_SUBJECT_COVERAGE) {
+                        error = Strings.t(R.string.core_err_no_person)
+                        return@launch
+                    }
+                    withContext(Dispatchers.IO) { store.save(m) }.also { flashMaskCache[it] = m }
+                }
+                val depthId = knownDepth ?: DepthEstimator.estimate(runner, photo).let { d ->
+                    withContext(Dispatchers.IO) { store.save(d) }.also { flashMaskCache[it] = d }
+                }
+                applyStep { it.copy(flash = it.flash.copy(personId = personId, depthId = depthId)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.core_err_flash_failed, e.message ?: Strings.t(R.string.core_err_unknown))
+            } catch (e: OutOfMemoryError) {
+                error = Strings.t(R.string.core_err_flash_failed, "OOM")
+            } finally {
+                flashBusy = false
+            }
+        }
+    }
+
+    private val flashMaskCache = HashMap<String, Mask>()
+    private var flashFor: Pair<String?, String?>? = null
+    private var flashJob: Job? = null
+
+    /** Rebuilds [flashField] when the mask ids change; the two sliders are shader uniforms only. */
+    private fun refreshFlash() {
+        val f = state.flash
+        val key = f.personId to f.depthId
+        if (key == flashFor) return
+        flashFor = key
+        flashJob?.cancel()
+        val personId = f.personId
+        if (personId == null) { flashField = null; return }
+        flashJob = viewModelScope.launch {
+            suspend fun load(id: String?): Mask? {
+                if (id == null) return null
+                flashMaskCache[id]?.let { return it }
+                return withContext(Dispatchers.IO) { masks?.load(id) }?.also { flashMaskCache[id] = it }
+            }
+            // A lost person mask turns the flash off; a lost depth map only drops the falloff.
+            val person = load(personId) ?: run { flashField = null; return@launch }
+            val depth = load(f.depthId)
+            flashField = withContext(Dispatchers.Default) { app.lumen.editor.engine.FlashMath.compose(person, depth) }
+        }
+    }
+
     // Stored AI mask for the current maskId, so slider drags only redo the cheap refine.
     private var baseCache: Pair<String, Mask>? = null
     private var cutoutFor: CutoutState? = null
@@ -1082,6 +1157,7 @@ class EditorViewModel(
             refreshPreview()
             refreshCutout()
             refreshBokeh()
+            refreshFlash()
             refreshFace()
             refreshMakeup()
             refreshHair()
@@ -1094,6 +1170,7 @@ class EditorViewModel(
         makeupDraft = true
         refreshCutout()
         refreshBokeh()
+        refreshFlash()
         refreshFace()
         refreshMakeup()
         refreshHair()
@@ -1128,6 +1205,7 @@ class EditorViewModel(
         makeupDraft = false
         refreshCutout()
         refreshBokeh()
+        refreshFlash()
         refreshFace()
         refreshMakeup()
         refreshHair()
@@ -1194,6 +1272,7 @@ class EditorViewModel(
         refreshPreview()
         refreshCutout()
         refreshBokeh()
+        refreshFlash()
         refreshFace()
         refreshMakeup()
         refreshHair()

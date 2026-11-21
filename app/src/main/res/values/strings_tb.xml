@@ -226,4 +226,12 @@
     <string name="tb_light_spots_hint">Chạm vào ảnh để thêm điểm sáng (tối đa %1$d).</string>
     <string name="tb_local_place_hint">Chạm vào ảnh để đặt điểm (tối đa %1$d)</string>
     <string name="tb_region_n">Vùng %1$d · %2$s</string>
+    <string name="tb_flash">Flash AI</string>
+    <string name="tb_flash_run">Tìm người và độ sâu</string>
+    <string name="tb_flash_rerun">Làm lại</string>
+    <string name="tb_flash_busy">Đang xử lý…</string>
+    <string name="tb_flash_off">Tắt flash</string>
+    <string name="tb_flash_hint">Làm sáng người như có đèn flash, nền tối dần theo khoảng cách. Cần gói Chân dung và Độ sâu (hoặc đã chạy công cụ Dáng người / Xoá phông).</string>
+    <string name="tb_flash_strength">Đèn flash</string>
+    <string name="tb_flash_ambient">Nền</string>
 </resources>

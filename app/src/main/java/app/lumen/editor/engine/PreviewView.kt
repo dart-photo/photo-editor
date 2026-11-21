@@ -51,6 +51,12 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun setFlashField(field: FlashField?) {
+        if (renderer.flashField === field) return
+        renderer.flashField = field
+        requestRender()
+    }
+
     fun setFaceRender(render: FaceRender?) {
         if (renderer.faceRender === render) return
         renderer.faceRender = render

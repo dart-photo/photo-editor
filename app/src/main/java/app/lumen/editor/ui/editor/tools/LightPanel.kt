@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.engine.LightFx
 import app.lumen.editor.model.EditState
+import app.lumen.editor.model.FlashState
 import app.lumen.editor.model.RayLight
 import app.lumen.editor.model.SpotLight
 import app.lumen.editor.ui.editor.EditorViewModel
@@ -41,6 +42,7 @@ internal fun spotIndexOf(target: String?): Int? = target?.takeIf { it.startsWith
 internal fun lightSection(target: String?): String = when {
     target == "ambient" -> "ambient"
     target == "leak" -> "leak"
+    target == "flash" -> "flash"
     target == "spots" || target?.startsWith("spot:") == true -> "spots"
     else -> "rays"
 }
@@ -65,6 +67,7 @@ fun LightPanel(state: EditState, vm: EditorViewModel, target: String?, onTarget:
             FilterChip(selected = section == "ambient", onClick = { onTarget("ambient") }, label = { Text(stringResource(R.string.tb_light_ambient)) })
             FilterChip(selected = section == "spots", onClick = { onTarget("spots") }, label = { Text(stringResource(R.string.tb_light_spots)) })
             FilterChip(selected = section == "leak", onClick = { onTarget("leak") }, label = { Text(stringResource(R.string.tb_light_leak)) })
+            FilterChip(selected = section == "flash", onClick = { onTarget("flash") }, label = { Text(stringResource(R.string.tb_flash)) })
         }
         when (section) {
             "rays" -> {
@@ -147,6 +150,7 @@ fun LightPanel(state: EditState, vm: EditorViewModel, target: String?, onTarget:
                     }
                 }
             }
+            "flash" -> FlashSection(state, vm)
             else -> {
                 val k = light.leak
                 Row(
@@ -174,4 +178,28 @@ fun LightPanel(state: EditState, vm: EditorViewModel, target: String?, onTarget:
             }
         }
     }
+}
+
+/** AI flash (13 A3): find the person and depth once, then two shader sliders. */
+@Composable
+private fun FlashSection(state: EditState, vm: EditorViewModel) {
+    val f = state.flash
+    fun flash(transform: (FlashState) -> FlashState) = vm.update { s -> s.copy(flash = transform(s.flash)) }
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedButton(onClick = vm::runFlash, enabled = !vm.flashBusy) {
+            Text(stringResource(if (vm.flashBusy) R.string.tb_flash_busy else if (f.personId == null) R.string.tb_flash_run else R.string.tb_flash_rerun))
+        }
+        if (f.personId != null) {
+            OutlinedButton(onClick = { vm.applyStep { s -> s.copy(flash = FlashState()) } }) { Text(stringResource(R.string.tb_flash_off)) }
+        }
+    }
+    if (f.personId == null) {
+        Text(stringResource(R.string.tb_flash_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+        return
+    }
+    LabeledSlider(stringResource(R.string.tb_flash_strength), f.flash, 0f..1f, { v -> flash { it.copy(flash = v) } }, vm::commit, reset = 0.6f)
+    LabeledSlider(stringResource(R.string.tb_flash_ambient), f.ambient, -1f..1f, { v -> flash { it.copy(ambient = v) } }, vm::commit, reset = -0.2f)
 }

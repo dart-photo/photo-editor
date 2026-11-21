@@ -314,6 +314,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 update = { v ->
                     v.setCutoutMask(vm.cutoutMask, visible = tool == Tool.Cutout)
                     v.setBokehField(vm.bokehField, visible = tool == Tool.Bokeh && bokehBrush != null)
+                    v.setFlashField(vm.flashField)
                     v.setFaceRender(vm.faceRender)
                     v.setMakeupRender(vm.makeupRender)
                     v.setClearColor(clearArgb)
