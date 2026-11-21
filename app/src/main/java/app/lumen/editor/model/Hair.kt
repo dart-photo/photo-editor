@@ -17,11 +17,17 @@ data class HairState(
     val gloss: Float = 0f,
     /** Mask brush in SOURCE uv: "solid" adds hair, "eraser" removes it; width = fraction of the source short side. */
     val strokes: List<Stroke> = emptyList(),
+    /** 13 B10: none | curls | fluffy | straight, a warp of the hair (no generated pixels); [styleAmount] 0..1. */
+    val style: String = "none",
+    val styleAmount: Float = 0.6f,
+    /** 13 B11: smoothing along the strands inside the hair, 0..1 (shader-only). */
+    val soften: Float = 0f,
 )
 
 /** Hair colours offered by the panel, our own palette; the first one is the default. */
 object HairCatalog {
     val MODES = listOf("solid", "gradient", "rainbow")
+    val STYLES = listOf("curls", "fluffy", "straight")
     val COLORS = listOf(
         0xFF8A4B2AL, // chestnut
         0xFF2A1A14L, // natural black-brown

@@ -409,7 +409,10 @@ data class WarpState(val strokes: List<WarpStroke> = emptyList(), val reshapes: 
 /** Clone-stamp or healing stroke. Pixels under the stroke come from (p + d), all in SOURCE uv. */
 @Serializable
 data class CloneStroke(
-    /** clone | heal | conceal (03 §3.2 遮瑕笔: fill with the surrounding skin tone, keep fine texture; ignores dx/dy) */
+    /**
+     * clone | heal | conceal (03 §3.2 遮瑕笔: fill with the surrounding skin tone, keep fine texture; ignores dx/dy)
+     * | hair (13 B12 grow hair: procedural strands of [color] along [angle], laid out by [seed]; ignores dx/dy)
+     */
     val mode: String = "clone",
     /** Fraction of the source short side. */
     val width: Float = 0.05f,
@@ -417,6 +420,12 @@ data class CloneStroke(
     val dx: Float = 0f,
     val dy: Float = 0f,
     val points: List<Float> = emptyList(),
+    /** Grow hair: kept in the stroke so the strands redraw identically at any resolution. */
+    val seed: Int = 0,
+    /** Grow hair: strand colour (ARGB), measured from the nearest hair when the stroke was painted. */
+    val color: Long = 0L,
+    /** Grow hair: strand direction in radians (image space, y down), from the nearby hair. */
+    val angle: Float = 0f,
 )
 
 @Serializable
