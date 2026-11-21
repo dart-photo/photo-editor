@@ -11,7 +11,7 @@ Kotlin + Jetpack Compose (Material 3), engine OpenGL ES 3.0, ONNX Runtime và Me
 ## Tính năng
 
 ### Trang chủ
-- **Chỉnh ảnh**, **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Bố cục** (ghép nhiều ảnh), **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, và tách nền cả lô: PNG trong suốt hoặc nền trắng / xám).
+- **Chỉnh ảnh**, **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Bố cục** (ghép nhiều ảnh), **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, tách nền cả lô: PNG trong suốt hoặc nền trắng / xám, và đóng watermark đã lưu lên mọi ảnh).
 - Lưới lối tắt có icon: Khuôn mặt, Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong.
 - **Bản nháp:**
   - Mọi chỉnh sửa tự lưu.
@@ -65,7 +65,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 - **Hiệu ứng:** 7 hiệu ứng nghệ thuật: hai màu, chấm in, nhiễu sóng, áp phích, phác thảo, điểm ảnh, đối xứng. Mỗi hiệu ứng có ảnh demo.
 - **Hiệu ứng sáng:** tia sáng, ánh sáng không khí, điểm sáng, rò sáng, **Flash AI** (làm sáng người như có đèn flash, nền tối dần theo khoảng cách).
 - **Ống kính:** sửa méo.
-- **Khung:** tỉ lệ, lề, bo góc, nền màu / chuyển màu / ảnh mờ, bóng, khung "Gương" / "Kéo biên".
+- **Khung:** tỉ lệ, lề, bo góc, nền màu / chuyển màu / ảnh mờ, bóng, khung "Gương" / "Kéo biên"; 12 khung trang trí vẽ bằng vector (Polaroid, phim, tem, viền hoa, vỏ sò, viền kép, đường may, băng dính, góc cổ điển, tim, chấm bi, giấy xé).
 - **Vùng:** mask cục bộ hình tròn, tuyến tính hoặc cọ, mỗi vùng có 8 thanh chỉnh và bộ lọc riêng.
 
 **Tách & xoá**
@@ -88,8 +88,12 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - 7 chế độ hoà trộn, mask cho layer, watermark lặp.
   - **Sau chủ thể:** chữ / ảnh / hình khối nằm sau người (tự tách nền nếu chưa có).
   - **Viền sticker:** viền theo đường bao trong suốt của layer ảnh, chỉnh độ rộng và màu.
+  - **Bong bóng thoại:** 6 dáng khung (bo tròn, bầu dục, vuông, mây, hét, suy nghĩ) có đuôi chỉnh được, và mũi tên chú thích; chữ cong theo cung; phát sáng quanh chữ.
+  - **Kính lúp:** vòng tròn phóng to 1,5–4× một vùng ảnh, đặt ở chỗ khác, có viền và đường nối về vùng gốc.
+  - **Watermark của tôi:** lưu nhiều watermark (chữ, logo, góc, độ trong), chèn bằng một chạm; dùng được cho cả lô trong Sửa hàng loạt.
+  - **Mã QR:** tạo mã QR từ chữ / link (tự viết theo ISO/IEC 18004, tối đa 213 byte), chọn màu mã và màu nền, chèn thành layer ảnh.
   - Kéo để dời, chụm để phóng / xoay.
-- **Vẽ:** nét thường, neon, nét đứt, tẩy.
+- **Vẽ:** nét thường, neon, nét đứt, tẩy, **cọ hoạ tiết** (rải tim, sao, hoa, chấm sáng, bong bóng, ruy băng dọc nét; chỉnh cỡ, khoảng cách, xoay ngẫu nhiên).
 - **Che:** cọ ô vuông hoặc làm mờ; kéo khung chữ nhật để che; "Che mặt tự động" (mọi mặt hoặc trừ mặt lớn nhất).
 
 **Biến dạng:** hoá lỏng, chỉnh dáng theo vùng elip, kéo dài một dải.
@@ -169,7 +173,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 827 unit test pass; `lintDebug` không có lỗi.
+- 914 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 
