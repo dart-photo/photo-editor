@@ -21,6 +21,7 @@ import app.lumen.editor.model.Stroke
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.previewBox
 import java.util.UUID
+import kotlin.random.Random
 
 @Composable
 fun PaintOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: Stroke, modifier: Modifier) {
@@ -38,7 +39,9 @@ fun PaintOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: 
             if (b.width <= 0f || b.height <= 0f) return@awaitEachGesture
             fun nx(px: Float) = (px - b.left) / b.width
             fun ny(py: Float) = (py - b.top) / b.height
-            var s = StrokeMath.append(currentBrush.copy(points = emptyList()), nx(down.position.x), ny(down.position.y))
+            // A fresh seed per stroke, stored in it, so the pattern brush redraws the same stamps later.
+            val start = currentBrush.copy(points = emptyList(), seed = if (currentBrush.brush == "pattern") Random.nextInt() else 0)
+            var s = StrokeMath.append(start, nx(down.position.x), ny(down.position.y))
             live = s
             var cancelled = false
             do {

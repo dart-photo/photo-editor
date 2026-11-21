@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import app.lumen.editor.engine.PatternBrush
 import app.lumen.editor.engine.StrokeMath
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.PaintLayer
@@ -31,7 +32,15 @@ import app.lumen.editor.ui.editor.LabeledSlider
 import androidx.compose.ui.res.stringResource
 import app.lumen.editor.R
 
-private val brushes = listOf("solid" to R.string.tb_paint_solid, "neon" to R.string.tb_paint_neon, "dashed" to R.string.tb_paint_dashed, "eraser" to R.string.tb_eraser)
+private val brushes = listOf(
+    "solid" to R.string.tb_paint_solid, "neon" to R.string.tb_paint_neon, "dashed" to R.string.tb_paint_dashed,
+    "pattern" to R.string.tb_paint_pattern, "eraser" to R.string.tb_eraser,
+)
+
+private val patterns = listOf(
+    "heart" to R.string.tb_heart, "star" to R.string.tb_star, "flower" to R.string.tb_pattern_flower,
+    "sparkle" to R.string.tb_pattern_sparkle, "bubble" to R.string.tb_pattern_bubble, "ribbon" to R.string.tb_pattern_ribbon,
+)
 
 private val swatches = listOf(
     0xFFFFFFFF, 0xFF000000, 0xFFE53935, 0xFFFB8C00, 0xFFFDD835, 0xFF43A047, 0xFF1E88E5, 0xFFD81B60,
@@ -49,6 +58,19 @@ fun PaintPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (S
             for ((id, label) in brushes) {
                 FilterChip(selected = brush.brush == id, onClick = { onBrush(brush.copy(brush = id)) }, label = { Text(stringResource(label)) })
             }
+        }
+        // Pattern brush (13 D1): which shape to stamp, how far apart and how much each one turns.
+        if (brush.brush == "pattern") {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for ((id, label) in patterns) {
+                    FilterChip(selected = PatternBrush.nameOrHeart(brush.pattern) == id, onClick = { onBrush(brush.copy(pattern = id)) }, label = { Text(stringResource(label)) })
+                }
+            }
+            LabeledSlider(stringResource(R.string.tb_paint_spacing), PatternBrush.clampSpacing(brush.spacing), 0.6f..4f, { onBrush(brush.copy(spacing = it)) }, {}, reset = 1.4f)
+            LabeledSlider(stringResource(R.string.tb_paint_jitter), PatternBrush.clampJitter(brush.jitter), 0f..1f, { onBrush(brush.copy(jitter = it)) }, {}, reset = 0.5f)
         }
         // Colour is meaningless for the eraser, so the row is dimmed and inert there.
         Row(

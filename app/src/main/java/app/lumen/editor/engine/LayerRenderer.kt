@@ -160,6 +160,11 @@ object LayerRenderer {
         val widthPx = s.width * min(width, height)
         val grouped = s.brush != "eraser" && s.opacity < 1f
         val saved = if (grouped) canvas.saveLayerAlpha(0f, 0f, width, height, (s.opacity * 255f).toInt()) else -1
+        if (s.brush == "pattern") {
+            drawPattern(canvas, s, width, height)
+            if (grouped) canvas.restoreToCount(saved)
+            return
+        }
         val dot = s.points.size == 2 || StrokeMath.isDot(s)
         val path = if (dot) null else strokePath(s, width, height)
         val cx = s.points[0] * width
@@ -194,6 +199,44 @@ object LayerRenderer {
             else -> draw(paint(color, widthPx))
         }
         if (grouped) canvas.restoreToCount(saved)
+    }
+
+    // Unit-box paths per pattern; stamps only scale and rotate them, so they are built once.
+    private val patternPaths = HashMap<String, Path>()
+
+    private fun patternPath(name: String): Path = synchronized(patternPaths) {
+        patternPaths.getOrPut(name) {
+            val o = PatternBrush.outline(name)
+            Path().apply {
+                for (i in 0 until o.size / 2) if (i == 0) moveTo(o[0], o[1]) else lineTo(o[i * 2], o[i * 2 + 1])
+                close()
+            }
+        }
+    }
+
+    /** Pattern brush (13 D1): each stamp is the unit outline moved, turned and scaled; a bubble is a ring with a highlight. */
+    private fun drawPattern(canvas: Canvas, s: Stroke, width: Float, height: Float) {
+        val name = PatternBrush.nameOrHeart(s.pattern)
+        val path = patternPath(name)
+        val short = min(width, height)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = s.color.toInt() }
+        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = s.color.toInt(); strokeWidth = 0.09f }
+        val shine = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = 0xCCFFFFFF.toInt() }
+        for (st in PatternBrush.stamps(s, width, height)) {
+            val px = st.size * short
+            if (px < 0.5f) continue
+            val sc = canvas.save()
+            canvas.translate(st.x * width, st.y * height)
+            canvas.rotate(st.rotation)
+            canvas.scale(px, px)
+            if (name == "bubble") {
+                canvas.drawCircle(0f, 0f, 0.455f, ring)
+                canvas.drawCircle(-0.2f, -0.2f, 0.08f, shine)
+            } else {
+                canvas.drawPath(path, fill)
+            }
+            canvas.restoreToCount(sc)
+        }
     }
 
     private fun drawPaintLayer(canvas: Canvas, l: PaintLayer, width: Float, height: Float) {

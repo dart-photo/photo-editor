@@ -243,4 +243,11 @@
     <string name="tb_mosaic_auto_faces">Cover faces</string>
     <string name="tb_mosaic_auto_except">All but the largest</string>
     <string name="tb_mosaic_no_faces">No faces found</string>
+    <string name="tb_paint_pattern">Pattern</string>
+    <string name="tb_paint_spacing">Spacing</string>
+    <string name="tb_paint_jitter">Random rotation</string>
+    <string name="tb_pattern_flower">Flower</string>
+    <string name="tb_pattern_sparkle">Sparkle</string>
+    <string name="tb_pattern_bubble">Bubble</string>
+    <string name="tb_pattern_ribbon">Ribbon</string>
 </resources>

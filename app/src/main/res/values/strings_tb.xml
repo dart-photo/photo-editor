@@ -243,4 +243,11 @@
     <string name="tb_mosaic_auto_faces">Che mặt tự động</string>
     <string name="tb_mosaic_auto_except">Trừ mặt lớn nhất</string>
     <string name="tb_mosaic_no_faces">Không thấy khuôn mặt nào</string>
+    <string name="tb_paint_pattern">Hoạ tiết</string>
+    <string name="tb_paint_spacing">Khoảng cách</string>
+    <string name="tb_paint_jitter">Xoay ngẫu nhiên</string>
+    <string name="tb_pattern_flower">Hoa</string>
+    <string name="tb_pattern_sparkle">Chấm sáng</string>
+    <string name="tb_pattern_bubble">Bong bóng</string>
+    <string name="tb_pattern_ribbon">Ruy băng</string>
 </resources>
