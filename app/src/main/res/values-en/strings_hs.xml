@@ -4,4 +4,5 @@
     <string name="hs_flyaway_none">No flyaways found around the hair</string>
     <string name="hs_flyaway_done">Flyaways removed</string>
     <string name="hs_flyaway_failed">Could not remove flyaways: %1$s</string>
+    <string name="hs_grow_no_hair">No hair near the painted area to take colour and direction from</string>
 </resources>

@@ -4,4 +4,5 @@
     <string name="hs_flyaway_none">Không thấy tóc con quanh viền tóc</string>
     <string name="hs_flyaway_done">Đã xoá tóc con</string>
     <string name="hs_flyaway_failed">Không xoá được tóc con: %1$s</string>
+    <string name="hs_grow_no_hair">Không có tóc gần chỗ vừa tô để lấy màu và hướng</string>
 </resources>

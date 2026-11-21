@@ -1031,6 +1031,43 @@ class EditorViewModel(
         }
     }
 
+    /**
+     * Grow hair (13 B12): measures the colour and strand direction of the hair next to the painted area ([points] source uv,
+     * [width] fraction of the source short side) and adds it as a "hair" clone stroke with a fresh seed, as one step.
+     */
+    fun growHair(points: List<Float>, width: Float) {
+        val photo = preview ?: return
+        if (points.size < 2) return
+        val id = state.hair.maskId
+        val strokes = state.hair.strokes
+        viewModelScope.launch {
+            val mask = if (id == null) null else hairMaskCache?.takeIf { it.first == id }?.second
+                ?: withContext(Dispatchers.IO) { masks?.load(id) }?.also { hairMaskCache = id to it }
+            val sample = withContext(Dispatchers.Default) {
+                val src = if (photo.config == Bitmap.Config.HARDWARE) photo.copy(Bitmap.Config.ARGB_8888, false) else photo
+                val w = src.width
+                val h = src.height
+                val px = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
+                if (src !== photo) src.recycle()
+                val hair = mask?.let { m ->
+                    val a = m.alpha.copyOf()
+                    for (st in strokes) MaskRefine.stamp(a, m.width, m.height, st)
+                    val b = app.lumen.editor.engine.RemovalMath.holeFromMask(Mask(m.width, m.height, a), w, h)
+                    FloatArray(b.size) { if (b[it].toInt() != 0) 1f else 0f }
+                }
+                app.lumen.editor.engine.HairGrow.analyse(px, w, h, hair, points, width)
+            }
+            if (sample == null) {
+                error = Strings.t(R.string.hs_grow_no_hair)
+                return@launch
+            }
+            val stroke = app.lumen.editor.model.CloneStroke(
+                mode = "hair", width = width, points = points, seed = kotlin.random.Random.nextInt(), color = sample.color, angle = sample.angle,
+            )
+            applyStep { it.copy(clone = it.clone.copy(strokes = it.clone.strokes + stroke)) }
+        }
+    }
+
     /** Luma 0..1 of [photo] scaled to w × h (the hair-mask grid). Off the main thread. */
     private fun lumaGrid(photo: Bitmap, w: Int, h: Int): FloatArray {
         val small = if (photo.width == w && photo.height == h) photo else Bitmap.createScaledBitmap(photo, w, h, true)

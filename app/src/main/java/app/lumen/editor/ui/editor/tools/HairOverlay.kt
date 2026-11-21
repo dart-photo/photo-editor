@@ -33,7 +33,8 @@ import androidx.compose.ui.res.stringResource
 import app.lumen.editor.R
 
 /**
- * With a [brush] a drag paints one add / remove-hair stroke (stored in source uv, one undo step); without one,
+ * With a [brush] a drag paints one add / remove-hair stroke (stored in source uv, one undo step) or a grow-hair stroke
+ * ([EditorViewModel.growHair]); without one,
  * holding shows the original via [onCompare].
  */
 @Composable
@@ -75,7 +76,7 @@ fun HairOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: S
                         return@awaitEachGesture
                     }
 
-                    val base = b.copy(brush = if (b.brush == "eraser") "eraser" else "solid", points = emptyList())
+                    val base = b.copy(brush = if (b.brush == "eraser" || b.brush == "grow") b.brush else "solid", points = emptyList())
                     var s = StrokeMath.append(base, nx(down.position.x), ny(down.position.y))
                     live = s
                     var cancelled = false
@@ -93,8 +94,13 @@ fun HairOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: S
                     if (!cancelled && s.points.isNotEmpty()) {
                         val src = MosaicMask.toSource(StrokeMath.simplify(s), srcW, srcH, current.crop)
                         if (src.points.isNotEmpty()) {
-                            // A new strokes list is what tells the field to be recomposed.
-                            vm.applyStep { st -> st.copy(hair = addHairStroke(st.hair, src)) }
+                            if (src.brush == "grow") {
+                                // Grow hair (13 B12) becomes strands drawn into the photo, not a mask edit.
+                                vm.growHair(src.points, src.width)
+                            } else {
+                                // A new strokes list is what tells the field to be recomposed.
+                                vm.applyStep { st -> st.copy(hair = addHairStroke(st.hair, src)) }
+                            }
                         }
                     }
                 }
@@ -114,7 +120,11 @@ fun HairOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: S
             }
             val dia = l.width * min(box.width, box.height)
             // Green = hair added, red = hair removed, matching the show-mask tint.
-            val tint = if (l.brush == "eraser") Color.Red.copy(alpha = 0.4f) else Color(0xFF4CAF50).copy(alpha = 0.5f)
+            val tint = when (l.brush) {
+                "eraser" -> Color.Red.copy(alpha = 0.4f)
+                "grow" -> Color(0xFF8A5A3C).copy(alpha = 0.5f)
+                else -> Color(0xFF4CAF50).copy(alpha = 0.5f)
+            }
             drawPath(path, tint, style = DrawStroke(width = dia, cap = StrokeCap.Round, join = StrokeJoin.Round))
             val tip = Offset(box.left + l.points[l.points.size - 2] * box.width, box.top + l.points[l.points.size - 1] * box.height)
             drawCircle(Color.White, dia / 2f, tip, style = DrawStroke(width = 2f))

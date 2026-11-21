@@ -29,7 +29,7 @@ object CloneMath {
             i += 2
         }
         return s.copy(
-            mode = if (s.mode == "heal" || s.mode == "conceal") s.mode else "clone",
+            mode = if (s.mode == "heal" || s.mode == "conceal" || s.mode == "hair") s.mode else "clone",
             width = if (s.width.isFinite()) s.width.coerceIn(0.005f, 0.3f) else 0.05f,
             hardness = if (s.hardness.isFinite()) s.hardness.coerceIn(0f, 1f) else 0.5f,
             dx = if (s.dx.isFinite()) s.dx.coerceIn(-2f, 2f) else 0f,
@@ -42,7 +42,8 @@ object CloneMath {
         if (w <= 0 || h <= 0 || pixels.size < w * h) return
         for (raw in strokes) {
             val s = clampStroke(raw)
-            if (s.points.size >= 2) applyStroke(pixels, w, h, s)
+            // Grow-hair strokes (13 B12) paint strands instead of copying pixels.
+            if (s.points.size >= 2) { if (s.mode == "hair") HairGrow.draw(pixels, w, h, s) else applyStroke(pixels, w, h, s) }
         }
     }
 
