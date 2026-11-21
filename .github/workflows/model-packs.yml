@@ -1,0 +1,74 @@
+# Weekly check of the downloadable AI model packs (data/ModelPacks.kt):
+# - fails when a pinned download no longer serves the expected file (users could not install that pack);
+# - keeps one issue open while a pack is broken or a newer upstream model exists, and closes it when all is clear.
+# Updating a model stays manual: check its inputs/outputs, test on a device, then change URL + SHA-256 + size.
+name: Model packs
+
+on:
+  schedule:
+    - cron: "17 3 * * 1" # Mondays 03:17 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - app/src/main/java/app/lumen/editor/data/ModelPacks.kt
+      - scripts/check-model-packs.py
+      - .github/workflows/model-packs.yml
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: model-packs
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check model packs
+        id: check
+        run: |
+          set +e
+          python3 scripts/check-model-packs.py --report report.md
+          code=$?
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+          if grep -qE '❌|🆕' report.md; then echo "findings=true" >> "$GITHUB_OUTPUT"; else echo "findings=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Open or update the tracking issue
+        if: steps.check.outputs.findings == 'true' && github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Model packs: broken download or newer model available"
+        run: |
+          {
+            cat report.md
+            echo
+            echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo
+            echo "To update a pack: check the new model's inputs/outputs, test it on a device, then change its URL (pinned commit or version folder), SHA-256 and size in ModelPacks.kt and the row in assets/models/MODELS.md."
+          } > body.md
+          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file body.md
+          else
+            gh issue create --title "$TITLE" --body-file body.md
+          fi
+
+      - name: Close the tracking issue when all is clear
+        if: steps.check.outputs.findings == 'false' && github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Model packs: broken download or newer model available"
+        run: |
+          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then gh issue close "$number" --comment "All model packs download correctly and are up to date."; fi
+
+      - name: Fail when a pinned download is broken
+        if: steps.check.outputs.exit != '0'
+        run: exit 1
