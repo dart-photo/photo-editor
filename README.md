@@ -43,7 +43,11 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - 6 bộ trang điểm có sẵn.
   - Từng món: nền, son (lì / bóng / nhũ / ombré), má hồng, tạo khối, bắt sáng, lông mày, phấn mắt, kẻ mắt, mi, mí đôi, bọng mắt cười, đèn mắt, lens, nốt ruồi / tàn nhang.
   - Cọ trang điểm.
+  - Bắt chước trang điểm: chọn ảnh mẫu có mặt người, app lấy màu son, má, phấn mắt, lông mày và gán cho mặt đang chọn.
 - **Tóc:** tách tóc tự động; đổi màu (một màu / chuyển màu chân → ngọn / cầu vồng), bóng tóc, cọ thêm / bớt tóc.
+  - Kiểu tóc không sinh ảnh: xoăn (sóng dọc tóc kèm bóng sáng theo sóng), phồng, duỗi (làm phẳng viền), có thanh mức; mặt và nền xa tóc đứng yên.
+  - Làm mượt tóc theo hướng sợi; xoá tóc con quanh viền tóc (MI-GAN, gói Xoá vật thể).
+  - Cọ mọc tóc: tô lên chỗ thưa, app vẽ sợi cùng màu và hướng với tóc gần đó.
 - **Dáng người:** nhận diện khung xương; thon người, eo, chân, tay, ngực, hông, vai, cổ, đầu nhỏ, chân dài / cao lên. Nền quanh người được giữ không cong.
 - **Nét mặt AI:** phục hồi khuôn mặt mờ hoặc ảnh cũ (GFPGAN), có thanh mức độ.
 
@@ -175,7 +179,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 958 unit test pass; `lintDebug` không có lỗi.
+- 992 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 
