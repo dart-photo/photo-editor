@@ -42,7 +42,7 @@ class HomeEntriesTest {
         assertEquals(HomeAction.EditorTool(MONTAGE_TOOL), byId.getValue("montage").action)
         assertEquals(HomeAction.IdPhoto, byId.getValue("idphoto").action)
         assertEquals(HomeAction.Batch, byId.getValue("batch").action)
-        assertEquals(HomeAction.Collage, byId.getValue("meme").action)
+        assertEquals(HomeAction.Meme, byId.getValue("meme").action)
         assertEquals(R.string.id_home, byId.getValue("idphoto").labelRes)
         assertEquals(R.string.mont_home, byId.getValue("montage").labelRes)
     }
@@ -70,4 +70,10 @@ class HomeEntriesTest {
     @Test fun recentDraftsEmpty() = assertEquals(emptyList<Draft>(), recentDrafts(emptyList()))
 
     @Test fun recentDraftsCustomLimit() = assertEquals(listOf("y"), recentDrafts(listOf(draft("x", 1), draft("y", 2)), limit = 1).map { it.id })
+
+    @Test fun memeWithOnePhotoFillsBothGridCells() = assertEquals(listOf("a", "a"), memeSources(listOf("a")))
+
+    @Test fun memeKeepsSeveralPhotos() = assertEquals(listOf("a", "b", "c"), memeSources(listOf("a", "b", "c")))
+
+    @Test fun memeTakesAtMostNine() = assertEquals(9, memeSources((1..12).map { "p$it" }).size)
 }

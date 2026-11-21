@@ -17,6 +17,9 @@ sealed interface HomeAction {
 
     /** Pick one portrait, then open the ID photo screen. */
     data object IdPhoto : HomeAction
+
+    /** Pick 1–9 photos, then open the collage screen already in Meme mode. */
+    data object Meme : HomeAction
 }
 
 /** One Home hero card or tool-row icon; [id] is the stable lazy-list key. */
@@ -42,8 +45,7 @@ val HOME_TOOL_ROW: List<HomeEntry> = listOf(
     "Paint" to R.string.home_tool_paint, "Curves" to R.string.home_tool_curves, "Remove" to R.string.home_tool_remove,
     "Cutout" to R.string.home_tool_cutout,
 ).map { (tool, label) -> HomeEntry(tool, label, HomeAction.EditorTool(tool)) } + listOf(
-    // Memes are made in the collage screen; this is only a shortcut to it.
-    HomeEntry("meme", R.string.home_tool_meme, HomeAction.Collage),
+    HomeEntry("meme", R.string.home_tool_meme, HomeAction.Meme),
 )
 
 /** How many drafts the Home "recent" row shows; the rest are on the Drafts screen. */
@@ -52,3 +54,6 @@ const val RECENT_LIMIT = 8
 /** Newest drafts first (ties by id so the row does not reshuffle), at most [limit]. */
 fun recentDrafts(drafts: List<Draft>, limit: Int = RECENT_LIMIT): List<Draft> =
     drafts.sortedWith(compareByDescending<Draft> { it.updatedAt }.thenBy { it.id }).take(limit)
+
+/** Photos for a Home meme: at most 9; a single photo fills both cells so Grid mode never has an empty slot. */
+fun memeSources(paths: List<String>): List<String> = if (paths.size == 1) paths + paths else paths.take(9)

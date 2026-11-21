@@ -67,11 +67,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.R
 import app.lumen.editor.collage.CollageTemplates
+import app.lumen.editor.collage.MemeLayouts
+import app.lumen.editor.ui.collage.CollageViewModel
 import app.lumen.editor.data.BatchPlan
 import app.lumen.editor.data.Draft
 import app.lumen.editor.data.DraftKind
 import app.lumen.editor.data.DraftStore
 import app.lumen.editor.model.CellImage
+import app.lumen.editor.model.CollageMode
 import app.lumen.editor.model.CollageState
 import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.editor.toolIcon
@@ -180,6 +183,30 @@ fun HomeScreen(
         }
     }
 
+    // Meme: one photo is enough; the collage opens in Meme mode with the classic template's default captions.
+    val pickMeme = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(9)) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        importing = true
+        scope.launch {
+            try {
+                val paths = memeSources(uris.take(9).map { store.importSource(it) })
+                val template = CollageTemplates.forCount(paths.size).first()
+                val captions = MemeLayouts.captionsFor(emptyList(), CollageViewModel.MEME_DEFAULTS.getValue(MEME_TEMPLATE).map { Strings.t(it) })
+                val collage = CollageState(
+                    templateId = template.id, root = template.root, images = paths.map { CellImage(it) },
+                    mode = CollageMode.Meme, memeTemplate = MEME_TEMPLATE, memeCaptions = captions,
+                )
+                val draft = Draft(id = store.newId(), kind = DraftKind.Collage, sources = paths.distinct(), collage = collage)
+                store.save(draft)
+                onOpenCollage(draft.id)
+            } catch (e: Exception) {
+                Toast.makeText(context, Strings.t(R.string.home_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+            } finally {
+                importing = false
+            }
+        }
+    }
+
     val images = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     val run: (HomeAction) -> Unit = { action ->
         when (action) {
@@ -190,6 +217,7 @@ fun HomeScreen(
             HomeAction.Collage -> pickMany.launch(images)
             HomeAction.Batch -> pickBatch.launch(images)
             HomeAction.IdPhoto -> pickIdPhoto.launch(images)
+            HomeAction.Meme -> pickMeme.launch(images)
         }
     }
 
@@ -357,3 +385,6 @@ private fun entryIcon(id: String): ImageVector = when (id) {
 
 /** Editor entry for Home "Ghép tách nền": the cutout tool, starting with "Thêm ảnh tách nền". */
 const val MONTAGE_TOOL = "Montage"
+
+/** Template a Home meme starts on (top / bottom captions). */
+private const val MEME_TEMPLATE = "meme_classic"
