@@ -37,6 +37,10 @@ android {
     }
 
     buildTypes {
+        // A separate id lets the debug build sit next to the signed release build on a device.
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -66,12 +70,6 @@ android {
     androidResources {
         noCompress += listOf("onnx", "task", "tflite")
     }
-}
-
-// The Material icons artifacts (and icons-core through the Compose BOM) ask for kotlin-stdlib-common, a metadata-only
-// multiplatform artifact that is empty on Android; leave it out of every configuration.
-configurations.configureEach {
-    exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-common")
 }
 
 dependencies {

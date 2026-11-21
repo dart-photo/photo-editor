@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Debug only: trusts user CAs (res/xml/network_security_config.xml in this source set) and is labelled apart
+         from the release build it can sit next to. -->
+    <application
+        android:label="Lumen debug"
+        android:networkSecurityConfig="@xml/network_security_config"
+        tools:replace="android:label" />
+</manifest>

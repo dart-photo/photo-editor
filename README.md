@@ -111,6 +111,8 @@ Kết quả: `app/build/outputs/apk/debug/app-debug.apk` (khoảng 29 MB) và `a
 
 Chạy trên emulator: AVD `lumen37` (Pixel 7, API 37 arm64) đã tạo sẵn. Bật bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`.
 
+Mạng có kiểm tra HTTPS (Cloudflare Zero Trust của công ty): Gradle cần truststore có CA đó (`systemProp.javax.net.ssl.trustStore` trong `~/.gradle/gradle.properties`). Bản **debug** (`app.lumen.editor.debug`, tên "Lumen debug", cài song song với bản release) tin thêm CA người dùng cài trên máy, để thử tải model trên emulator sau proxy; bản release chỉ tin CA hệ thống.
+
 Ba tham số `-Djavax.net.ssl.*` là bắt buộc trên máy này vì hai lý do:
 - Mạng đi qua Cloudflare Gateway, nên JDK cần thêm CA của Gateway. File `../.certs/truststore.p12` gồm cacerts của JDK cộng với CA đó.
 - `~/.gradle/gradle.properties` đang trỏ tới truststore `Tool/booking/.certs/truststore.jks`, file này không còn tồn tại.
