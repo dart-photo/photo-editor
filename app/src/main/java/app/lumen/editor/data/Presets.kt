@@ -1,6 +1,7 @@
 package app.lumen.editor.data
 
 import app.lumen.editor.engine.AutoEnhance
+import app.lumen.editor.engine.BeautyLook
 import app.lumen.editor.model.Adjustments
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.FaceEdit
@@ -14,11 +15,7 @@ object Presets {
     const val AUTO_ID = "auto"
 
     /** True when [e] changes nothing on the face (beauty, reshape, lines and makeup all off). */
-    fun isNeutral(e: FaceEdit): Boolean =
-        e.smooth == 0f && e.even == 0f && e.tone == 0f && e.eyeBright == 0f && e.darkCircles == 0f && e.teeth == 0f &&
-            e.slim == 0f && e.jaw == 0f && e.chin == 0f && e.forehead == 0f && e.eyeSize == 0f && e.eyeDistance == 0f &&
-            e.nose == 0f && e.mouth == 0f && e.hairline == 0f && e.wrinkles == 0f && e.smileLines == 0f &&
-            e.mouthLines == 0f && e.texture == 0f && e.makeup.isEmpty()
+    fun isNeutral(e: FaceEdit): Boolean = BeautyLook.isNeutral(e) && e.makeup.isEmpty()
 
     /**
      * The face part of a preset saved from [state]: the first edited face, without its moles (they belong to that person).

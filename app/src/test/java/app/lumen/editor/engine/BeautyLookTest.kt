@@ -140,4 +140,65 @@ class BeautyLookTest {
         val half = BeautyLook.addTexture(smoothed, c0, fine, 0.5f)
         assertEquals(0.515f, half[0], 1e-5f)
     }
+
+    // Batch 24 (B3–B8).
+
+    @Test fun clampRepairsTheBatch24Sliders() {
+        val c = BeautyLook.clamp(
+            FaceEdit(eyeBags = 2f, tearTrough = -1f, neckLines = Float.NaN, plump = 3f, lift = -0.5f, cheeks = Float.NaN, foreheadFill = 1.5f, doubleChin = -2f, symmetry = 9f),
+        )
+        assertEquals(1f, c.eyeBags, 0f)
+        assertEquals(0f, c.tearTrough, 0f)
+        assertEquals(0f, c.neckLines, 0f)
+        assertEquals(1f, c.plump, 0f)
+        assertEquals(0f, c.lift, 0f)
+        assertEquals(0f, c.cheeks, 0f)
+        assertEquals(1f, c.foreheadFill, 0f)
+        assertEquals(0f, c.doubleChin, 0f)
+        assertEquals(1f, c.symmetry, 0f)
+    }
+
+    @Test fun maskCSlidersAreNotIdentityButSymmetryAloneIs() {
+        val on = listOf(
+            FaceEdit(eyeBags = 0.5f), FaceEdit(tearTrough = 0.5f), FaceEdit(neckLines = 0.5f), FaceEdit(plump = 0.5f),
+            FaceEdit(lift = 0.5f), FaceEdit(cheeks = 0.5f), FaceEdit(foreheadFill = 0.5f), FaceEdit(doubleChin = 0.5f),
+        )
+        for (e in on) assertFalse(e.toString(), BeautyLook.isIdentity(listOf(e)))
+        assertTrue(BeautyLook.isIdentity(listOf(FaceEdit(symmetry = 1f, male = true))))
+    }
+
+    @Test fun fillLightIsSoftLightThatBrightensMidtonesOnly() {
+        val grey = floatArrayOf(0.5f, 0.5f, 0.5f)
+        val none = BeautyLook.fillLight(grey, 0f)
+        for (i in 0..2) assertEquals(0.5f, none[i], 1e-6f)
+        // b = 0.65: (1 - 1.3) * 0.25 + 1.3 * 0.5 = 0.575.
+        assertEquals(0.575f, BeautyLook.fillLight(grey, 1f)[0], 1e-5f)
+        val ends = BeautyLook.fillLight(floatArrayOf(0f, 1f, 0.2f), 1f)
+        assertEquals(0f, ends[0], 1e-6f)
+        assertEquals(1f, ends[1], 1e-6f)
+        assertTrue(ends[2] > 0.2f && ends[2] < 0.3f)
+        assertEquals(0.5f, BeautyLook.fillLight(grey, Float.NaN)[0], 1e-6f)
+    }
+
+    @Test fun maleModeKeepsOnlyFoundationContourAndBrows() {
+        val item = app.lumen.editor.model.MakeupItem(amount = 0.6f)
+        val m = app.lumen.editor.model.Makeup(
+            look = "natural", lookLevel = 0.8f, foundation = item, lips = item, blush = item, contour = item, brows = item, liner = item,
+            moles = listOf(app.lumen.editor.model.MakeupMole(0f, 0f)),
+        )
+        assertEquals(m, BeautyLook.visibleMakeup(FaceEdit(makeup = m)))
+        val male = BeautyLook.visibleMakeup(FaceEdit(male = true, makeup = m))
+        assertEquals(app.lumen.editor.model.Makeup(foundation = item, contour = item, brows = item), male)
+    }
+
+    @Test fun neutralCoversEveryFaceSlider() {
+        assertTrue(BeautyLook.isNeutral(FaceEdit(index = 2, male = true)))
+        val on = listOf(
+            FaceEdit(slim = 0.1f), FaceEdit(hairline = -0.2f), FaceEdit(symmetry = 0.3f), FaceEdit(doubleChin = 0.2f),
+            FaceEdit(eyeBags = 0.2f), FaceEdit(smooth = 0.1f), FaceEdit(plump = 0.4f),
+        )
+        for (e in on) assertFalse(e.toString(), BeautyLook.isNeutral(e))
+        assertTrue(BeautyLook.hasReshape(FaceEdit(symmetry = 0.3f)))
+        assertFalse(BeautyLook.hasReshape(FaceEdit(eyeBags = 1f, neckLines = 1f, tearTrough = 1f)))
+    }
 }

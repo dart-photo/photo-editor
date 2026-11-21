@@ -926,12 +926,8 @@ class EditorViewModel(
         }
     }
 
-    private fun isFaceEditNeutral(e: FaceEdit) =
-        e.smooth == 0f && e.even == 0f && e.tone == 0f && e.eyeBright == 0f && e.darkCircles == 0f && e.teeth == 0f &&
-            e.slim == 0f && e.jaw == 0f && e.chin == 0f && e.forehead == 0f &&
-            e.eyeSize == 0f && e.eyeDistance == 0f && e.nose == 0f && e.mouth == 0f && e.hairline == 0f &&
-            e.wrinkles == 0f && e.smileLines == 0f && e.mouthLines == 0f && e.texture == 0f &&
-            e.makeup.foundation.amount <= 0f
+    // Foundation is the only makeup the masks read (isIdentity looks at it); the rest has its own bake.
+    private fun isFaceEditNeutral(e: FaceEdit) = app.lumen.editor.engine.BeautyLook.isNeutral(e)
 
     /** Bokeh field (BokehFieldMath.compose of the stored depth + subject masks) for the renderer; null until the model has run. */
     var bokehField by mutableStateOf<app.lumen.editor.engine.BokehField?>(null); private set

@@ -1,6 +1,7 @@
 package app.lumen.editor.engine
 
 import app.lumen.editor.model.FaceEdit
+import app.lumen.editor.model.Makeup
 import kotlin.math.abs
 import kotlin.math.exp
 
@@ -30,15 +31,59 @@ object BeautyLook {
         eyeDistance = fix(e.eyeDistance, -1f, 1f),
         nose = fix(e.nose, -1f, 1f),
         mouth = fix(e.mouth, -1f, 1f),
+        eyeBags = fix(e.eyeBags, 0f, 1f),
+        tearTrough = fix(e.tearTrough, 0f, 1f),
+        neckLines = fix(e.neckLines, 0f, 1f),
+        plump = fix(e.plump, 0f, 1f),
+        lift = fix(e.lift, 0f, 1f),
+        cheeks = fix(e.cheeks, 0f, 1f),
+        foreheadFill = fix(e.foreheadFill, 0f, 1f),
+        doubleChin = fix(e.doubleChin, 0f, 1f),
+        symmetry = fix(e.symmetry, 0f, 1f),
     )
 
-    /** True when no edit changes colour (smooth, even, tone, eyeBright, darkCircles, teeth, lines, texture, foundation all 0); reshape does not count. */
+    /**
+     * True when no edit changes colour (smooth, even, tone, eyeBright, darkCircles, teeth, lines, texture, foundation, and the
+     * maskC sliders: eye bags, tear trough, neck lines, plump, lift, cheeks, forehead fill, double chin, all 0); pure reshape
+     * (including symmetry) does not count.
+     */
     fun isIdentity(edits: List<FaceEdit>): Boolean = edits.all {
         val e = clamp(it)
         e.smooth == 0f && e.even == 0f && e.tone == 0f && e.eyeBright == 0f && e.darkCircles == 0f && e.teeth == 0f &&
             e.wrinkles == 0f && e.smileLines == 0f && e.mouthLines == 0f && e.texture == 0f &&
-            !(e.makeup.foundation.amount > 0f)
+            !(e.makeup.foundation.amount > 0f) && !usesMaskC(e)
     }
+
+    /** True when any face-warp slider is on (reshape, hairline, symmetry; fill / lift / double chin also warp). */
+    fun hasReshape(e: FaceEdit): Boolean {
+        val c = clamp(e)
+        return c.slim != 0f || c.jaw != 0f || c.chin != 0f || c.forehead != 0f || c.eyeSize != 0f || c.eyeDistance != 0f ||
+            c.nose != 0f || c.mouth != 0f || fix(c.hairline, -1f, 1f) != 0f || c.symmetry > 0f || c.plump > 0f || c.lift > 0f ||
+            c.cheeks > 0f || c.foreheadFill > 0f || c.doubleChin > 0f
+    }
+
+    /** True when [e] changes nothing the beauty masks or the face warp draw (makeup other than foundation is not looked at). */
+    fun isNeutral(e: FaceEdit): Boolean = isIdentity(listOf(e)) && !hasReshape(e)
+
+    /** True when any slider that writes maskC is on (they all also need the beauty block). */
+    fun usesMaskC(e: FaceEdit): Boolean {
+        val c = clamp(e)
+        return c.eyeBags > 0f || c.tearTrough > 0f || c.neckLines > 0f || c.plump > 0f || c.lift > 0f ||
+            c.cheeks > 0f || c.foreheadFill > 0f || c.doubleChin > 0f
+    }
+
+    /**
+     * Fill light (13 B4) on one RGB pixel: soft light (pegtop: (1 − 2b)c² + 2bc) with a blend value b = 0.5 + 0.15 [w].
+     * b = 0.5 is identity; 0 and 1 stay put, so shadows and highlights keep their shape and only the midtones lift (mid grey +0.075 at w = 1).
+     */
+    fun fillLight(c: FloatArray, w: Float): FloatArray {
+        val b = 0.5f + 0.15f * fix(w, 0f, 1f)
+        return FloatArray(3) { ((1f - 2f * b) * c[it] * c[it] + 2f * b * c[it]).coerceIn(0f, 1f) }
+    }
+
+    /** Makeup that is drawn for this face: in male mode (13 B8) only foundation, contour and brows; looks and moles are dropped. */
+    fun visibleMakeup(e: FaceEdit): Makeup =
+        if (!e.male) e.makeup else Makeup(foundation = e.makeup.foundation, contour = e.makeup.contour, brows = e.makeup.brows)
 
     /** Edge-preserving weight of the low-pass sample: exp(-(Δluma / 0.08)²), so real edges (eyelashes, hair) are not blurred. */
     fun smoothWeight(dLuma: Float): Float {

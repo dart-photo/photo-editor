@@ -25,6 +25,17 @@ class EditStateCompatTest {
         assertTrue(s.layers.isEmpty())
     }
 
+    @Test fun batch23FaceEditWithoutBatch24FieldsDecodesNeutral() {
+        val legacy = """{"face":{"dataId":"f1","edits":[{"index":0,"smooth":0.4,"slim":0.2}]}}"""
+        val e = json.decodeFromString<EditState>(legacy).face.edits.single()
+        assertEquals(0.4f, e.smooth)
+        assertEquals(FaceEdit(index = 0, smooth = 0.4f, slim = 0.2f), e)
+        assertFalse(e.male)
+        assertEquals(0f, e.symmetry + e.eyeBags + e.doubleChin + e.plump)
+        val full = FaceEdit(eyeBags = 0.3f, tearTrough = 0.2f, neckLines = 0.1f, plump = 0.4f, lift = 0.5f, cheeks = 0.6f, foreheadFill = 0.7f, doubleChin = 0.8f, symmetry = 0.9f, male = true)
+        assertEquals(full, json.decodeFromString<FaceEdit>(json.encodeToString(full)))
+    }
+
     @Test fun layersRoundTripKeepsConcreteTypes() {
         val s = EditState(layers = listOf(TextLayer(id = "t", text = "Xin chào"), ImageLayer(id = "i", source = "/x")))
         val back = json.decodeFromString<EditState>(json.encodeToString(s))

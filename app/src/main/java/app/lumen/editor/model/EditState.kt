@@ -573,4 +573,19 @@ data class FaceEdit(
     val hairline: Float = 0f,
     /** Makeup of this face (04 §4.1); baked separately from the beauty masks. */
     val makeup: Makeup = Makeup(),
+    // Batch 24 (13 B3): under-eye bags, tear troughs and neck lines, 0..1, lifted like the other lines (maskC).
+    val eyeBags: Float = 0f,
+    val tearTrough: Float = 0f,
+    val neckLines: Float = 0f,
+    // 13 B4: plump (temples, cheek hollows), lift, apple cheeks, forehead fill, 0..1: a small bulge / lift warp plus soft light.
+    val plump: Float = 0f,
+    val lift: Float = 0f,
+    val cheeks: Float = 0f,
+    val foreheadFill: Float = 0f,
+    /** 13 B5: double chin, 0..1: the area under the jaw is pulled up toward the jawline. */
+    val doubleChin: Float = 0f,
+    /** 13 B7: symmetry, 0..1: landmarks move toward the mean of themselves and their mirror across the face axis. */
+    val symmetry: Float = 0f,
+    /** 13 B8: male mode: auto beauty uses the male set, the beard area is smoothed less, makeup keeps foundation, contour, brows. */
+    val male: Boolean = false,
 )
