@@ -11,14 +11,16 @@ Kotlin + Jetpack Compose (Material 3), engine OpenGL ES 3.0, ONNX Runtime và Me
 ## Tính năng
 
 ### Trang chủ
-- **Chỉnh ảnh**, **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Bố cục** (ghép nhiều ảnh), **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, tách nền cả lô: PNG trong suốt hoặc nền trắng / xám, và đóng watermark đã lưu lên mọi ảnh).
+Gọn trong một màn hình, chạy theo giao diện sáng / tối và tiếng Việt / tiếng Anh:
+- **Thanh trên:** logo, chữ Lumen, nút Cài đặt (icon).
+- **Ba thẻ lớn:** **Chỉnh ảnh**, **Làm đẹp** (chọn ảnh rồi mở thẳng công cụ Khuôn mặt), **Bố cục** (ghép 2–9 ảnh).
+- **Công cụ:** hàng icon tròn vuốt ngang: **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Ảnh thẻ**, **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, tách nền cả lô: PNG trong suốt hoặc nền trắng / xám, và đóng watermark đã lưu lên mọi ảnh), Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong, Xoá vật thể, Tách nền, Meme (mở màn ghép ảnh). Công cụ sửa ảnh: chọn ảnh rồi mở thẳng công cụ đó.
 - **Ảnh thẻ:** chọn một ảnh chân dung và quy cách (2×3, 3×4, 4×6 cm, hộ chiếu VN 4×6, visa Mỹ 2×2 in, Schengen 3,5×4,5, Trung Quốc 33×48, Nhật 45×45, hoặc tự nhập mm; 300 DPI). App tách người, đổi nền (trắng / xanh / đỏ / xám và vài màu khác), tự căn: đầu chiếm đúng tỉ lệ chiều cao, mắt nằm trên đường mắt, xoay cho hai mắt ngang; chỉnh cỡ đầu và dịch lên / xuống. Làm đẹp nhẹ (chỉ da, có kiểu nam). Kiểm tra: một khuôn mặt, nhìn thẳng, đầu thẳng, hai mắt mở, đủ sáng, đầu nằm trọn khung. Lưu ảnh đơn (JPEG ghi sẵn DPI) hoặc bản in 10×15 (4×6 in) xếp nhiều ảnh có đường cắt. Quy cách là gợi ý; cần kiểm tra yêu cầu chính thức.
-- Lưới lối tắt có icon: Khuôn mặt, Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong.
-- **Bản nháp:**
+- **Nháp gần đây:** hàng ảnh nhỏ (8 nháp mới nhất), chạm để mở tiếp. **Xem tất cả** mở màn **Bản nháp**:
   - Mọi chỉnh sửa tự lưu.
   - Giữ lâu để chọn nhiều: nhân bản, xoá.
   - "Dọn bộ nhớ" xoá các ảnh nguồn không còn nháp nào dùng.
-  - Nháp hỏng được giữ lại dưới tên `.json.bad` và báo trên trang chủ.
+  - Nháp hỏng được giữ lại dưới tên `.json.bad` và báo trên trang chủ và màn Bản nháp.
 
 ### Màn sửa ảnh
 Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các **công cụ** của nhóm đang chọn, đều có icon. Giữ tay trên ảnh để so với ảnh gốc. Có undo/redo, chép / dán chỉnh sửa sang ảnh khác, histogram.
