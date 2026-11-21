@@ -282,4 +282,11 @@
     <string name="tb_wm_corner_bl">Dưới trái</string>
     <string name="tb_wm_corner_br">Dưới phải</string>
     <string name="tb_wm_corner_center">Giữa</string>
+    <string name="tb_qr">Mã QR</string>
+    <string name="tb_qr_text">Chữ hoặc link</string>
+    <string name="tb_qr_fg">Màu mã</string>
+    <string name="tb_qr_bg">Màu nền</string>
+    <string name="tb_qr_too_long">Quá dài cho mã QR (tối đa %1$d byte)</string>
+    <string name="tb_qr_bytes">%1$d / %2$d byte</string>
+    <string name="tb_qr_insert">Chèn</string>
 </resources>

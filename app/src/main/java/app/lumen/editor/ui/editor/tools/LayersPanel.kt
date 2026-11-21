@@ -117,6 +117,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
     var wmRow by remember { mutableStateOf(false) }
     var wmDialog by remember { mutableStateOf(false) }
     var wmDelete by remember { mutableStateOf<Watermark?>(null) }
+    var qrDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { marks = withContext(Dispatchers.IO) { wmStore.list() } }
     fun insertMark(w: Watermark) = scope.launch {
         val logo = withContext(Dispatchers.IO) { wmStore.logoFile(w) }
@@ -149,6 +150,19 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
             wmDialog = false
             scope.launch { marks = withContext(Dispatchers.IO) { wmStore.list() } }
             insertMark(w)
+        }
+    }
+    if (qrDialog) {
+        QrDialog(onDismiss = { qrDialog = false }) { bmp ->
+            qrDialog = false
+            scope.launch {
+                // Through a temporary PNG so the code is copied into the draft like any picked image.
+                val tmp = withContext(Dispatchers.IO) {
+                    File(context.cacheDir, "qr-${UUID.randomUUID()}.png").also { f -> f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+                }
+                onSelect(vm.addImageLayer(Uri.fromFile(tmp)))
+                withContext(Dispatchers.IO) { tmp.delete() }
+            }
         }
     }
     wmDelete?.let { w ->
@@ -191,6 +205,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                 onSelect(m.id)
             }) { Text(stringResource(R.string.tb_layers_magnifier)) }
             OutlinedButton(onClick = { wmRow = !wmRow }) { Text(stringResource(R.string.tb_wm_title)) }
+            OutlinedButton(onClick = { qrDialog = true }) { Text(stringResource(R.string.tb_qr)) }
         }
         if (wmRow) {
             Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
