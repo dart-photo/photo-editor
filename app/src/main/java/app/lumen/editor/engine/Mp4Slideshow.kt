@@ -10,6 +10,7 @@ import java.nio.ByteBuffer
 /** H.264 MP4 writer for the slideshow (13 E4): ARGB frames → I420 → MediaCodec (YUV420Flexible input images) → MediaMuxer. */
 object Mp4Slideshow {
     private const val TIMEOUT_US = 10_000L
+    private const val EOS_IDLE_POLLS = 300
 
     /**
      * Encodes [frameCount] frames of [width] × [height] (both even) at [fps] into [file]. [render] fills the ARGB pixels of
@@ -43,10 +44,13 @@ object Mp4Slideshow {
             codec.start()
 
             fun drain(endOfStream: Boolean) {
+                // After EOS, give up after ~3 s of silence: some encoders never emit an EOS buffer, and an unbounded wait
+                // left the export stuck at 100 % once on the emulator.
+                var idle = 0
                 while (true) {
                     val out = codec.dequeueOutputBuffer(info, TIMEOUT_US)
                     when {
-                        out == MediaCodec.INFO_TRY_AGAIN_LATER -> if (!endOfStream) return
+                        out == MediaCodec.INFO_TRY_AGAIN_LATER -> if (!endOfStream || ++idle > EOS_IDLE_POLLS) return
                         out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             track = muxer.addTrack(codec.outputFormat)
                             muxer.start()
