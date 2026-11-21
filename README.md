@@ -31,11 +31,12 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 
 **Chân dung**
 - **Khuôn mặt:** mở công cụ là app tự nhận diện mặt; nhiều mặt thì chọn từng mặt hoặc "Áp cho tất cả".
-  - Tự động: một thanh làm đẹp.
+  - Tự động: một thanh làm đẹp; công tắc chế độ nam (làm mịn ít hơn, giữ râu, trang điểm chỉ còn nền, tạo khối, lông mày).
   - Da: làm mịn, đều màu, tông da, kết cấu, 6 preset da, giảm bóng dầu một chạm.
-  - Mụn & nếp: xoá mụn / nốt ruồi tự động, rãnh cười, nếp quanh miệng, nếp nhăn, cọ che khuyết điểm.
-  - Mắt & răng: sáng mắt, quầng thâm, trắng răng, sửa mắt đỏ một chạm.
-  - Dáng mặt: thon mặt, xương hàm, cằm, trán, mắt to, khoảng cách mắt, mũi, miệng, chân tóc.
+  - Mụn & nếp: xoá mụn / nốt ruồi tự động, rãnh cười, nếp quanh miệng, nếp nhăn, nếp cổ, cọ che khuyết điểm.
+  - Mắt & răng: sáng mắt, quầng thâm, bọng mắt, rãnh lệ, trắng răng, sửa mắt đỏ một chạm.
+  - Dáng mặt: 5 dáng mặt mẫu (Trái xoan, V, Tròn nhỏ, Thanh tú, Tự nhiên); thon mặt, xương hàm, cằm, trán, mắt to, khoảng cách mắt, mũi, miệng, chân tóc, cân đối.
+  - Làm đầy & nâng: làm đầy, nâng mặt, má táo, đầy trán, nọng cằm.
   - Che mặt.
 - **Trang điểm** theo từng mặt:
   - 6 bộ trang điểm có sẵn.
@@ -163,7 +164,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 714 unit test pass; `lintDebug` không có lỗi.
+- 758 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 
