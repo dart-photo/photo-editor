@@ -4,6 +4,7 @@ import app.lumen.editor.engine.ai.Face
 import app.lumen.editor.engine.ai.FaceMath
 import app.lumen.editor.engine.ai.SegmenterMath
 import app.lumen.editor.model.FaceEdit
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -407,7 +408,8 @@ object FaceMasks {
 object FaceWarp {
     /** Floats per primitive; layout documented in FaceWarp (Task 2). */
     const val STRIDE = 8
-    const val MAX_PRIMS = 64
+    // 128 since batch 24 (fill / lift / double chin / symmetry); one face with every slider on uses about 70.
+    const val MAX_PRIMS = 128
 
     /** [srcAspect] = source width / height. Empty when nothing is reshaped. */
     fun primitives(faces: List<Face>, edits: List<FaceEdit>, srcAspect: Float): FloatArray {
@@ -488,6 +490,8 @@ object FaceWarp {
                     0.9f * dist(61, 291), e.mouth * 0.25f, 0f,
                 )
             }
+
+            sculpt(e, ::px, ::py, aspect, w, hx, hy, vx, vy, midX, midY, ::add)
         }
         return out.toFloatArray()
     }
@@ -523,6 +527,107 @@ object FaceWarp {
 
     private fun hyp(a: Float, b: Float) = kotlin.math.sqrt(a * a + b * b)
 
+    /**
+     * Batch 24 primitives of one face, in isotropic units ([px] / [py], face width [w], unit axes h and v, v towards the
+     * chin, (midX, midY) = middle of 234 / 454). Content moves along a MOVE shift (apply samples at p − shift). Our values:
+     * - plump (13 B4): zoom 0.10 at the temples and cheek hollows, radius 0.14 w;
+     * - apple cheeks: zoom 0.12 at the apples, radius 0.11 w; forehead fill: zoom 0.08 at the forehead, radius 0.22 w;
+     * - lift: up the face axis, eye corners 0.012 w (radius 0.09 w), cheekbones 0.02 w (0.14 w), jowls 172 / 397
+     *   0.025 w plus 0.01 w towards the midline (0.16 w);
+     * - double chin (13 B5): at 136, 149, 152, 378, 365, centred 0.07 w outside the jaw, 0.03 w towards the face centre,
+     *   radius 0.13 w, so nothing more than 0.2 w below the jaw (a collar) moves;
+     * - symmetry (13 B7): see [symmetry].
+     */
+    private fun sculpt(
+        e: FaceEdit, px: (Int) -> Float, py: (Int) -> Float, aspect: Float, w: Float,
+        hx: Float, hy: Float, vx: Float, vy: Float, midX: Float, midY: Float,
+        add: (Int, Float, Float, Float, Float, Float) -> Unit,
+    ) {
+        if (e.plump <= 0f && e.cheeks <= 0f && e.foreheadFill <= 0f && e.lift <= 0f && e.doubleChin <= 0f && e.symmetry <= 0f) return
+        val an = SculptAnchors(px, py)
+        fun zoomAt(p: FloatArray, amount: Float, radius: Float) = add(TYPE_ZOOM, p[0] / aspect, p[1], radius, amount, 0f)
+        // Shift capped at 0.4 R like FaceWarp's own move, so a sample never jumps over the radius.
+        fun moveAt(x: Float, y: Float, sx: Float, sy: Float, radius: Float) {
+            val len = hyp(sx, sy)
+            val k = if (len > 0.4f * radius) 0.4f * radius / len else 1f
+            add(TYPE_MOVE, x / aspect, y, radius, sx * k / aspect, sy * k)
+        }
+
+        if (e.plump > 0f) for (p in an.temples + an.hollows) zoomAt(p, 0.10f * e.plump, 0.14f * w)
+        if (e.cheeks > 0f) for (p in an.apples) zoomAt(p, 0.12f * e.cheeks, 0.11f * w)
+        if (e.foreheadFill > 0f) zoomAt(an.forehead, 0.08f * e.foreheadFill, 0.22f * w)
+        if (e.lift > 0f) {
+            val l = e.lift * w
+            for (i in intArrayOf(33, 263)) moveAt(px(i), py(i), -vx * 0.012f * l, -vy * 0.012f * l, 0.09f * w)
+            for (p in an.cheekbones) moveAt(p[0], p[1], -vx * 0.02f * l, -vy * 0.02f * l, 0.14f * w)
+            for (i in intArrayOf(172, 397)) {
+                val side = (midX - px(i)) * hx + (midY - py(i)) * hy
+                val inward = if (side > 0f) 0.01f * l else if (side < 0f) -0.01f * l else 0f
+                moveAt(px(i), py(i), -vx * 0.025f * l + hx * inward, -vy * 0.025f * l + hy * inward, 0.16f * w)
+            }
+        }
+        if (e.doubleChin > 0f) {
+            for (i in DOUBLE_CHIN_POINTS) {
+                var nx = px(i) - midX
+                var ny = py(i) - midY
+                val nl = hyp(nx, ny)
+                if (nl < 1e-6f) continue
+                nx /= nl; ny /= nl
+                val d = 0.03f * e.doubleChin * w
+                moveAt(px(i) + nx * 0.07f * w, py(i) + ny * 0.07f * w, -nx * d, -ny * d, 0.13f * w)
+            }
+        }
+        if (e.symmetry > 0f) symmetry(e.symmetry, px, py, w, hx, hy, ::moveAt)
+    }
+
+    /**
+     * Symmetry (13 B7): feature groups (eye rings, brow rings, mouth corners, nose wings, cheek apples, four contour pairs)
+     * move by [amount] × (mean of the group and its partner mirrored across the face axis − the group); the nose tip and the
+     * chin move onto the axis. The axis runs along the face's vertical through the mean of the pair midpoints. Each shift is
+     * capped at 0.04 face widths, and the whole effect fades out as the head turns (yaw = |d(1, 234) − d(1, 454)| / width
+     * from 0.1 to 0.25): mirroring a turned face in 2D would "fix" its perspective.
+     */
+    private fun symmetry(
+        amount: Float, px: (Int) -> Float, py: (Int) -> Float, w: Float, hx: Float, hy: Float,
+        moveAt: (Float, Float, Float, Float, Float) -> Unit,
+    ) {
+        val yaw = abs(hyp(px(1) - px(234), py(1) - py(234)) - hyp(px(1) - px(454), py(1) - py(454))) / w
+        val k = amount * (1f - (yaw - 0.1f) / 0.15f).coerceIn(0f, 1f)
+        if (k <= 0f) return
+        fun centroid(idx: IntArray) = floatArrayOf(idx.map { px(it) }.average().toFloat(), idx.map { py(it) }.average().toFloat())
+        fun size(a: Int, b: Int) = hyp(px(a) - px(b), py(a) - py(b))
+        // (left group, right group, radius) per feature.
+        val groups = ArrayList<Triple<FloatArray, FloatArray, Float>>()
+        groups += Triple(centroid(FaceMath.EYE_L), centroid(FaceMath.EYE_R), 1.3f * size(33, 133))
+        groups += Triple(centroid(FaceMath.BROW_L), centroid(FaceMath.BROW_R), 0.9f * size(FaceMath.BROW_L[0], FaceMath.BROW_L[4]))
+        for ((l, r, rad) in SYMMETRY_PAIRS) groups += Triple(floatArrayOf(px(l), py(l)), floatArrayOf(px(r), py(r)), rad * w)
+        var cx = 0f
+        var cy = 0f
+        for ((l, r, _) in groups) { cx += (l[0] + r[0]) / 2f; cy += (l[1] + r[1]) / 2f }
+        cx /= groups.size; cy /= groups.size
+        fun across(x: Float, y: Float) = (x - cx) * hx + (y - cy) * hy
+        val cap = 0.04f * w
+        fun shift(x: Float, y: Float, tx: Float, ty: Float, radius: Float) {
+            var sx = (tx - x) * k
+            var sy = (ty - y) * k
+            val len = hyp(sx, sy)
+            if (len < 0.001f * w || radius <= 0f) return
+            if (len > cap) { sx *= cap / len; sy *= cap / len }
+            moveAt(x, y, sx, sy, radius)
+        }
+        for ((l, r, rad) in groups) {
+            // Mirror of p: p − 2 (p·h across the axis) h.
+            val ml = across(l[0], l[1])
+            val mr = across(r[0], r[1])
+            shift(l[0], l[1], (l[0] + r[0] - 2f * mr * hx) / 2f, (l[1] + r[1] - 2f * mr * hy) / 2f, rad)
+            shift(r[0], r[1], (r[0] + l[0] - 2f * ml * hx) / 2f, (r[1] + l[1] - 2f * ml * hy) / 2f, rad)
+        }
+        for ((i, rad) in listOf(1 to 0.1f, 152 to 0.14f)) {
+            val a = across(px(i), py(i))
+            shift(px(i), py(i), px(i) - a * hx, py(i) - a * hy, rad * w)
+        }
+    }
+
     private const val TYPE_ZOOM = 0
     private const val TYPE_MOVE = 1
 
@@ -531,13 +636,23 @@ object FaceWarp {
     // Top of the face oval: landmark and share of the full hairline shift (centre strongest).
     private val HAIRLINE_POINTS = listOf(10 to 1f, 109 to 0.85f, 338 to 0.85f, 67 to 0.6f, 297 to 0.6f, 103 to 0.35f, 332 to 0.35f)
     private val JAW_POINTS = intArrayOf(172, 136, 150, 397, 365, 379)
+    // Under-jaw points for the double chin, left to right.
+    private val DOUBLE_CHIN_POINTS = intArrayOf(136, 149, 152, 378, 365)
+    // Mirror landmark pairs (left, right) and radius in face widths: mouth corners, nose wings, cheek apples, contour.
+    private val SYMMETRY_PAIRS = listOf(
+        Triple(61, 291, 0.08f), Triple(129, 358, 0.07f), Triple(50, 280, 0.1f),
+        Triple(234, 454, 0.14f), Triple(132, 361, 0.14f), Triple(172, 397, 0.14f), Triple(149, 378, 0.14f),
+    )
 
     // NaN -> 0 and ±1 range, so a bad value can never reach the shader.
     private fun sane(e: FaceEdit): FaceEdit {
         fun c(x: Float) = if (x.isNaN()) 0f else x.coerceIn(-1f, 1f)
+        fun u(x: Float) = if (x.isNaN()) 0f else x.coerceIn(0f, 1f)
         return e.copy(
             slim = c(e.slim), jaw = c(e.jaw), chin = c(e.chin), forehead = c(e.forehead), hairline = c(e.hairline),
             eyeSize = c(e.eyeSize), eyeDistance = c(e.eyeDistance), nose = c(e.nose), mouth = c(e.mouth),
+            plump = u(e.plump), lift = u(e.lift), cheeks = u(e.cheeks), foreheadFill = u(e.foreheadFill),
+            doubleChin = u(e.doubleChin), symmetry = u(e.symmetry),
         )
     }
 }
