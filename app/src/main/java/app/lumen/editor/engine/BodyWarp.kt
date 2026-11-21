@@ -11,6 +11,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * Automatic body reshape as a displacement field in SOURCE uv, same layout as [WarpField] (SIZE × SIZE × 2 backward
@@ -36,6 +37,9 @@ object BodyWarp {
     private const val K_HEAD = 0.12f
     private const val SHOULDER_SHIFT = 0.06f // of the shoulder width
     private const val NECK_LIFT = 0.12f // of the shoulder-to-nose distance
+    // Straight legs: knee shift capped at this × its shortest support, so each falloff changes the scale by under ~20 %.
+    private const val K_STRAIGHT = 0.12f
+    private const val STRAIGHT_REACH = 1.2f // of the hip width
 
     // Background protection: grow the person by 3 % of the short side, then soften by two box passes (about 2 %).
     private const val PROTECT_DILATE = 0.03f
@@ -43,7 +47,7 @@ object BodyWarp {
 
     /** True when any shape slider (not the stretch ones) is non-zero. */
     fun isActive(s: BodyState): Boolean =
-        listOf(s.slim, s.waist, s.legs, s.arms, s.chest, s.hips, s.shoulders, s.neck, s.head).any { !it.isNaN() && it != 0f }
+        listOf(s.slim, s.waist, s.legs, s.arms, s.chest, s.hips, s.shoulders, s.neck, s.head, s.legsStraight).any { !it.isNaN() && it != 0f }
 
     /** Null when nothing is reshaped. [mask] = person mask (may be null: no background protection then); [srcAspect] = width / height. */
     fun build(pose: Pose, mask: Mask?, s: BodyState, srcAspect: Float): FloatArray? {
@@ -142,6 +146,17 @@ object BodyWarp {
             )) {
                 if (seen(hip, knee, ankle)) {
                     g.limb(floatArrayOf(px(hip), py(hip), px(knee), py(knee), px(ankle), py(ankle)), 0.45f * hipDist, K_LEGS * legs)
+                }
+            }
+        }
+        val straight = if (s.legsStraight.isNaN()) 0f else s.legsStraight.coerceIn(0f, 1f)
+        if (straight > 0f && hipDist > MIN_LEN) {
+            for ((hip, knee, ankle) in listOf(
+                Triple(Pose.LEFT_HIP, Pose.LEFT_KNEE, Pose.LEFT_ANKLE),
+                Triple(Pose.RIGHT_HIP, Pose.RIGHT_KNEE, Pose.RIGHT_ANKLE),
+            )) {
+                if (seen(hip, knee, ankle)) {
+                    g.straighten(floatArrayOf(px(hip), py(hip), px(knee), py(knee), px(ankle), py(ankle)), STRAIGHT_REACH * hipDist, straight)
                 }
             }
         }
@@ -311,6 +326,47 @@ object BodyWarp {
                     val k = bump(q)
                     add(idx, dx * k, dy * k)
                 }
+            }
+        }
+
+        /**
+         * Chân thẳng: moves the knee (pts = hip, knee, ankle) toward the hip–ankle line by [amount] × the gap capped at
+         * [K_STRAIGHT] × min(reach, hip–knee, knee–ankle along the line). Weight = bump along the line (1 at the knee, 0 at hip
+         * and ankle) × bump of the distance to the bent leg over [reach]; the backward offset is −shift.
+         */
+        fun straighten(pts: FloatArray, reach: Float, amount: Float) {
+            val hx = pts[0]; val hy = pts[1]; val kx = pts[2]; val ky = pts[3]; val ax = pts[4]; val ay = pts[5]
+            val ex = ax - hx
+            val ey = ay - hy
+            val l2 = ex * ex + ey * ey
+            if (!(l2 > MIN_LEN * MIN_LEN)) return
+            val tk = (((kx - hx) * ex + (ky - hy) * ey) / l2).coerceIn(0.15f, 0.85f)
+            var dx = hx + ex * tk - kx
+            var dy = hy + ey * tk - ky
+            val len = sqrt(l2)
+            val cap = K_STRAIGHT * min(reach, min(tk, 1f - tk) * len)
+            val d = hypot(dx, dy)
+            if (!(d > MIN_LEN * 0.01f)) return
+            // The slider scales the capped shift, so it acts over its whole range even on very bent legs.
+            val scale = min(1f, cap / d) * amount
+            dx *= scale
+            dy *= scale
+            cells(min(hx, min(kx, ax)) - reach, min(hy, min(ky, ay)) - reach, max(hx, max(kx, ax)) + reach, max(hy, max(ky, ay)) + reach) { idx, x, y ->
+                val u = ((x - hx) * ex + (y - hy) * ey) / l2
+                if (u <= 0f || u >= 1f) return@cells
+                val along = bump(if (u < tk) (tk - u) / tk else (u - tk) / (1f - tk))
+                var best = Float.MAX_VALUE
+                for (sg in 0..1) {
+                    val sx = pts[sg * 2]
+                    val sy = pts[sg * 2 + 1]
+                    val qx = pts[sg * 2 + 2] - sx
+                    val qy = pts[sg * 2 + 3] - sy
+                    val q2 = qx * qx + qy * qy
+                    val t = if (q2 > 0f) (((x - sx) * qx + (y - sy) * qy) / q2).coerceIn(0f, 1f) else 0f
+                    best = min(best, hypot(x - sx - qx * t, y - sy - qy * t))
+                }
+                val k = along * bump(best / reach)
+                if (k > 0f) add(idx, -dx * k, -dy * k)
             }
         }
 

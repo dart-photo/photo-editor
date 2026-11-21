@@ -104,7 +104,7 @@ fun resetBody(s: EditState): EditState {
     return s.copy(
         body = s.body.copy(
             slim = 0f, waist = 0f, legs = 0f, arms = 0f, chest = 0f, hips = 0f, shoulders = 0f, neck = 0f, head = 0f,
-            legsLong = 0f, height = 0f,
+            legsLong = 0f, height = 0f, legsStraight = 0f,
         ),
         crop = if (wasStretched) s.crop.copy(stretchAmount = 0f) else s.crop,
     )

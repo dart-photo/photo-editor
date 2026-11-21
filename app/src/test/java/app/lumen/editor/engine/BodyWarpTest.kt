@@ -290,4 +290,40 @@ class BodyWarpTest {
         assertNotNull(f)
         assertTrue("build took ${(System.nanoTime() - t0) / 1_000_000} ms", (System.nanoTime() - t0) < 1_500_000_000L)
     }
+
+    // Bow-legged: both knees 0.04 outward of the hip–ankle line (left knee at image x 0.59, right at 0.41, y 0.75).
+    private fun bowed(): Pose = Pose(pose.points.copyOf().also {
+        it[Pose.LEFT_KNEE * 3] += 0.04f
+        it[Pose.RIGHT_KNEE * 3] -= 0.04f
+    })
+
+    @Test fun straightLegsInactiveAtZeroAndOnStraightLegs() {
+        assertTrue(!BodyWarp.isActive(BodyState(legsStraight = 0f)))
+        assertTrue(BodyWarp.isActive(BodyState(legsStraight = 1f)))
+        assertNull(build(BodyState(legsStraight = 0f), bowed()))
+        // Knees already on the line: nothing to straighten.
+        assertNull(build(BodyState(legsStraight = 1f, protect = false)))
+    }
+
+    @Test fun straightLegsPullKneesTowardTheLine() {
+        val f = build(BodyState(legsStraight = 1f, protect = false), bowed())!!
+        // Each knee samples from further out, so the leg appears moved in; the other leg mirrors it.
+        assertTrue(ox(f, 0.58f, 0.75f) > 0f)
+        assertTrue(ox(f, 0.42f, 0.75f) < 0f)
+        // Hips, ankles and the far background stay put.
+        assertEquals(0f, ox(f, 0.55f, 0.55f), 2e-4f)
+        assertEquals(0f, ox(f, 0.55f, 0.95f), 2e-4f)
+        assertEquals(0f, ox(f, 0.1f, 0.75f), 0f)
+        // Weaker at a lower slider.
+        assertTrue(ox(build(BodyState(legsStraight = 0.5f, protect = false), bowed()), 0.58f, 0.75f) < ox(f, 0.58f, 0.75f))
+    }
+
+    @Test fun straightLegsKeepTheMapMonotonic() {
+        checkNoFold("straight", build(BodyState(legsStraight = 1f, protect = false), bowed())!!, 0.75f, 0.58f)
+        // A strongly bent leg (knee far out) is capped, not folded.
+        val bent = Pose(pose.points.copyOf().also { it[Pose.LEFT_KNEE * 3] += 0.2f })
+        val f = build(BodyState(legsStraight = 1f, protect = false), bent)!!
+        checkNoFold("bent", f, 0.75f, 0.7f)
+        assertTrue(f.all { it.isFinite() && abs(it) <= WarpField.MAX_OFFSET })
+    }
 }
