@@ -305,6 +305,104 @@ class EditorViewModel(
         }
     }
 
+    var retouchBusy by mutableStateOf(false); private set
+
+    /** One-tap red-eye fix (spec 13 B1): one patch per eye that had red pixels, replacing earlier red-eye patches. */
+    fun fixRedEyes() = runRetouch("redeye", R.string.core_redeye_none) { px, w, h, list ->
+        val out = ArrayList<Pair<IntArray, IntArray>>()
+        for (f in list) for (right in listOf(false, true)) {
+            val (cx, cy, r) = app.lumen.editor.engine.RetouchMath.irisCircle(f, right, w, h).let { Triple(it[0], it[1], it[2]) }
+            if (r <= 0f) continue
+            val rect = intArrayOf(
+                kotlin.math.floor(cx - r - 2f).toInt().coerceIn(0, w - 1), kotlin.math.floor(cy - r - 2f).toInt().coerceIn(0, h - 1),
+                kotlin.math.ceil(cx + r + 2f).toInt().coerceIn(1, w), kotlin.math.ceil(cy + r + 2f).toInt().coerceIn(1, h),
+            )
+            if (rect[2] <= rect[0] || rect[3] <= rect[1]) continue
+            val sub = crop(px, w, rect)
+            val n = app.lumen.editor.engine.RetouchMath.fixRedEye(sub, rect[2] - rect[0], rect[3] - rect[1], cx - rect[0], cy - rect[1], r)
+            if (n > 0) out += rect to sub
+        }
+        out
+    }
+
+    /** One-tap shine reduction (spec 13 B2): one patch per face, replacing earlier shine patches. */
+    fun reduceShine() = runRetouch("shine", R.string.core_shine_none) { px, w, h, list ->
+        val out = ArrayList<Pair<IntArray, IntArray>>()
+        for (f in list) {
+            val rect = app.lumen.editor.engine.RetouchMath.faceRect(f, w, h)
+            val rw = rect[2] - rect[0]
+            val rh = rect[3] - rect[1]
+            val sub = crop(px, w, rect)
+            val radius = kotlin.math.max(2, (0.06f * (f.right - f.left) * w).roundToInt())
+            val blur = app.lumen.editor.engine.RetouchMath.boxBlur(sub, rw, rh, radius)
+            val weight = app.lumen.editor.engine.RetouchMath.shineWeight(f, rect, w, h)
+            if (app.lumen.editor.engine.RetouchMath.reduceShine(sub, blur, weight, 0.7f) > 0) out += rect to sub
+        }
+        out
+    }
+
+    private fun crop(px: IntArray, w: Int, rect: IntArray): IntArray {
+        val rw = rect[2] - rect[0]
+        val rh = rect[3] - rect[1]
+        return IntArray(rw * rh) { i -> px[(rect[1] + i / rw) * w + rect[0] + i % rw] }
+    }
+
+    /**
+     * Runs a one-tap retouch over the photo WITHOUT the earlier patches of [kind] (the preview already contains them, so a
+     * second run would find nothing to fix), saves each (rect px, pixels) as a patch of [kind] and replaces the old ones
+     * in one step. [build] gets the ARGB pixels, size and the usable faces.
+     */
+    private fun runRetouch(kind: String, noneMsg: Int, build: (IntArray, Int, Int, List<app.lumen.editor.engine.ai.Face>) -> List<Pair<IntArray, IntArray>>) {
+        val base = original
+        val store = patchStore
+        val list = faces?.filter { !it.tooSmall }
+        if (base == null || store == null || list.isNullOrEmpty()) {
+            error = Strings.t(R.string.core_err_find_face_first)
+            return
+        }
+        if (retouchBusy) return
+        retouchBusy = true
+        viewModelScope.launch {
+            try {
+                val current = history.current
+                val found = withContext(Dispatchers.Default) {
+                    val others = current.removal.patches.filter { it.kind != kind }
+                    val photo = ObjectRemoval.applyPatches(ClonePatch.apply(base, current.clone), others) { store.load(it) }
+                    // getPixels fails on hardware bitmaps; copy those.
+                    val src = if (photo.config == Bitmap.Config.HARDWARE) photo.copy(Bitmap.Config.ARGB_8888, false) else photo
+                    val w = src.width
+                    val h = src.height
+                    val px = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
+                    Triple(build(px, w, h, list), w, h)
+                }
+                val (results, w, h) = found
+                if (results.isEmpty()) {
+                    error = Strings.t(noneMsg)
+                    return@launch
+                }
+                val added = withContext(Dispatchers.IO) {
+                    results.map { (rect, sub) ->
+                        val bmp = Bitmap.createBitmap(sub, rect[2] - rect[0], rect[3] - rect[1], Bitmap.Config.ARGB_8888)
+                        val id = store.save(bmp).also { bmp.recycle() }
+                        app.lumen.editor.model.RemovalPatch(
+                            id, rect[0].toFloat() / w, rect[1].toFloat() / h, rect[2].toFloat() / w, rect[3].toFloat() / h, kind = kind,
+                        )
+                    }
+                }
+                applyStep { it.copy(removal = it.removal.copy(patches = app.lumen.editor.engine.RetouchMath.replaceKind(it.removal.patches, kind, added))) }
+                error = if (kind == "redeye") Strings.t(R.string.core_redeye_fixed, added.size) else Strings.t(R.string.core_shine_done)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.core_retouch_failed, e.message ?: "?")
+            } catch (e: OutOfMemoryError) {
+                error = Strings.t(R.string.core_retouch_failed, "OOM")
+            } finally {
+                retouchBusy = false
+            }
+        }
+    }
+
     var restoreBusy by mutableStateOf(false); private set
 
     /** The preview without face restoration (null when there is none), for "hold to compare" in the restore tool. */

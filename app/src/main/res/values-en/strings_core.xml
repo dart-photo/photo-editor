@@ -201,4 +201,9 @@
     <string name="core_remove_failed">Object removal failed: %1$s</string>
     <string name="core_rm_no_bystanders">No one found behind</string>
     <string name="core_rm_bystanders_found">Selected %d people</string>
+    <string name="core_redeye_none">No red eye found</string>
+    <string name="core_redeye_fixed">Fixed %d eyes</string>
+    <string name="core_shine_none">No shiny areas found</string>
+    <string name="core_shine_done">Shine reduced</string>
+    <string name="core_retouch_failed">Retouch failed: %1$s</string>
 </resources>

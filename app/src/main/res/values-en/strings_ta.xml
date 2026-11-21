@@ -247,4 +247,6 @@
     <string name="ta_frame_preset_story">Story</string>
     <string name="ta_frame_preset_post">Post</string>
     <string name="ta_frame_preset_postcard">Postcard</string>
+    <string name="ta_face_red_eye">Fix red eye</string>
+    <string name="ta_face_shine">Reduce shine</string>
 </resources>

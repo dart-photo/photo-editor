@@ -182,6 +182,7 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
                         FilterChip(selected = false, onClick = { step { skinPreset(it, p.id) } }, label = { Text(stringResource(p.label)) })
                     }
                 }
+                RetouchButton(vm, R.string.ta_face_shine, vm::reduceShine)
             }
             2 -> {
                 Row(
@@ -201,7 +202,10 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
                 )
                 sliders(LINES)
             }
-            3 -> sliders(EYES_TEETH)
+            3 -> {
+                sliders(EYES_TEETH)
+                RetouchButton(vm, R.string.ta_face_red_eye, vm::fixRedEyes)
+            }
             4 -> {
                 sliders(SHAPE)
                 Row(Modifier.padding(horizontal = 16.dp)) {
@@ -260,4 +264,17 @@ private fun CoverGroup(state: EditState, vm: EditorViewModel, faces: List<app.lu
         style = MaterialTheme.typography.bodySmall,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
     )
+}
+
+/** A one-tap retouch (red eye, shine) with a spinner while it runs; undo removes it like any step. */
+@Composable
+private fun RetouchButton(vm: EditorViewModel, label: Int, onClick: () -> Unit) {
+    Row(
+        Modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedButton(onClick = onClick, enabled = !vm.retouchBusy) { Text(stringResource(label)) }
+        if (vm.retouchBusy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+    }
 }

@@ -247,4 +247,6 @@
     <string name="ta_frame_preset_story">Story</string>
     <string name="ta_frame_preset_post">Bài đăng</string>
     <string name="ta_frame_preset_postcard">Bưu thiếp</string>
+    <string name="ta_face_red_eye">Sửa mắt đỏ</string>
+    <string name="ta_face_shine">Giảm bóng dầu</string>
 </resources>
