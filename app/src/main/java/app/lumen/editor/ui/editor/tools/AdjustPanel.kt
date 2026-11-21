@@ -87,6 +87,7 @@ internal fun adjustKeyRes(k: AdjustKey): Int = when (k) {
     AdjustKey.Vignette -> R.string.ta_adjust_vignette
     AdjustKey.VignetteRoundness -> R.string.ta_adjust_vignette_roundness
     AdjustKey.VignetteFeather -> R.string.ta_adjust_vignette_feather
+    AdjustKey.LocalTone -> R.string.ta_adjust_localtone
 }
 
 @StringRes

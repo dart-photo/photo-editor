@@ -38,6 +38,7 @@
     <string name="ta_adjust_vignette">Viền tối</string>
     <string name="ta_adjust_vignette_roundness">Độ tròn viền</string>
     <string name="ta_adjust_vignette_feather">Độ mềm viền</string>
+    <string name="ta_adjust_localtone">Tông cục bộ</string>
     <string name="ta_hsl_red">Đỏ</string>
     <string name="ta_hsl_orange">Cam</string>
     <string name="ta_hsl_yellow">Vàng</string>

@@ -35,6 +35,8 @@ data class EditState(
     val body: BodyState = BodyState(),
     val removal: RemovalState = RemovalState(),
     val restore: RestoreState = RestoreState(),
+    /** AI flash (13 A3); off until the person / depth masks exist. */
+    val flash: FlashState = FlashState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
@@ -101,6 +103,13 @@ data class Adjustments(
     val vignette: Float = 0f,
     val vignetteRoundness: Float = 0f,
     val vignetteFeather: Float = 0f,
+    /** Local tone mapping 0..1 (13 A2): lifts areas whose edge-aware neighbourhood is dark, keeps bright areas. */
+    val localTone: Float = 0f,
+    /**
+     * Denoise level (13 A1): 0 off, 1 low, 2 medium, 3 high. Not a slider: a CPU pre-filter of the decoded photo at the
+     * resolution being rendered (DenoiseMath), so exports are denoised at full resolution.
+     */
+    val denoise: Int = 0,
 ) {
     operator fun get(key: AdjustKey): Float = when (key) {
         AdjustKey.Exposure -> exposure
@@ -125,6 +134,7 @@ data class Adjustments(
         AdjustKey.Vignette -> vignette
         AdjustKey.VignetteRoundness -> vignetteRoundness
         AdjustKey.VignetteFeather -> vignetteFeather
+        AdjustKey.LocalTone -> localTone
     }
 
     fun with(key: AdjustKey, value: Float): Adjustments = when (key) {
@@ -150,6 +160,7 @@ data class Adjustments(
         AdjustKey.Vignette -> copy(vignette = value)
         AdjustKey.VignetteRoundness -> copy(vignetteRoundness = value)
         AdjustKey.VignetteFeather -> copy(vignetteFeather = value)
+        AdjustKey.LocalTone -> copy(localTone = value)
     }
 }
 
@@ -182,6 +193,7 @@ enum class AdjustKey(@StringRes val labelRes: Int, val min: Float, val max: Floa
     Vignette(R.string.core_adjust_vignette, -1f, 1f, AdjustGroup.Effect),
     VignetteRoundness(R.string.core_adjust_vignetteroundness, -1f, 1f, AdjustGroup.Effect),
     VignetteFeather(R.string.core_adjust_vignettefeather, -1f, 1f, AdjustGroup.Effect),
+    LocalTone(R.string.core_adjust_localtone, 0f, 1f, AdjustGroup.Light),
     ;
 
     val label: String get() = Strings.t(labelRes)
@@ -254,6 +266,31 @@ data class FilterState(
     val intensity: Float = 1f,
     /** Further filters applied in order after [id] (01 §1.8 xếp chồng), at most 4 (5 filters in total). */
     val stack: List<FilterLayer> = emptyList(),
+    /** Colour match to a reference photo (13 A4), baked into the filter LUT before the filters; null = none. */
+    val match: ColorMatch? = null,
+)
+
+/**
+ * Lab statistics for colour transfer (13 A4): [src] is the edited photo, [ref] the reference, each
+ * (mean L, mean a, mean b, std L, std a, std b). [strength] 0..1 mixes the transfer in.
+ */
+@Serializable
+data class ColorMatch(
+    val src: List<Float> = emptyList(),
+    val ref: List<Float> = emptyList(),
+    val strength: Float = 1f,
+)
+
+/**
+ * AI flash (13 A3): [personId] / [depthId] are MaskStore ids of the person mask and the depth map. [flash] 0..1 lights
+ * the person as if from the camera; [ambient] -1..1 darkens (-) or lifts (+) the background, more the farther it is.
+ */
+@Serializable
+data class FlashState(
+    val personId: String? = null,
+    val depthId: String? = null,
+    val flash: Float = 0.6f,
+    val ambient: Float = -0.2f,
 )
 
 /** One stacked filter: a look id and its own strength 0..1. */

@@ -36,6 +36,26 @@ class EditStateCompatTest {
         assertEquals(full, json.decodeFromString<FaceEdit>(json.encodeToString(full)))
     }
 
+    @Test fun batch24DraftWithoutBatch25FieldsDecodesNeutral() {
+        val legacy = """{"adjust":{"shadows":0.2},"filter":{"id":"warm","intensity":0.5}}"""
+        val s = json.decodeFromString<EditState>(legacy)
+        assertEquals(0f, s.adjust.localTone)
+        assertEquals(0, s.adjust.denoise)
+        assertEquals(null, s.filter.match)
+        assertEquals(FlashState(), s.flash)
+        assertEquals(null, s.flash.personId)
+        assertEquals(0.6f, s.flash.flash)
+        assertEquals(-0.2f, s.flash.ambient)
+        val full = EditState(
+            adjust = Adjustments(localTone = 0.7f, denoise = 2),
+            filter = FilterState(match = ColorMatch(List(6) { it * 0.1f }, List(6) { 1f - it * 0.1f }, 0.8f)),
+            flash = FlashState(personId = "p", depthId = "d", flash = 0.3f, ambient = 0.4f),
+        )
+        assertEquals(full, json.decodeFromString<EditState>(json.encodeToString(full)))
+        assertEquals(0.7f, full.adjust[AdjustKey.LocalTone])
+        assertEquals(0.2f, Adjustments().with(AdjustKey.LocalTone, 0.2f).localTone)
+    }
+
     @Test fun layersRoundTripKeepsConcreteTypes() {
         val s = EditState(layers = listOf(TextLayer(id = "t", text = "Xin chào"), ImageLayer(id = "i", source = "/x")))
         val back = json.decodeFromString<EditState>(json.encodeToString(s))

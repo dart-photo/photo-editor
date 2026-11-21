@@ -89,6 +89,7 @@
     <string name="core_adjust_vignette">Vignette</string>
     <string name="core_adjust_vignetteroundness">Vignette roundness</string>
     <string name="core_adjust_vignettefeather">Vignette feather</string>
+    <string name="core_adjust_localtone">Local tone</string>
     <string name="core_hsl_red">Red</string>
     <string name="core_hsl_orange">Orange</string>
     <string name="core_hsl_yellow">Yellow</string>

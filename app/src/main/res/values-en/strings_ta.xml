@@ -38,6 +38,7 @@
     <string name="ta_adjust_vignette">Vignette</string>
     <string name="ta_adjust_vignette_roundness">Vignette roundness</string>
     <string name="ta_adjust_vignette_feather">Vignette feather</string>
+    <string name="ta_adjust_localtone">Local tone</string>
     <string name="ta_hsl_red">Red</string>
     <string name="ta_hsl_orange">Orange</string>
     <string name="ta_hsl_yellow">Yellow</string>
