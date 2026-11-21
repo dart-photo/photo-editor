@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.collectAsState
@@ -154,7 +155,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val previewView = remember { PreviewView(context) }
-    var tool by remember { mutableStateOf(Tool.entries.firstOrNull { it.name == initialTool } ?: Tool.Adjust) }
+    val montage = initialTool == app.lumen.editor.ui.home.MONTAGE_TOOL
+    var tool by remember { mutableStateOf(if (montage) Tool.Cutout else Tool.entries.firstOrNull { it.name == initialTool } ?: Tool.Adjust) }
     var brush by remember { mutableStateOf(Stroke()) }
     var mosaicBrush by remember { mutableStateOf(Stroke(width = 0.05f)) }
     var warpBrush by remember { mutableStateOf(WarpStroke()) }
@@ -203,24 +205,34 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     val shown = if (tool == Tool.FaceRestore && comparing) vm.previewBeforeRestore ?: preview else preview
     LaunchedEffect(shown) { shown?.let(previewView::setImage) }
 
+    // "Nền: Ảnh": the render leaves the background transparent; the chosen photo goes underneath.
+    fun underlayBackground(rendered: Bitmap, s: EditState): Bitmap {
+        if (!app.lumen.editor.engine.BackgroundPlate.active(s.cutout, vm.cutoutMask != null)) return rendered
+        val plate = vm.backgroundPlate() ?: return rendered
+        return app.lumen.editor.engine.BackgroundPlate.underlay(rendered, plate, s.cutout).also { if (it !== rendered) rendered.recycle() }
+    }
+
     /** Overlay layers are drawn on the rendered bitmap so preview and export agree. */
     // Blend modes need the photo underneath, which the overlay surface does not have. Once the
     // state settles, show a real composite instead so the preview matches the saved file.
     var composite by remember { mutableStateOf<Triple<EditState, Boolean, Bitmap>?>(null) }
     // The frame is only previewed on its own tab; elsewhere the overlays need the bare image.
     val framed = tool == Tool.Frame && state.frame.active
-    val needsComposite = framed || state.layers.any { it.blend != "normal" }
+    val photoBackground = app.lumen.editor.engine.BackgroundPlate.active(state.cutout, vm.cutoutMask != null)
+    val needsComposite = framed || photoBackground || state.layers.any { it.blend != "normal" }
     LaunchedEffect(state, needsComposite, framed, preview) {
         if (!needsComposite || preview == null) { composite = null; return@LaunchedEffect }
         delay(150)
         val snapshot = state
-        val bmp = runCatching { previewView.render(null, COMPOSITE_SIDE) }.getOrNull() ?: return@LaunchedEffect
+        val rendered = runCatching { previewView.render(null, COMPOSITE_SIDE) }.getOrNull() ?: return@LaunchedEffect
+        val bmp = underlayBackground(rendered, snapshot)
         LayerRenderer.draw(Canvas(bmp), bmp.width.toFloat(), bmp.height.toFloat(), snapshot.layers) { vm.layerBitmap(it) }
         composite = Triple(snapshot, framed, if (framed) FrameRenderer.apply(bmp, snapshot.frame) else bmp)
     }
     val compositeBitmap = composite?.takeIf { it.first === state && it.second == framed && tool != Tool.Crop && !comparing }?.third
 
-    fun withLayers(bitmap: Bitmap): Bitmap {
+    fun withLayers(rendered: Bitmap): Bitmap {
+        val bitmap = underlayBackground(rendered, state)
         if (state.layers.isNotEmpty()) {
             LayerRenderer.draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), state.layers) { vm.layerBitmap(it) }
         }
@@ -383,7 +395,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.LightFx -> LightPanel(state, vm, lightTarget, onTarget = { lightTarget = it })
             Tool.Lens -> LensPanel(state, vm)
             Tool.Stretch -> StretchPanel(state, vm)
-            Tool.Cutout -> CutoutPanel(state, vm, cutoutBrush, onBrush = { cutoutBrush = it })
+            Tool.Cutout -> CutoutPanel(state, vm, cutoutBrush, onBrush = { cutoutBrush = it }, autoAddPicture = montage)
             Tool.Bokeh -> BokehPanel(state, vm, bokehBrush, onBrush = { bokehBrush = it })
             Tool.Face -> FacePanel(state, vm, faceSelected, onSelect = { faceSelected = it })
             Tool.Hair -> HairPanel(state, vm, hairBrush, onBrush = { hairBrush = it })
@@ -396,7 +408,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         val toolGroup = ToolGroup.of(tool)
         if (toolGroup.tools.size > 1) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                toolGroup.tools.forEach { t -> ToolTab(stringResource(t.labelRes), t == tool, Modifier.padding(horizontal = 14.dp)) { tool = t } }
+                toolGroup.tools.forEach { t -> IconToolTab(toolIcon(t.name), stringResource(t.labelRes), t == tool, Modifier.padding(horizontal = 12.dp)) { tool = t } }
             }
         }
         Row(
@@ -408,6 +420,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                     selected = g == toolGroup,
                     onClick = { if (g != toolGroup) tool = g.tools.first() },
                     label = { Text(stringResource(g.labelRes)) },
+                    leadingIcon = { androidx.compose.material3.Icon(toolGroupIcon(g.name), contentDescription = null, modifier = Modifier.size(18.dp)) },
                 )
             }
         }

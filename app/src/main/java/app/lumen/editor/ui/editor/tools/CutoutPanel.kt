@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +80,7 @@ internal enum class CutoutGroup(@StringRes val label: Int) {
 private fun backgroundLabel(id: String): Int = when (id) {
     "keep" -> R.string.ta_cutout_bg_keep
     "transparent" -> R.string.ta_cutout_bg_transparent
+    "image" -> R.string.mont_bg_image
     "color" -> R.string.ta_color
     "gradient" -> R.string.ta_gradient
     else -> R.string.ta_blur
@@ -113,7 +115,7 @@ private fun SwatchRow(selected: Long, label: String, colors: List<Long> = SWATCH
 
 /** Background removal: run the model, refine with brushes and edge sliders, pick the new background, outline and shadow. */
 @Composable
-fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (Stroke) -> Unit) {
+fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (Stroke) -> Unit, autoAddPicture: Boolean = false) {
     val c = state.cutout
     val hasMask = vm.cutoutMask != null
     val busy = vm.cutoutBusy
@@ -137,6 +139,24 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
         }
     }
 
+    // "Nền: Ảnh": pick the photo that goes behind the subject.
+    val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            status = runCatching { vm.setBackgroundImage(uri) }.fold({ null }, { Strings.t(R.string.mont_bg_failed) })
+        }
+    }
+    // Opened from Home "Ghép tách nền": go straight to picking the first photo to cut out.
+    var autoAdded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(autoAddPicture) {
+        if (autoAddPicture && !autoAdded) {
+            autoAdded = true
+            picker.launch("image/*")
+        }
+    }
+    val addPictureButton: @Composable () -> Unit = {
+        OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !stickerBusy && !busy && !addBusy) { Text(stringResource(R.string.ta_cutout_add_picture)) }
+    }
+
     fun edit(transform: (CutoutState) -> CutoutState) = vm.update { s -> s.copy(cutout = transform(s.cutout)) }
     fun step(transform: (CutoutState) -> CutoutState) = vm.applyStep { s -> s.copy(cutout = transform(s.cutout)) }
 
@@ -157,6 +177,13 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                 OutlinedButton(onClick = { onBrush(brush.copy(brush = TAP_BRUSH)) }, enabled = !busy) { Text(stringResource(R.string.tap_select)) }
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             }
+            // Pasting a cut-out from another photo does not need this photo to be cut first.
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                addPictureButton()
+                if (addBusy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            }
+            status?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp)) }
+            Text(stringResource(R.string.mont_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
             if (isTapBrush(brush.brush)) {
                 Text(
                     stringResource(if (busy) R.string.tap_analysing else R.string.tap_hint),
@@ -253,7 +280,7 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                         },
                         enabled = !stickerBusy && !busy && !addBusy,
                     ) { Text(stringResource(R.string.ta_cutout_make_sticker)) }
-                    OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !stickerBusy && !busy && !addBusy) { Text(stringResource(R.string.ta_cutout_add_picture)) }
+                    addPictureButton()
                     if (stickerBusy || addBusy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
             }
@@ -268,8 +295,12 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf("keep", "transparent", "color", "gradient", "blur").forEach { id ->
-                        FilterChip(selected = c.background == id, onClick = { step { it.copy(background = id) } }, label = { Text(stringResource(backgroundLabel(id))) })
+                    listOf("keep", "image", "transparent", "color", "gradient", "blur").forEach { id ->
+                        FilterChip(
+                            selected = c.background == id,
+                            onClick = { if (id == "image" && c.bgImage == null) bgPicker.launch("image/*") else step { it.copy(background = id) } },
+                            label = { Text(stringResource(backgroundLabel(id))) },
+                        )
                     }
                 }
                 when (c.background) {
@@ -280,6 +311,12 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                         LabeledSlider(stringResource(R.string.ta_cutout_direction), c.angle, 0f..360f, { v -> edit { it.copy(angle = v) } }, vm::commit, reset = 90f, scale = 1f, unit = "°")
                     }
                     "blur" -> LabeledSlider(stringResource(R.string.ta_blur_amount), c.blur, 0f..1f, { v -> edit { it.copy(blur = v) } }, vm::commit, reset = 0.6f)
+                    "image" -> {
+                        OutlinedButton(onClick = { bgPicker.launch("image/*") }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.mont_bg_change)) }
+                        LabeledSlider(stringResource(R.string.mont_bg_zoom), c.bgScale, 1f..4f, { v -> edit { it.copy(bgScale = v) } }, vm::commit, reset = 1f, scale = 100f, unit = "%")
+                        LabeledSlider(stringResource(R.string.mont_bg_x), c.bgX, -1f..1f, { v -> edit { it.copy(bgX = v) } }, vm::commit)
+                        LabeledSlider(stringResource(R.string.mont_bg_y), c.bgY, -1f..1f, { v -> edit { it.copy(bgY = v) } }, vm::commit)
+                    }
                 }
             }
             CutoutGroup.Outline -> {

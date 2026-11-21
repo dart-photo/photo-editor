@@ -471,7 +471,7 @@ data class CutoutState(
     val feather: Float = 0.2f,
     val shift: Float = 0f,
     val invert: Boolean = false,
-    /** keep | transparent | color | gradient | blur */
+    /** keep | transparent | color | gradient | blur | image */
     val background: String = "keep",
     val color: Long = 0xFFFFFFFF,
     val color2: Long = 0xFF8EC5FC,
@@ -499,6 +499,11 @@ data class CutoutState(
     val hairRefine: Float = 0f,
     /** Tap-to-select prompts (06 §6.1 point mask, MobileSAM): (u, v, label) triples in SOURCE uv, label 1 = keep, 0 = remove. */
     val tapPoints: List<Float> = emptyList(),
+    /** Photo for the "image" background (a draft source path), its zoom 1..4 and position −1..1 (engine/BackgroundPlate). */
+    val bgImage: String? = null,
+    val bgScale: Float = 1f,
+    val bgX: Float = 0f,
+    val bgY: Float = 0f,
 )
 
 /** Background blur (06 §6.5). [amount] 0 = off: the image is identical to having no bokeh at all. */

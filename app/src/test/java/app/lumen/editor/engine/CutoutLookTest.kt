@@ -12,7 +12,8 @@ class CutoutLookTest {
         assertEquals("subject", c.mode)
         assertEquals("keep", c.background)
         assertEquals("portrait", CutoutLook.clamp(CutoutState(mode = "portrait")).mode)
-        CutoutLook.BACKGROUNDS.forEach { assertEquals(it, CutoutLook.clamp(CutoutState(background = it)).background) }
+        // "image" needs its photo; without one it is repaired to keep (BackgroundPlateTest).
+        CutoutLook.BACKGROUNDS.forEach { assertEquals(it, CutoutLook.clamp(CutoutState(background = it, bgImage = "/d/bg.jpg")).background) }
     }
 
     @Test fun clampLimitsRanges() {

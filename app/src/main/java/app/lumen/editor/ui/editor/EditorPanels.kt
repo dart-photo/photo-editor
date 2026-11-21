@@ -111,6 +111,23 @@ fun LabeledSlider(
     }
 }
 
+/** A tool in the bar: icon above its name; the icon is decorative (the name is the label). */
+@Composable
+fun IconToolTab(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    androidx.compose.foundation.layout.Column(
+        modifier
+            .heightIn(min = 56.dp)
+            .semantics(mergeDescendants = true) { role = Role.Tab; this.selected = selected }
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        androidx.compose.material3.Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Text(label, color = tint, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+    }
+}
+
 @Composable
 fun ToolTab(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Text(

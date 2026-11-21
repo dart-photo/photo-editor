@@ -4,7 +4,7 @@ import app.lumen.editor.model.CutoutState
 
 /** Pure rules for the cutout look (background, outline, shadow), kept apart from GL so they can be unit tested. */
 object CutoutLook {
-    val BACKGROUNDS: List<String> = listOf("keep", "transparent", "color", "gradient", "blur")
+    val BACKGROUNDS: List<String> = listOf("keep", "transparent", "color", "gradient", "blur", "image")
     /** The index is what the shader receives, so keep the order in step with cutoutCover in Shaders.kt. */
     val STYLES: List<String> = listOf("solid", "dashed", "glow", "double", "pencil", "dots")
     private val MODES = listOf("subject", "portrait")
@@ -19,7 +19,8 @@ object CutoutLook {
         val angle = if (c.angle.isNaN() || c.angle.isInfinite()) d.angle else ((c.angle % 360f) + 360f) % 360f
         return c.copy(
             mode = if (c.mode in MODES) c.mode else "subject",
-            background = if (c.background in BACKGROUNDS) c.background else "keep",
+            // A photo background without its photo (lost source) falls back to keeping the original.
+            background = if (c.background in BACKGROUNDS && !(c.background == "image" && c.bgImage == null)) c.background else "keep",
             feather = unit(c.feather, d.feather),
             shift = unit(c.shift, d.shift, lo = -1f),
             blur = unit(c.blur, d.blur),
@@ -33,6 +34,9 @@ object CutoutLook {
             shadowBlur = unit(c.shadowBlur, d.shadowBlur),
             edgeSmooth = unit(c.edgeSmooth, d.edgeSmooth),
             hairRefine = unit(c.hairRefine, d.hairRefine),
+            bgScale = unit(c.bgScale, d.bgScale, lo = BackgroundPlate.MIN_SCALE, hi = BackgroundPlate.MAX_SCALE),
+            bgX = unit(c.bgX, d.bgX, lo = -1f),
+            bgY = unit(c.bgY, d.bgY, lo = -1f),
         )
     }
 

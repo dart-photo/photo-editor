@@ -932,6 +932,15 @@ class EditorViewModel(
         return bmp
     }
 
+    /** Imports a picked photo into the draft and makes it the cutout background ("Nền: Ảnh"), centred, as one step. */
+    suspend fun setBackgroundImage(uri: Uri) {
+        val path = store.importSource(uri)
+        applyStep { it.copy(cutout = it.cutout.copy(background = "image", bgImage = path, bgScale = 1f, bgX = 0f, bgY = 0f)) }
+    }
+
+    /** The photo behind the cutout when its background is "image" (decoded once, like layer images). */
+    fun backgroundPlate(): Bitmap? = state.cutout.bgImage?.let { layerBitmap(it) }
+
     /** Imports a picked image into the draft and adds it as a layer; returns the new layer id. */
     suspend fun addImageLayer(uri: Uri): String {
         val path = store.importSource(uri)
@@ -970,7 +979,8 @@ class EditorViewModel(
         refreshBody()
         val d = draft ?: return
         // Keep every image a layer still uses next to the base photo so the draft stays self-contained.
-        val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source }
+        // The cutout's background photo is a draft source too, so the draft stays self-contained.
+        val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source } + listOfNotNull(history.current.cutout.bgImage)
         val updated = d.copy(edit = history.current, sources = (listOf(d.sources.first()) + layerSources).distinct())
         draft = updated
         viewModelScope.launch { store.save(updated) }

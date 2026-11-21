@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mont_home">Ghép tách nền</string>
+    <string name="mont_bg_image">Ảnh</string>
+    <string name="mont_bg_change">Đổi ảnh nền</string>
+    <string name="mont_bg_zoom">Phóng to</string>
+    <string name="mont_bg_x">Dịch ngang</string>
+    <string name="mont_bg_y">Dịch dọc</string>
+    <string name="mont_bg_failed">Không mở được ảnh nền</string>
+    <string name="mont_hint">Dán người hoặc vật từ ảnh khác vào ảnh này: bấm “Thêm ảnh tách nền”, rồi kéo, phóng, xoay ở Chữ &amp; vẽ → Chữ &amp; ảnh. Đổi nền ảnh này bằng ảnh khác: tách nền rồi chọn Nền → Ảnh.</string>
+</resources>

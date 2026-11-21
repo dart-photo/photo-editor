@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mont_home">Cut-out montage</string>
+    <string name="mont_bg_image">Photo</string>
+    <string name="mont_bg_change">Change background photo</string>
+    <string name="mont_bg_zoom">Zoom</string>
+    <string name="mont_bg_x">Move sideways</string>
+    <string name="mont_bg_y">Move up / down</string>
+    <string name="mont_bg_failed">Could not open the background photo</string>
+    <string name="mont_hint">To paste a person or object from another photo into this one, tap “Add cut-out picture”, then move, scale and rotate it in Text &amp; draw → Text &amp; photos. To replace this photo\'s background with another photo, cut it out and pick Background → Photo.</string>
+</resources>

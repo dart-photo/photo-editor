@@ -86,7 +86,7 @@ object CutoutUniforms {
         GLES30.glUniform1i(loc("uCutoutShow"), if (showMask && !offscreen) 1 else 0)
         GLES30.glUniform1i(
             loc("uCutoutBg"),
-            when (c.background) { "transparent" -> 1; "color" -> 2; "gradient" -> 3; "blur" -> 4; else -> 0 },
+            when (c.background) { "transparent", "image" -> 1; "color" -> 2; "gradient" -> 3; "blur" -> 4; else -> 0 },
         )
         setColor(loc, "uCutoutColor", c.color)
         setColor(loc, "uCutoutColor2", c.color2)

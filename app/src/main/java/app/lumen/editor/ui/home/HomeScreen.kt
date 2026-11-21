@@ -32,6 +32,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -177,26 +180,34 @@ fun HomeScreen(
             TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.home_settings)) }
         }
         Text(stringResource(R.string.home_tagline), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 16.dp, bottom = 8.dp)) {
             Button(enabled = !importing, onClick = { pickOne.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                 Text(stringResource(R.string.home_edit_photo))
             }
-            Button(enabled = !importing, onClick = { pickMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
-                Text(stringResource(R.string.home_collage))
+            // Photo montage: pick the background photo first; the editor then asks for the photo to cut out.
+            Button(enabled = !importing, onClick = {
+                pendingTool = MONTAGE_TOOL
+                pickOne.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }) {
+                Text(stringResource(R.string.mont_home))
             }
         }
-        Button(
-            enabled = !importing,
-            onClick = { pickBatch.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            modifier = Modifier.padding(bottom = 8.dp),
-        ) { Text(stringResource(R.string.home_batch)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+            OutlinedButton(enabled = !importing, onClick = { pickMany.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                Text(stringResource(R.string.home_collage))
+            }
+            OutlinedButton(
+                enabled = !importing,
+                onClick = { pickBatch.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            ) { Text(stringResource(R.string.home_batch)) }
+        }
         Text(stringResource(R.string.home_tools), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         // Tool ids match the editor's Tool enum names.
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.heightIn(max = 208.dp).padding(vertical = 8.dp),
+            modifier = Modifier.heightIn(max = 232.dp).padding(vertical = 8.dp),
         ) {
             items(HOME_TOOLS, key = { it.first }) { (tool, labelRes) ->
                 val label = stringResource(labelRes)
@@ -204,14 +215,19 @@ fun HomeScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
+                        .height(64.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable(enabled = !importing, role = Role.Button, onClickLabel = openLabel) {
                             pendingTool = tool
                             pickOne.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         },
                     contentAlignment = Alignment.Center,
-                ) { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) }
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(app.lumen.editor.ui.editor.toolIcon(tool), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+                        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
+                }
             }
         }
         if (selected.isEmpty()) {
@@ -334,6 +350,9 @@ fun HomeScreen(
 }
 
 private fun formatMb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576.0)
+
+/** Editor entry for Home "Ghép tách nền": the cutout tool, starting with "Thêm ảnh tách nền". */
+const val MONTAGE_TOOL = "Montage"
 
 private val HOME_TOOLS: List<Pair<String, Int>> = listOf(
     // Portrait tools first: face retouch, makeup, hair and body are the main features.

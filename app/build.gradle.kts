@@ -68,6 +68,12 @@ android {
     }
 }
 
+// The Material icons artifacts (and icons-core through the Compose BOM) ask for kotlin-stdlib-common, a metadata-only
+// multiplatform artifact that is empty on Android; leave it out of every configuration.
+configurations.configureEach {
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-stdlib-common")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -78,6 +84,8 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
+    // Tool and group icons (Material icons, Apache-2.0); R8 keeps only the ones used.
+    implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     // On-device inference for background removal (MIT).
