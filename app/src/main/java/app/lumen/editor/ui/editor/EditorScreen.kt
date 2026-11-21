@@ -24,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -116,6 +118,7 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 
 private enum class Tool(@StringRes val labelRes: Int) {
+    Preset(R.string.preset_tool),
     // Portrait tools come right after the basics: they are the app's main features (Xingtu-style "Chân dung").
     Crop(R.string.core_tool_crop), Adjust(R.string.core_tool_adjust), Filter(R.string.core_tool_filter),
     Face(R.string.core_tool_face), Makeup(R.string.core_tool_makeup), Hair(R.string.core_tool_hair), Body(R.string.core_tool_body), FaceRestore(R.string.fr_tool),
@@ -124,6 +127,21 @@ private enum class Tool(@StringRes val labelRes: Int) {
     Layers(R.string.core_tool_layers), Paint(R.string.core_tool_paint), Mosaic(R.string.core_tool_mosaic), Effect(R.string.core_tool_effect), Frame(R.string.core_tool_frame),
     Liquify(R.string.core_tool_liquify), Reshape(R.string.core_tool_reshape), Clone(R.string.core_tool_clone),
     LightFx(R.string.core_tool_lightfx), Lens(R.string.core_tool_lens), Stretch(R.string.core_tool_stretch), Region(R.string.core_tool_region),
+}
+
+/** Tool bar groups (two rows: groups, then the tools of the selected group). */
+private enum class ToolGroup(@StringRes val labelRes: Int, val tools: List<Tool>) {
+    Presets(R.string.preset_group_preset, listOf(Tool.Preset)),
+    Portrait(R.string.preset_group_portrait, listOf(Tool.Face, Tool.Makeup, Tool.Hair, Tool.Body, Tool.FaceRestore)),
+    Adjust(R.string.preset_group_adjust, listOf(Tool.Crop, Tool.Adjust, Tool.Curves, Tool.Color, Tool.Selective, Tool.Local)),
+    Filters(R.string.preset_group_filter, listOf(Tool.Filter, Tool.Effect, Tool.LightFx, Tool.Lens, Tool.Frame, Tool.Region)),
+    Background(R.string.preset_group_background, listOf(Tool.Cutout, Tool.Bokeh, Tool.Remove, Tool.Clone)),
+    Draw(R.string.preset_group_draw, listOf(Tool.Layers, Tool.Paint, Tool.Mosaic)),
+    Reshape(R.string.preset_group_reshape, listOf(Tool.Liquify, Tool.Reshape, Tool.Stretch));
+
+    companion object {
+        fun of(tool: Tool): ToolGroup = entries.first { tool in it.tools }
+    }
 }
 
 private const val THUMB_SIDE = 360
@@ -360,6 +378,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Reshape -> ReshapePanel(state, vm, reshapeSelected, onSelect = { reshapeSelected = it })
             Tool.Clone -> ClonePanel(state, vm, cloneBrush, onBrush = { cloneBrush = it })
             Tool.FaceRestore -> FaceRestorePanel(state, vm)
+            Tool.Preset -> app.lumen.editor.ui.editor.tools.PresetPanel(state, vm)
             Tool.Remove -> RemovePanel(vm, removeBrush, onBrush = { removeBrush = it }, strokes = removeStrokes, onStrokes = { removeStrokes = it })
             Tool.LightFx -> LightPanel(state, vm, lightTarget, onTarget = { lightTarget = it })
             Tool.Lens -> LensPanel(state, vm)
@@ -373,8 +392,24 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Region -> RegionPanel(state, vm, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, onBrush = { regionBrush = it })
         }
 
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Tool.entries.forEach { t -> ToolTab(stringResource(t.labelRes), t == tool, Modifier.padding(horizontal = 14.dp)) { tool = t } }
+        // Two rows: the tools of the current group, then the groups (picking a group opens its first tool).
+        val toolGroup = ToolGroup.of(tool)
+        if (toolGroup.tools.size > 1) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                toolGroup.tools.forEach { t -> ToolTab(stringResource(t.labelRes), t == tool, Modifier.padding(horizontal = 14.dp)) { tool = t } }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ToolGroup.entries.forEach { g ->
+                FilterChip(
+                    selected = g == toolGroup,
+                    onClick = { if (g != toolGroup) tool = g.tools.first() },
+                    label = { Text(stringResource(g.labelRes)) },
+                )
+            }
         }
     }
 

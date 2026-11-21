@@ -1,6 +1,7 @@
 package app.lumen.editor
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -94,14 +95,72 @@ class MainActivity : ComponentActivity() {
             androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         }
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        readIncomingPreset(intent)
         setContent {
             MaterialTheme(colorScheme = if (dark) DarkColors else LightColors) {
                 // Text and icons without an explicit colour take onBackground, not Compose's default black (unreadable on dark).
                 androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                     AppRoot(store)
+                    IncomingPresetDialog()
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readIncomingPreset(intent)
+    }
+
+    // A preset file opened or shared from another app; shown as an "add this preset?" question.
+    private var incomingPreset by mutableStateOf<String?>(null)
+    private var incomingError by mutableStateOf<String?>(null)
+
+    private fun readIncomingPreset(intent: Intent?) {
+        val uri: android.net.Uri? = when (intent?.action) {
+            Intent.ACTION_VIEW -> intent.data
+            Intent.ACTION_SEND -> androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, android.net.Uri::class.java)
+            else -> null
+        }
+        if (uri == null) return
+        val text = runCatching { app.lumen.editor.ui.common.readPresetText(this, uri) }.getOrNull()
+        val app = application as LumenApp
+        if (text == null || app.presets.peekName(text) == null) {
+            incomingError = getString(R.string.preset_not_preset)
+        } else {
+            incomingPreset = text
+        }
+    }
+
+    @Composable
+    private fun IncomingPresetDialog() {
+        incomingError?.let { msg ->
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { incomingError = null },
+                text = { androidx.compose.material3.Text(msg) },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { incomingError = null }) { androidx.compose.material3.Text(getString(android.R.string.ok)) } },
+            )
+        }
+        val text = incomingPreset ?: return
+        val app = application as LumenApp
+        val name = app.presets.peekName(text).orEmpty()
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { incomingPreset = null },
+            title = { androidx.compose.material3.Text(getString(R.string.preset_add_title)) },
+            text = { androidx.compose.material3.Text(getString(R.string.preset_add_message, name)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    incomingPreset = null
+                    val known = app.luts.list().map { it.id }.toSet()
+                    val msg = app.presets.importJson(text) { it in known }.fold(
+                        { getString(R.string.preset_imported, it.name) },
+                        { getString(R.string.preset_import_failed, it.message ?: "") },
+                    )
+                    android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+                }) { androidx.compose.material3.Text(getString(R.string.preset_add_confirm)) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { incomingPreset = null }) { androidx.compose.material3.Text(getString(R.string.core_cancel)) } },
+        )
     }
 }
 

@@ -2,6 +2,8 @@ package app.lumen.editor.data
 
 import app.lumen.editor.model.Adjustments
 import app.lumen.editor.model.CurvesState
+import app.lumen.editor.model.EffectState
+import app.lumen.editor.model.FaceEdit
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.FilterState
 import app.lumen.editor.model.HslState
@@ -24,7 +26,10 @@ import app.lumen.editor.ui.i18n.Strings
 /** Largest preset file accepted on import. */
 const val MAX_IMPORT_BYTES = 256 * 1024
 
-/** A saved colour recipe: everything except geometry, local edits and layers. */
+/**
+ * A saved look: colour (adjustments, curves, HSL, split toning, filters), the effect, and optionally a face template
+ * (beauty, reshape and makeup) applied to every face of the next photo. Geometry, layers and brushes are not part of it.
+ */
 @Serializable
 data class Preset(
     val id: String,
@@ -34,6 +39,9 @@ data class Preset(
     val hsl: HslState,
     val splitTone: SplitTone,
     val filter: FilterState,
+    val effect: EffectState = EffectState(),
+    /** Face retouch and makeup to give every detected face; null leaves faces as they are. */
+    val face: FaceEdit? = null,
 )
 
 /** Presets and favourite look ids, as small JSON files in app-private storage. */
@@ -50,11 +58,19 @@ class PresetStore(private val dir: File) {
             .sortedBy { it.name }
             .mapNotNull { f -> runCatching { json.decodeFromString<Preset>(f.readText()) }.getOrNull() }
 
-    fun save(name: String, from: EditState): Preset {
+    fun save(name: String, from: EditState): Preset = saveWithFace(name, from, Presets.faceTemplate(from))
+
+    /** The name a preset file carries, for an "add this preset?" question before importing; null if it is not one. */
+    fun peekName(text: String): String? = runCatching {
+        val root = json.parseToJsonElement(text).jsonObject
+        if (root["lumenPreset"] == null) null else root["name"]?.jsonPrimitive?.content?.trim()?.take(40)
+    }.getOrNull()
+
+    private fun saveWithFace(name: String, from: EditState, face: FaceEdit?): Preset {
         val clean = name.trim().ifEmpty { Strings.t(R.string.core_default_preset_name) }
         val safe = clean.replace(Regex("[^A-Za-z0-9_-]"), "").take(40).ifEmpty { "preset" }
         val id = "$safe-${UUID.randomUUID().toString().take(6)}"
-        val p = Preset(id, clean, from.adjust, from.curves, from.hsl, from.splitTone, from.filter)
+        val p = Preset(id, clean, from.adjust, from.curves, from.hsl, from.splitTone, from.filter, from.effect, face)
         writeAtomic(File(dir, "$id.json"), json.encodeToString(Preset.serializer(), p))
         return p
     }
@@ -65,10 +81,7 @@ class PresetStore(private val dir: File) {
         File(dir, "$id.json").takeIf { it.name != FAV_FILE }?.delete()
     }
 
-    fun apply(preset: Preset, to: EditState): EditState = to.copy(
-        adjust = preset.adjust, curves = preset.curves, hsl = preset.hsl,
-        splitTone = preset.splitTone, filter = preset.filter,
-    )
+    fun apply(preset: Preset, to: EditState): EditState = Presets.apply(preset, to)
 
     /** Serialises the colour groups of a preset as a shareable file body. */
     fun exportJson(preset: Preset): String {
@@ -80,6 +93,8 @@ class PresetStore(private val dir: File) {
             put("hsl", json.encodeToJsonElement(HslState.serializer(), preset.hsl))
             put("splitTone", json.encodeToJsonElement(SplitTone.serializer(), preset.splitTone))
             put("filter", json.encodeToJsonElement(FilterState.serializer(), preset.filter))
+            put("effect", json.encodeToJsonElement(EffectState.serializer(), preset.effect))
+            preset.face?.let { put("face", json.encodeToJsonElement(FaceEdit.serializer(), it)) }
         }
         return json.encodeToString(JsonObject.serializer(), obj)
     }
@@ -103,13 +118,15 @@ class PresetStore(private val dir: File) {
             hsl = root["hsl"]?.let { json.decodeFromJsonElement(HslState.serializer(), it) } ?: HslState(),
             splitTone = root["splitTone"]?.let { json.decodeFromJsonElement(SplitTone.serializer(), it) } ?: SplitTone(),
             filter = filter,
+            effect = root["effect"]?.let { json.decodeFromJsonElement(EffectState.serializer(), it) } ?: EffectState(),
         )
+        val face = root["face"]?.let { json.decodeFromJsonElement(FaceEdit.serializer(), it) }
         val base = root["name"]?.jsonPrimitive?.content?.trim().orEmpty().take(40).ifEmpty { Strings.t(R.string.core_default_preset_name) }
         val taken = list().map { it.name }.toSet()
         var name = base
         var n = 2
         while (name in taken) name = "$base ($n)".also { n++ }
-        save(name, state)
+        saveWithFace(name, state, face?.copy(index = 0, makeup = face.makeup.copy(moles = emptyList())))
     }.recoverCatching { e ->
         // Normalise to a short reason; a bad cast or parse error is just "not valid".
         throw IllegalArgumentException(e.message?.takeIf { it.length < 80 } ?: Strings.t(R.string.core_preset_invalid))

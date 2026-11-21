@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="preset_tool">Presets</string>
+    <string name="preset_builtin_section">Built-in</string>
+    <string name="preset_auto">Auto</string>
+    <string name="preset_natural_portrait">Natural portrait</string>
+    <string name="preset_bright_skin">Bright skin</string>
+    <string name="preset_clear">Clear</string>
+    <string name="preset_landscape">Landscape</string>
+    <string name="preset_night">Night</string>
+    <string name="preset_film">Film</string>
+    <string name="preset_vintage">Vintage</string>
+    <string name="preset_mono">Black &amp; white</string>
+    <string name="preset_mine_section">Mine</string>
+    <string name="preset_mine_empty">When you finish editing, tap “Save preset” to reuse the look on other photos.</string>
+    <string name="preset_mine_hint">Hold a preset to share or delete it.</string>
+    <string name="preset_save">Save preset</string>
+    <string name="preset_save_confirm">Save</string>
+    <string name="preset_import">Import from file</string>
+    <string name="preset_name">Preset name</string>
+    <string name="preset_save_note">Saves this photo\'s colour, curves, filters and effect.</string>
+    <string name="preset_save_note_face">Saves this photo\'s colour, curves, filters, effect, and face retouch + makeup (applied to every face in the next photo).</string>
+    <string name="preset_saved">Preset “%1$s” saved</string>
+    <string name="preset_share">Share</string>
+    <string name="preset_delete">Delete</string>
+    <string name="preset_share_title">Share preset %1$s</string>
+    <string name="preset_share_none">No app to share with</string>
+    <string name="preset_read_failed">Could not read the file</string>
+    <string name="preset_too_big">The file is too large to be a preset</string>
+    <string name="preset_imported">Preset “%1$s” added</string>
+    <string name="preset_import_failed">Could not import the preset: %1$s</string>
+    <string name="preset_auto_failed">Could not make an automatic preset: %1$s</string>
+    <string name="preset_add_title">Add preset?</string>
+    <string name="preset_add_message">Add the preset “%1$s” to Mine? Open the Presets tool in the editor to use it.</string>
+    <string name="preset_add_confirm">Add</string>
+    <string name="preset_not_preset">This file is not a Lumen preset</string>
+    <string name="preset_group_preset">Presets</string>
+    <string name="preset_group_portrait">Portrait</string>
+    <string name="preset_group_adjust">Adjust</string>
+    <string name="preset_group_filter">Filters</string>
+    <string name="preset_group_background">Cut &amp; remove</string>
+    <string name="preset_group_draw">Text &amp; draw</string>
+    <string name="preset_group_reshape">Reshape</string>
+</resources>

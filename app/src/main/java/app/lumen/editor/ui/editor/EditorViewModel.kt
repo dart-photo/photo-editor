@@ -385,6 +385,73 @@ class EditorViewModel(
         }
     }
 
+    /** Id of the preset last applied ("auto", "builtin:…" or a saved one), for highlighting it in the Preset panel. */
+    var lastPreset by mutableStateOf<String?>(null); private set
+    var presetBusy by mutableStateOf(false); private set
+
+    /** Detected faces as a FaceState (detecting and saving them first when needed); null when there is no face. */
+    private suspend fun ensureFaces(): FaceState? {
+        state.face.dataId?.let { return state.face }
+        val detector = faceDetector ?: return null
+        val store = faceStore ?: return null
+        val photo = preview ?: return null
+        val found = detector.detect(photo)
+        if (found.isEmpty()) return null
+        val id = withContext(Dispatchers.IO) { store.save(found) }
+        faceCache = id to found
+        return FaceState(dataId = id, edits = found.indices.map { i -> FaceEdit(index = i) })
+    }
+
+    /** Applies [preset] as one step; finds the faces first when the preset retouches faces and none were detected yet. */
+    fun applyPreset(preset: app.lumen.editor.data.Preset) {
+        if (presetBusy) return
+        if (preset.face == null || state.face.dataId != null) {
+            applyStep { app.lumen.editor.data.Presets.apply(preset, it) }
+            lastPreset = preset.id
+            return
+        }
+        presetBusy = true
+        viewModelScope.launch {
+            try {
+                val faces = runCatching { ensureFaces() }.getOrNull()
+                applyStep { s -> app.lumen.editor.data.Presets.apply(preset, if (faces != null) s.copy(face = faces) else s) }
+                lastPreset = preset.id
+            } finally {
+                presetBusy = false
+            }
+        }
+    }
+
+    /** "Tự động": measures the photo, finds faces, and applies the built-in preset that fits, tuned to this photo. */
+    fun autoPreset() {
+        val photo = preview ?: return
+        if (presetBusy) return
+        presetBusy = true
+        viewModelScope.launch {
+            try {
+                val faces = runCatching { ensureFaces() }.getOrNull()
+                val p = withContext(Dispatchers.Default) {
+                    // Scaling draws through a software canvas, which cannot read hardware bitmaps.
+                    val src = if (photo.config == Bitmap.Config.HARDWARE) photo.copy(Bitmap.Config.ARGB_8888, false) else photo
+                    val small = Bitmap.createScaledBitmap(src, 128, (128f * photo.height / photo.width).toInt().coerceAtLeast(1), true)
+                    if (src !== photo) src.recycle()
+                    val px = IntArray(small.width * small.height)
+                    small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
+                    if (small !== photo) small.recycle()
+                    app.lumen.editor.data.Presets.auto(px, 128, px.size / 128, hasFaces = faces != null)
+                }
+                applyStep { s -> app.lumen.editor.data.Presets.apply(p, if (faces != null) s.copy(face = faces) else s) }
+                lastPreset = p.id
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.preset_auto_failed, e.message ?: "?")
+            } finally {
+                presetBusy = false
+            }
+        }
+    }
+
     // Loaded faces by FaceStore id, so slider drags only redo the mask bake.
     private var faceCache: Pair<String, List<Face>>? = null
     private var faceFor: FaceState? = null

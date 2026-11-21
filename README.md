@@ -39,6 +39,7 @@ Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research
 - **Thêm từ đợt 20:** model lớn thành gói nhập ngoài (APK release ~67 MB; app vẫn không có quyền mạng — tải trong trình duyệt rồi chọn file, app kiểm SHA-256), xoá vật thể bằng MI-GAN (MIT, 28 MB).
 - **Thêm từ đợt 21:** siêu nét AI ×2 / ×4 khi lưu ảnh (Real-ESRGAN General x4v3, BSD-3-Clause, 5 MB, đóng gói sẵn).
 - **Thêm từ đợt 22:** công cụ "Nét mặt AI" phục hồi khuôn mặt mờ (GFPGAN v1.4, gói nhập 325 MB), có thanh mức độ.
+- **Nhóm công cụ và preset:** thanh công cụ hai tầng (Preset · Chân dung · Chỉnh · Bộ lọc · Tách & xoá · Chữ & vẽ · Biến dạng). Công cụ Preset: "Tự động" chọn và tinh chỉnh preset hợp với ảnh (có mặt, ảnh tối, phong cảnh…), 8 preset có sẵn, lưu preset từ ảnh đang sửa (màu, bộ lọc, hiệu ứng, làm đẹp + trang điểm khuôn mặt), chia sẻ file `.lumenpreset` qua Zalo / Drive… và nhận lại bằng cách mở file. Tab "Công thức" cũ trong Bộ lọc gộp vào đây.
 - **Tự tải model:** gói model tự tải từ link chính thức đã ghim phiên bản (có thanh tiến độ, huỷ, kiểm SHA-256), thay cho tải bằng trình duyệt rồi nhập file. CI hằng tuần (`.github/workflows/model-packs.yml`) kiểm tra link còn đúng file và báo khi có model mới (mở issue).
 - **Giao diện theo logo:** màu tím / cyan / hồng của logo cho cả chế độ sáng và tối (`ui/theme/LumenTheme.kt`); logo trong app đổi theo chế độ (`logo-light.png` khi sáng, `logo.png` khi tối); icon launcher cố định là bản tối.
 - **Ghép ảnh** 2–9 ảnh

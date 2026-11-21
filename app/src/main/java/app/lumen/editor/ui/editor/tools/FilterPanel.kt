@@ -24,13 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,8 +43,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.LumenApp
 import app.lumen.editor.data.CubeLut
-import app.lumen.editor.data.MAX_IMPORT_BYTES
-import app.lumen.editor.data.Preset
 import app.lumen.editor.engine.Looks
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.MaskedRegion
@@ -59,7 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class FilterGroup(@StringRes val label: Int) {
-    All(R.string.ta_filter_all), Favourite(R.string.ta_filter_favourite), Mine(R.string.ta_filter_mine), Recipe(R.string.ta_filter_recipe)
+    All(R.string.ta_filter_all), Favourite(R.string.ta_filter_favourite), Mine(R.string.ta_filter_mine)
 }
 
 private const val MAX_CUBE_BYTES = 20 * 1024 * 1024
@@ -75,14 +69,12 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
     var group by remember { mutableStateOf(FilterGroup.All) }
     // Bumped after every store change so the lists below re-read from disk.
     var version by remember { mutableIntStateOf(0) }
-    var askName by remember { mutableStateOf(false) }
     // While on, the next picked filter is appended to the stack instead of replacing the main one.
     var adding by remember { mutableStateOf(false) }
     var layerSel by remember { mutableStateOf<Int?>(null) }
 
     val favourites = remember(version) { app.presets.favourites() }
     val userLuts = remember(version) { app.luts.list() }
-    val presets = remember(version) { app.presets.list() }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -100,44 +92,6 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
             result.onSuccess { version++ }
                 .onFailure {
                     Toast.makeText(context, Strings.t(R.string.ta_filter_cube_invalid, it.message ?: Strings.t(R.string.ta_filter_unreadable)), Toast.LENGTH_LONG).show()
-                }
-        }
-    }
-
-    // Preset being exported; set from the long-press menu, consumed by the save-file picker.
-    var exporting by remember { mutableStateOf<Preset?>(null) }
-    var menuFor by remember { mutableStateOf<Preset?>(null) }
-
-    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        val p = exporting
-        exporting = null
-        if (uri == null || p == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val out = context.contentResolver.openOutputStream(uri) ?: error(Strings.t(R.string.ta_filter_open_failed))
-                    out.use { it.write(app.presets.exportJson(p).toByteArray(Charsets.UTF_8)) }
-                }
-            }
-            ok.onFailure {
-                Toast.makeText(context, Strings.t(R.string.ta_filter_export_failed, it.message ?: Strings.t(R.string.ta_filter_write_error)), Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { readLimited(context, uri, MAX_IMPORT_BYTES) }
-                    .mapCatching { text ->
-                        val known = app.luts.list().map { it.id }.toSet()
-                        app.presets.importJson(text) { it in known }.getOrThrow()
-                    }
-            }
-            result.onSuccess { version++ }
-                .onFailure {
-                    Toast.makeText(context, Strings.t(R.string.ta_filter_import_failed, it.message ?: Strings.t(R.string.ta_filter_invalid_file)), Toast.LENGTH_LONG).show()
                 }
         }
     }
@@ -198,23 +152,6 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
                         })
                 }
             }
-            FilterGroup.Recipe -> {
-                OutlinedButton(onClick = { askName = true }, modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Text(stringResource(R.string.ta_filter_save_recipe))
-                }
-                OutlinedButton(onClick = { importPicker.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                    modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Text(stringResource(R.string.ta_filter_import_recipe))
-                }
-                if (presets.isEmpty()) {
-                    Hint(stringResource(R.string.ta_filter_hint_recipe))
-                } else {
-                    Spacer(Modifier.height(8.dp))
-                    LookRow(presets.map { LookItem(it.id, it.name) }, "", emptySet(),
-                        onClick = { id -> presets.firstOrNull { it.id == id }?.let { p -> vm.applyStep { s -> app.presets.apply(p, s) } } },
-                        onLongClick = { id -> menuFor = presets.firstOrNull { it.id == id } })
-                }
-            }
         }
         if (state.filter.id != "none") {
             Spacer(Modifier.height(8.dp))
@@ -233,38 +170,6 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
         }
     }
 
-    menuFor?.let { p ->
-        DropdownMenu(expanded = true, onDismissRequest = { menuFor = null }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.ta_filter_export)) }, onClick = {
-                menuFor = null
-                exporting = p
-                val safe = p.name.replace(Regex("[\\/:*?\"<>|]"), "").trim().ifEmpty { "congthuc" }
-                exportPicker.launch("$safe.lumenpreset.json")
-            })
-            DropdownMenuItem(text = { Text(stringResource(R.string.ta_filter_delete)) }, onClick = {
-                menuFor = null
-                app.presets.delete(p.id)
-                version++
-            })
-        }
-    }
-
-    if (askName) {
-        var name by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { askName = false },
-            title = { Text(stringResource(R.string.ta_filter_save_recipe)) },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, singleLine = true, label = { Text(stringResource(R.string.ta_filter_name)) }) },
-            confirmButton = {
-                TextButton(onClick = {
-                    app.presets.save(name, state)
-                    askName = false
-                    version++
-                }, enabled = name.isNotBlank()) { Text(stringResource(R.string.ta_filter_save)) }
-            },
-            dismissButton = { TextButton(onClick = { askName = false }) { Text(stringResource(R.string.ta_filter_cancel)) } },
-        )
-    }
 }
 
 @Composable
