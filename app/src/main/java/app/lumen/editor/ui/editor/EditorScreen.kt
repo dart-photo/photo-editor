@@ -60,6 +60,7 @@ import app.lumen.editor.model.WarpStroke
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.engine.Geometry
 import app.lumen.editor.engine.FrameRenderer
+import app.lumen.editor.model.MagnifierLayer
 import app.lumen.editor.engine.LayerRenderer
 import app.lumen.editor.engine.PreviewView
 import app.lumen.editor.engine.ai.Upscaler
@@ -219,17 +220,22 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     // Blend modes need the photo underneath, which the overlay surface does not have. Once the
     // state settles, show a real composite instead so the preview matches the saved file.
     var composite by remember { mutableStateOf<Triple<EditState, Boolean, Bitmap>?>(null) }
+    // Last rendered output under the layers, kept so the live overlay can draw magnifiers while a layer is dragged.
+    var lensPhoto by remember { mutableStateOf<Bitmap?>(null) }
     // The frame is only previewed on its own tab; elsewhere the overlays need the bare image.
     val framed = tool == Tool.Frame && state.frame.active
     val photoBackground = app.lumen.editor.engine.BackgroundPlate.active(state.cutout, vm.cutoutMask != null)
-    val needsComposite = framed || photoBackground || state.layers.any { it.blend != "normal" }
+    val hasLens = state.layers.any { it is MagnifierLayer }
+    // Magnifiers enlarge the rendered photo, which only the composite has (13 D4).
+    val needsComposite = framed || photoBackground || hasLens || state.layers.any { it.blend != "normal" }
     LaunchedEffect(state, needsComposite, framed, preview) {
         if (!needsComposite || preview == null) { composite = null; return@LaunchedEffect }
         delay(150)
         val snapshot = state
         val rendered = runCatching { previewView.render(null, COMPOSITE_SIDE) }.getOrNull() ?: return@LaunchedEffect
         val bmp = underlayBackground(rendered, snapshot)
-        LayerRenderer.draw(Canvas(bmp), bmp.width.toFloat(), bmp.height.toFloat(), snapshot.layers, vm.subjectMatte) { vm.layerBitmap(it) }
+        lensPhoto = if (snapshot.layers.any { it is MagnifierLayer }) bmp.copy(Bitmap.Config.ARGB_8888, false) else null
+        LayerRenderer.draw(Canvas(bmp), bmp.width.toFloat(), bmp.height.toFloat(), snapshot.layers, vm.subjectMatte, bmp) { vm.layerBitmap(it) }
         composite = Triple(snapshot, framed, if (framed) FrameRenderer.apply(bmp, snapshot.frame) else bmp)
     }
     val compositeBitmap = composite?.takeIf { it.first === state && it.second == framed && tool != Tool.Crop && !comparing }?.third
@@ -237,7 +243,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     fun withLayers(rendered: Bitmap): Bitmap {
         val bitmap = underlayBackground(rendered, state)
         if (state.layers.isNotEmpty()) {
-            LayerRenderer.draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), state.layers, vm.subjectMatte) { vm.layerBitmap(it) }
+            LayerRenderer.draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), state.layers, vm.subjectMatte, bitmap) { vm.layerBitmap(it) }
         }
         // The frame goes last so layers sit on the photo, not on the canvas border.
         return FrameRenderer.apply(bitmap, state.frame)
@@ -350,7 +356,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             if (preview != null) {
                 // Layer positions are relative to the cropped image, so hide them in the full-canvas crop view.
                 if (compositeBitmap != null) Image(compositeBitmap.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))  // opaque: a framed image has another aspect than the GL view behind it
-                if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, hideLayers = compositeBitmap != null, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
+                if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, hideLayers = compositeBitmap != null, photo = lensPhoto.takeIf { hasLens }, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Paint) PaintOverlay(state, vm, preview, brush, Modifier.fillMaxSize())
                 if (tool == Tool.Mosaic) MosaicOverlay(state, vm, preview, mosaicBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Liquify) LiquifyOverlay(state, vm, preview, warpBrush, Modifier.fillMaxSize())

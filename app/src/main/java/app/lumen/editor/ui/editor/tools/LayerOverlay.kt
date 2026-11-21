@@ -23,6 +23,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalViewConfiguration
 import app.lumen.editor.engine.LayerMath
 import app.lumen.editor.engine.LayerRenderer
+import app.lumen.editor.engine.MagnifierMath
+import app.lumen.editor.model.MagnifierLayer
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.Layer
 import app.lumen.editor.ui.editor.EditorViewModel
@@ -37,6 +39,8 @@ fun LayerOverlay(
     interactive: Boolean,
     /** True when the host already shows these layers composited onto the image. */
     hideLayers: Boolean = false,
+    /** Rendered output under the layers, for magnifiers (null = they show an empty lens). */
+    photo: Bitmap? = null,
     selected: String?,
     onSelect: (String?) -> Unit,
     modifier: Modifier,
@@ -57,9 +61,14 @@ fun LayerOverlay(
             val hit = LayerMath.hitTest(
                 layers, (down.position.x - b.left) / b.width, (down.position.y - b.top) / b.height, b.width / b.height,
             ) { LayerRenderer.measure(it, b.width, b.height) { p -> vm.layerBitmap(p) } }
-            if (hit != null) currentSelect(hit)
-            var target = hit
-            var start: Layer? = layers.firstOrNull { it.id == target }
+            // A magnifier's small source ring moves its source, unless the touch is on a lens itself (13 D4).
+            val nx = (down.position.x - b.left) / b.width
+            val ny = (down.position.y - b.top) / b.height
+            val hitLayer = layers.firstOrNull { it.id == hit }
+            val source = if (hitLayer is MagnifierLayer) null else layers.lastOrNull { it is MagnifierLayer && MagnifierMath.hitSource(it, nx, ny, b.width / b.height) } as MagnifierLayer?
+            if (source != null) currentSelect(source.id) else if (hit != null) currentSelect(hit)
+            var target = source?.id ?: hit
+            var start: Layer? = source ?: hitLayer
             // Accumulated from gesture start so snapping never traps small rotations.
             var accZoom = 1f
             var accRot = 0f
@@ -79,12 +88,16 @@ fun LayerOverlay(
                 if (!moved && (accPan.getDistance() > slop || abs(accRot) > 2f || abs(accZoom - 1f) > 0.05f)) moved = true
                 val s = start
                 if (moved && s != null) {
-                    val l = LayerMath.transform(LayerMath.move(s, accPan.x / b.width, accPan.y / b.height), accZoom, accRot)
+                    val l = if (source != null && s is MagnifierLayer) {
+                        MagnifierMath.moveSource(s, accPan.x / b.width, accPan.y / b.height)
+                    } else {
+                        LayerMath.transform(LayerMath.move(s, accPan.x / b.width, accPan.y / b.height), accZoom, accRot)
+                    }
                     vm.update { it.copy(layers = LayerMath.replace(it.layers, l)) }
                     event.changes.forEach { it.consume() }
                 }
             } while (event.changes.any { it.pressed })
-            if (moved) vm.commit() else if (hit == null) currentSelect(null)
+            if (moved) vm.commit() else if (hit == null && source == null) currentSelect(null)
         }
     }
 
@@ -95,7 +108,7 @@ fun LayerOverlay(
             val saved = n.save()
             n.translate(b.left, b.top)
             n.clipRect(0f, 0f, b.width, b.height)
-            if (!hideLayers) LayerRenderer.draw(n, b.width, b.height, state.layers, vm.subjectMatte) { vm.layerBitmap(it) }
+            if (!hideLayers) LayerRenderer.draw(n, b.width, b.height, state.layers, vm.subjectMatte, photo) { vm.layerBitmap(it) }
             n.restoreToCount(saved)
         }
         val sel = if (interactive) state.layers.firstOrNull { it.id == selected } else null

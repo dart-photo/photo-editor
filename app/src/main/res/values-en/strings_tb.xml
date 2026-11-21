@@ -264,4 +264,9 @@
     <string name="tb_text_arc">Arc</string>
     <string name="tb_text_glow">Glow</string>
     <string name="tb_text_glow_color">Glow colour</string>
+    <string name="tb_layers_magnifier">Magnifier</string>
+    <string name="tb_magnifier_zoom">Zoom</string>
+    <string name="tb_magnifier_border">Border colour</string>
+    <string name="tb_magnifier_connector">Connector line</string>
+    <string name="tb_magnifier_hint">Drag the small ring to pick the area to enlarge, drag the big circle to place the lens.</string>
 </resources>

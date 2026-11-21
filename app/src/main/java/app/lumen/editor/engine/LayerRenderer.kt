@@ -1,12 +1,14 @@
 package app.lumen.editor.engine
 
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.BlendMode
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
@@ -415,8 +417,23 @@ object LayerRenderer {
     /**
      * Draws [layers] over an output of [width] × [height]. [subject] is the subject matte over the whole output (alpha =
      * subject, any size, see SubjectMatte); layers marked behindSubject are cut by it so they look behind the person.
+     * [photo] is the rendered OUTPUT image under the layers (any size; it may be the very bitmap [canvas] draws on):
+     * magnifiers enlarge it, and without it they show an empty lens.
      */
-    fun draw(canvas: Canvas, width: Float, height: Float, layers: List<Layer>, subject: Bitmap? = null, image: (String) -> Bitmap?) {
+    fun draw(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        layers: List<Layer>,
+        subject: Bitmap? = null,
+        photo: Bitmap? = null,
+        image: (String) -> Bitmap?,
+    ) {
+        // Copied before anything is drawn, so a magnifier shows the photo even when the canvas draws onto that same bitmap.
+        val lensCrops = if (photo == null) emptyMap() else layers.filterIsInstance<MagnifierLayer>().associate { m ->
+            val l = LayerMath.clamp(m) as MagnifierLayer
+            m.id to lensCrop(photo, MagnifierMath.sourceRect(l, photo.width, photo.height))
+        }
         for (raw in layers) {
             val layer = LayerMath.clamp(raw)
             if (layer.opacity <= 0f) continue
@@ -429,7 +446,11 @@ object LayerRenderer {
             // Own layer so DST_OUT removes the subject from this layer only, never from the photo or other layers.
             val cut = if (layer.behindSubject && layer !is PaintLayer) subject else null
             val cutSaved = if (cut != null) canvas.saveLayer(0f, 0f, width, height, null) else -1
-            drawOne(canvas, width, height, layer, image)
+            if (layer is MagnifierLayer) {
+                drawMagnifier(canvas, layer, width, height, photo, lensCrops[layer.id])
+            } else {
+                drawOne(canvas, width, height, layer, image)
+            }
             if (cut != null) {
                 val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
                 canvas.drawBitmap(cut, null, RectF(0f, 0f, width, height), paint)
@@ -437,6 +458,61 @@ object LayerRenderer {
             }
             if (blendSaved >= 0) canvas.restoreToCount(blendSaved)
         }
+    }
+
+    // Lens crops by photo (identity + pixel generation) and square; the live overlay redraws every frame while dragging.
+    private val cropCache = object : LinkedHashMap<String, Bitmap>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 4
+    }
+
+    /** Pixels of [photo] inside [r] (left, top, right, bottom); parts past the photo's edge stay transparent. */
+    private fun lensCrop(photo: Bitmap, r: IntArray): Bitmap {
+        val key = "${System.identityHashCode(photo)}|${photo.generationId}|${r.joinToString(",")}"
+        synchronized(cropCache) { cropCache[key]?.let { return it } }
+        val crop = Bitmap.createBitmap(r[2] - r[0], r[3] - r[1], Bitmap.Config.ARGB_8888)
+        Canvas(crop).drawBitmap(photo, -r[0].toFloat(), -r[1].toFloat(), null)
+        synchronized(cropCache) { cropCache[key] = crop }
+        return crop
+    }
+
+    /** Magnifier (13 D4): connector, thin source ring, then the zoomed circle with its border, faded together. */
+    private fun drawMagnifier(canvas: Canvas, l: MagnifierLayer, width: Float, height: Float, photo: Bitmap?, crop: Bitmap?) {
+        val r = MagnifierMath.radiusPx(l, width, height)
+        if (r < 1f) return
+        val rs = MagnifierMath.sourceRadiusPx(l, width, height)
+        val sx = l.sx * width
+        val sy = l.sy * height
+        val tx = l.cx * width
+        val ty = l.cy * height
+        val bw = max(1.5f, 0.06f * r)
+        val m = bw + 2f
+        val bounds = RectF(min(sx - rs, tx - r) - m, min(sy - rs, ty - r) - m, max(sx + rs, tx + r) + m, max(sy + rs, ty + r) + m)
+        val saved = canvas.saveLayerAlpha(bounds, (l.opacity * 255f).toInt())
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            color = l.borderColor.toInt()
+            strokeWidth = bw * 0.5f
+        }
+        MagnifierMath.connector(l, width, height)?.let { c -> canvas.drawLine(c[0], c[1], c[2], c[3], line) }
+        canvas.drawCircle(sx, sy, rs, line)
+        val lens = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        if (photo != null && crop != null) {
+            val rect = MagnifierMath.sourceRect(l, photo.width, photo.height)
+            val kx = width / photo.width
+            val ky = height / photo.height
+            // Photo pixel p of the crop lands at T + ((left + p) × k − S) × zoom.
+            val mat = Matrix().apply {
+                setScale(kx * l.zoom, ky * l.zoom)
+                postTranslate((rect[0] * kx - sx) * l.zoom + tx, (rect[1] * ky - sy) * l.zoom + ty)
+            }
+            lens.shader = BitmapShader(crop, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(mat) }
+        } else {
+            lens.color = 0x66808080
+        }
+        canvas.drawCircle(tx, ty, r, lens)
+        canvas.drawCircle(tx, ty, r, Paint(line).apply { strokeWidth = bw })
+        canvas.restoreToCount(saved)
     }
 
     private fun drawOne(canvas: Canvas, width: Float, height: Float, layer: Layer, image: (String) -> Bitmap?) {

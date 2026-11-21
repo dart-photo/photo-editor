@@ -264,4 +264,9 @@
     <string name="tb_text_arc">Cong</string>
     <string name="tb_text_glow">Phát sáng</string>
     <string name="tb_text_glow_color">Màu phát sáng</string>
+    <string name="tb_layers_magnifier">Kính lúp</string>
+    <string name="tb_magnifier_zoom">Độ phóng</string>
+    <string name="tb_magnifier_border">Màu viền</string>
+    <string name="tb_magnifier_connector">Đường nối</string>
+    <string name="tb_magnifier_hint">Kéo vòng nhỏ để chọn vùng phóng to, kéo vòng lớn để đặt kính.</string>
 </resources>

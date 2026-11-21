@@ -49,6 +49,7 @@ import android.net.Uri
 import app.lumen.editor.data.StickerLibrary
 import app.lumen.editor.engine.LayerMask
 import app.lumen.editor.engine.LayerMath
+import app.lumen.editor.engine.MagnifierMath
 import app.lumen.editor.engine.ShapeMath
 import app.lumen.editor.engine.StickerPack
 import app.lumen.editor.engine.TextStyles
@@ -146,6 +147,11 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
             }) { Text(stringResource(R.string.tb_layers_add_image)) }
             OutlinedButton(onClick = { shapeRow = !shapeRow }) { Text(stringResource(R.string.tb_layers_add_shape)) }
             OutlinedButton(onClick = { stickerRow = !stickerRow }) { Text(stringResource(R.string.tb_layers_sticker)) }
+            OutlinedButton(onClick = {
+                val m = MagnifierMath.create(UUID.randomUUID().toString(), 0.35f, 0.6f)
+                vm.applyStep { it.copy(layers = it.layers + m) }
+                onSelect(m.id)
+            }) { Text(stringResource(R.string.tb_layers_magnifier)) }
         }
         if (stickerRow) {
             // Scrolling chip row stands in for a grid so the capped panel height holds.
@@ -225,11 +231,21 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
             // Paint layers are never selected here.
             is PaintLayer -> Unit
             is ShapeLayer -> ShapeControls(layer, ::edit, ::step, vm)
-            is MagnifierLayer -> Unit
+            is MagnifierLayer -> {
+                Text(stringResource(R.string.tb_magnifier_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+                LabeledSlider(stringResource(R.string.tb_size), layer.scale, LayerMath.MIN_LENS..LayerMath.MAX_LENS, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.16f)
+                LabeledSlider(stringResource(R.string.tb_magnifier_zoom), layer.zoom, LayerMath.MIN_ZOOM..LayerMath.MAX_ZOOM, { edit(layer.copy(zoom = it)) }, vm::commit, reset = 2f)
+                LabeledSlider(stringResource(R.string.tb_opacity), layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
+                ColorRow(stringResource(R.string.tb_magnifier_border), layer.borderColor) { step(layer.copy(borderColor = it)) }
+                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.tb_magnifier_connector), style = MaterialTheme.typography.bodySmall)
+                    Switch(checked = layer.connector, onCheckedChange = { step(layer.copy(connector = it)) })
+                }
+            }
         }
 
-        // Every layer type can be blended, except freehand paint which is never selected here.
-        if (layer != null && layer !is PaintLayer) {
+        // Every layer type can be blended, except freehand paint (never selected here) and the magnifier (plain photo).
+        if (layer != null && layer !is PaintLayer && layer !is MagnifierLayer) {
             Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.tb_layers_blend), style = MaterialTheme.typography.bodySmall)
                 BLEND_NAMES.forEach { (id, name) ->
@@ -246,7 +262,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
         }
 
         // Masks clip text, image and shape layers; freehand paint is never selected here.
-        if (layer != null && layer !is PaintLayer) {
+        if (layer != null && layer !is PaintLayer && layer !is MagnifierLayer) {
             Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.tb_layers_mask), style = MaterialTheme.typography.bodySmall)
                 MASK_NAMES.forEach { (id, name) ->
@@ -272,7 +288,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
         }
 
         // "Sau chủ thể" (13 C4): text, image and shape layers can sit behind the cutout subject.
-        if (layer != null && layer !is PaintLayer) {
+        if (layer != null && layer !is PaintLayer && layer !is MagnifierLayer) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.tb_layers_behind), style = MaterialTheme.typography.bodySmall)
                 Switch(checked = layer.behindSubject, onCheckedChange = { vm.setBehindSubject(layer.id, it) })
