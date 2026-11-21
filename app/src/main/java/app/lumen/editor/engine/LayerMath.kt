@@ -16,6 +16,17 @@ object LayerMath {
 
     private const val SNAP_DEG = 3f
 
+    /** Largest sticker outline, as a fraction of the image's long side. */
+    const val MAX_OUTLINE = 0.15f
+
+    /** [layer] with "Sau chủ thể" set to [on]; freehand paint covers the whole output, so it stays as it is. */
+    fun withBehind(layer: Layer, on: Boolean): Layer = when (layer) {
+        is TextLayer -> layer.copy(behindSubject = on)
+        is ImageLayer -> layer.copy(behindSubject = on)
+        is ShapeLayer -> layer.copy(behindSubject = on)
+        is PaintLayer -> layer
+    }
+
     private fun fix(v: Float, lo: Float, hi: Float, default: Float): Float =
         if (v.isNaN()) default else v.coerceIn(lo, hi)
 
@@ -40,6 +51,7 @@ object LayerMath {
             opacity = fix(layer.opacity, 0f, 1f, 1f),
         )
         is ImageLayer -> layer.copy(
+            outlineWidth = fix(layer.outlineWidth, 0f, MAX_OUTLINE, 0f),
             cx = fix(layer.cx, 0f, 1f, 0.5f),
             cy = fix(layer.cy, 0f, 1f, 0.5f),
             scale = fix(layer.scale, 0.05f, 3f, 0.4f),

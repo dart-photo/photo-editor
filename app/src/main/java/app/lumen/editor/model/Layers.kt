@@ -18,6 +18,8 @@ sealed class Layer {
     abstract val mask: String
     /** Soft mask edge, 0..0.5 of the layer's short side. */
     abstract val maskFeather: Float
+    /** "Sau chủ thể" (13 C4): the cutout subject is cut out of this layer so it looks behind the person. */
+    abstract val behindSubject: Boolean
 }
 
 @Serializable
@@ -51,6 +53,7 @@ data class TextLayer(
     override val blend: String = "normal",
     override val mask: String = "none",
     override val maskFeather: Float = 0f,
+    override val behindSubject: Boolean = false,
 ) : Layer()
 
 @Serializable
@@ -59,6 +62,9 @@ data class ImageLayer(
     override val id: String,
     val source: String,
     val flipH: Boolean = false,
+    /** Sticker outline (13 D3) along the alpha edge: width as a fraction of the image's long side, 0..0.15 (0 = off). */
+    val outlineWidth: Float = 0f,
+    val outlineColor: Long = 0xFFFFFFFF,
     override val cx: Float = 0.5f,
     override val cy: Float = 0.5f,
     /** Width as a fraction of the output width, 0.05..3. */
@@ -68,6 +74,7 @@ data class ImageLayer(
     override val blend: String = "normal",
     override val mask: String = "none",
     override val maskFeather: Float = 0f,
+    override val behindSubject: Boolean = false,
 ) : Layer()
 
 /** One freehand stroke. Points are x0,y0,x1,y1… normalised in the OUTPUT image. */
@@ -96,6 +103,7 @@ data class PaintLayer(
     override val blend: String = "normal",
     override val mask: String = "none",
     override val maskFeather: Float = 0f,
+    override val behindSubject: Boolean = false,
 ) : Layer()
 
 /** Vector shape with optional fill and outline. */
@@ -123,4 +131,5 @@ data class ShapeLayer(
     override val blend: String = "normal",
     override val mask: String = "none",
     override val maskFeather: Float = 0f,
+    override val behindSubject: Boolean = false,
 ) : Layer()

@@ -52,4 +52,19 @@ class LayerMathTest {
         val l = listOf(t.copy(id = "a"), t.copy(id = "b"), t.copy(id = "c"))
         assertEquals(listOf("b", "c", "a"), LayerMath.reorder(l, "a", 99).map { it.id })
     }
+
+    @Test fun outlineWidthClamped() {
+        val img = ImageLayer(id = "i", source = "/x")
+        assertEquals(0f, (LayerMath.clamp(img.copy(outlineWidth = Float.NaN)) as ImageLayer).outlineWidth)
+        assertEquals(0.15f, (LayerMath.clamp(img.copy(outlineWidth = 2f)) as ImageLayer).outlineWidth)
+        assertEquals(0f, (LayerMath.clamp(img.copy(outlineWidth = -1f)) as ImageLayer).outlineWidth)
+    }
+    @Test fun withBehindSetsFlagOnEveryType() {
+        val img = ImageLayer(id = "i", source = "/x")
+        val sh = ShapeLayer(id = "s")
+        assertEquals(true, LayerMath.withBehind(t, true).behindSubject)
+        assertEquals(true, LayerMath.withBehind(img, true).behindSubject)
+        assertEquals(true, LayerMath.withBehind(sh, true).behindSubject)
+        assertEquals(false, LayerMath.withBehind(sh.copy(behindSubject = true), false).behindSubject)
+    }
 }

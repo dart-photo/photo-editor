@@ -63,4 +63,21 @@ class EditStateCompatTest {
         assertTrue(back.layers[0] is TextLayer)
         assertTrue(back.layers[1] is ImageLayer)
     }
+
+    @Test fun batch25LayersWithoutBatch26FieldsDecodeNeutral() {
+        val legacy = """{"layers":[{"type":"text","id":"t","text":"a"},{"type":"image","id":"i","source":"/x"},{"type":"shape","id":"s"}]}"""
+        val s = json.decodeFromString<EditState>(legacy)
+        assertFalse(s.layers.any { it.behindSubject })
+        val img = s.layers[1] as ImageLayer
+        assertEquals(0f, img.outlineWidth)
+        assertEquals(0xFFFFFFFF, img.outlineColor)
+        val full = EditState(
+            layers = listOf(
+                TextLayer(id = "t", text = "a", behindSubject = true),
+                ImageLayer(id = "i", source = "/x", outlineWidth = 0.05f, outlineColor = 0xFF000000, behindSubject = true),
+                ShapeLayer(id = "s", behindSubject = true),
+            ),
+        )
+        assertEquals(full, json.decodeFromString<EditState>(json.encodeToString(full)))
+    }
 }
