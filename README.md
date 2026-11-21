@@ -11,7 +11,7 @@ Kotlin + Jetpack Compose (Material 3), engine OpenGL ES 3.0, ONNX Runtime và Me
 ## Tính năng
 
 ### Trang chủ
-- **Chỉnh ảnh**, **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Bố cục** (ghép nhiều ảnh), **Sửa hàng loạt** (áp một preset cho nhiều ảnh).
+- **Chỉnh ảnh**, **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Bố cục** (ghép nhiều ảnh), **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên).
 - Lưới lối tắt có icon: Khuôn mặt, Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong.
 - **Bản nháp:**
   - Mọi chỉnh sửa tự lưu.
@@ -48,8 +48,9 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 
 **Chỉnh**
 - **Cắt:** tỉ lệ tự do / Gốc / 1:1 / 4:5 / 3:4 / 9:16 / 16:9; xoay 90°, lật, chỉnh thẳng ±45°, phối cảnh ngang / dọc.
-- **Chỉnh:** 20 thanh chia 4 nhóm, có nút "Tự động".
-  - Ánh sáng: phơi sáng, độ sáng, ánh sáng, tương phản, vùng sáng, vùng tối, trắng, đen.
+- **Chỉnh:** 21 thanh chia 4 nhóm, có nút "Tự động" và nút "Sửa thiếu sáng / HDR" (một chạm cho ảnh tối, ảnh đêm, ảnh ngược sáng).
+  - Khử nhiễu: Tắt / Thấp / Vừa / Cao, giảm nhiễu hạt và nhiễu màu mà giữ biên; ảnh xuất được khử nhiễu ở đúng độ phân giải gốc.
+  - Ánh sáng: phơi sáng, độ sáng, ánh sáng, tương phản, vùng sáng, vùng tối, trắng, đen, tông cục bộ.
   - Màu: nhiệt độ, sắc thái, độ rực, bão hoà.
   - Chi tiết: kết cấu, rõ nét, cấu trúc, làm nét, khử sương.
   - Hiệu ứng: phai màu, hạt, viền tối có hình dạng.
@@ -60,8 +61,9 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 
 **Bộ lọc**
 - **Bộ lọc:** 8 bộ lọc tự viết (mỗi bộ là LUT 33³), nhập LUT `.cube` của bạn, Yêu thích, xếp chồng tối đa 5 bộ lọc, cọ gỡ bộ lọc, giữ ảnh gốc cho chủ thể hoặc nền. Mỗi bộ lọc có ảnh demo.
+- **Khớp màu theo ảnh mẫu:** chọn một ảnh mẫu, ảnh đang sửa mang tông màu của ảnh đó (có thanh mức độ); "Trích bộ lọc" lưu tông đó vào mục Của tôi để dùng lại.
 - **Hiệu ứng:** 7 hiệu ứng nghệ thuật: hai màu, chấm in, nhiễu sóng, áp phích, phác thảo, điểm ảnh, đối xứng. Mỗi hiệu ứng có ảnh demo.
-- **Hiệu ứng sáng:** tia sáng, ánh sáng không khí, điểm sáng, rò sáng.
+- **Hiệu ứng sáng:** tia sáng, ánh sáng không khí, điểm sáng, rò sáng, **Flash AI** (làm sáng người như có đèn flash, nền tối dần theo khoảng cách).
 - **Ống kính:** sửa méo.
 - **Khung:** tỉ lệ, lề, bo góc, nền màu / chuyển màu / ảnh mờ, bóng, khung "Gương" / "Kéo biên".
 - **Vùng:** mask cục bộ hình tròn, tuyến tính hoặc cọ, mỗi vùng có 8 thanh chỉnh và bộ lọc riêng.
@@ -164,7 +166,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 758 unit test pass; `lintDebug` không có lỗi.
+- 794 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 

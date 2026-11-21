@@ -1,6 +1,7 @@
 package app.lumen.editor.engine
 
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import kotlin.math.min
 
 /**
@@ -17,7 +18,7 @@ object DenoiseBitmap {
         val w = input.width
         val h = input.height
         val short = min(w, h)
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val out = createBitmap(w, h)
         for (t in DenoiseMath.tiles(w, h, TILE, DenoiseMath.margin(l, short))) {
             val tw = t.ex1 - t.ex0
             val th = t.ey1 - t.ey0
