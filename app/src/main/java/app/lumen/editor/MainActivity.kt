@@ -6,9 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.foundation.isSystemInDarkTheme
 import android.content.Context
 import app.lumen.editor.ui.i18n.AppLocale
 import app.lumen.editor.ui.i18n.Strings
@@ -36,6 +33,8 @@ import app.lumen.editor.ui.home.HomeScreen
 import app.lumen.editor.ui.batch.BatchScreen
 import app.lumen.editor.ui.batch.BatchViewModel
 import app.lumen.editor.ui.settings.SettingsScreen
+import app.lumen.editor.ui.theme.DarkColors
+import app.lumen.editor.ui.theme.LightColors
 
 private sealed interface Screen {
     data object Home : Screen
@@ -78,32 +77,30 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         val app = application as LumenApp
         val store = app.drafts
         val theme = app.settings.load().theme
+        val systemDark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val dark = when (theme) {
+            "dark" -> true
+            "light" -> false
+            else -> systemDark
+        }
+        // Status / navigation bar icons follow the app's theme, not the system's (dark app on a light system).
+        val bars = if (dark) {
+            androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        } else {
+            androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
-            val dark = when (theme) {
-                "dark" -> true
-                "light" -> false
-                else -> isSystemInDarkTheme()
-            }
-            MaterialTheme(colorScheme = if (dark) DARK_COLORS else LIGHT_COLORS) {
+            MaterialTheme(colorScheme = if (dark) DarkColors else LightColors) {
                 AppRoot(store)
             }
         }
     }
 }
-
-private val DARK_COLORS = darkColorScheme(primary = Color(0xFFF4B860))
-
-// Light theme (10 §10.7): same amber accent, darkened so it reads on white.
-private val LIGHT_COLORS = lightColorScheme(
-    primary = Color(0xFFB0741E),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFE2B8),
-    onPrimaryContainer = Color(0xFF2B1700),
-)
 
 @Composable
 private fun AppRoot(store: DraftStore) {

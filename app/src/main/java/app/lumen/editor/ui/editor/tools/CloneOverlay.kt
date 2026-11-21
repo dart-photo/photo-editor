@@ -126,16 +126,16 @@ fun CloneOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: 
             if (srcOut != null) {
                 // Source ring follows the finger at the fixed offset.
                 val c = Offset(b.left + (srcOut.x + tip.x - first.x) * b.width, b.top + (srcOut.y + tip.y - first.y) * b.height)
-                drawCircle(Color(0xFFF4B860), r, c, style = DrawStroke(line, cap = StrokeCap.Round))
+                drawCircle(app.lumen.editor.ui.theme.Brand.Overlay, r, c, style = DrawStroke(line, cap = StrokeCap.Round))
             }
             drawCircle(Color.White, r, Offset(b.left + tip.x * b.width, b.top + tip.y * b.height), style = DrawStroke(line))
         } else if (srcScreen != null) {
             // The source marker: ring plus a plus sign.
             val c = srcScreen
-            val gold = Color(0xFFF4B860)
-            drawCircle(gold, r.coerceAtLeast(8.dp.toPx()), c, style = DrawStroke(line))
-            drawLine(gold, Offset(c.x - 6.dp.toPx(), c.y), Offset(c.x + 6.dp.toPx(), c.y), line)
-            drawLine(gold, Offset(c.x, c.y - 6.dp.toPx()), Offset(c.x, c.y + 6.dp.toPx()), line)
+            val accent = app.lumen.editor.ui.theme.Brand.Overlay
+            drawCircle(accent, r.coerceAtLeast(8.dp.toPx()), c, style = DrawStroke(line))
+            drawLine(accent, Offset(c.x - 6.dp.toPx(), c.y), Offset(c.x + 6.dp.toPx(), c.y), line)
+            drawLine(accent, Offset(c.x, c.y - 6.dp.toPx()), Offset(c.x, c.y + 6.dp.toPx()), line)
         }
     }
 }

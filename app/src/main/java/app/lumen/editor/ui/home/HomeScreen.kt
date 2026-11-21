@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.lumen.editor.ui.theme.LumenLogo
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.data.BatchPlan
 import app.lumen.editor.data.Draft
@@ -164,7 +166,14 @@ fun HomeScreen(
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Lumen", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.weight(1f))
+            LumenLogo(40.dp, Modifier.padding(end = 12.dp))
+            // Wordmark in the logo's blade gradient.
+            Text(
+                "Lumen",
+                style = MaterialTheme.typography.headlineMedium.copy(brush = app.lumen.editor.ui.theme.Brand.gradient, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+            )
+            // The wordmark keeps its own width so the gradient spans just the word.
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = onOpenSettings) { Text(stringResource(R.string.home_settings)) }
         }
         Text(stringResource(R.string.home_tagline), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f))

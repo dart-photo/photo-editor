@@ -26,7 +26,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
-private val SELECTED_COLOR = Color(0xFFF4B860)
+private val SELECTED_COLOR = app.lumen.editor.ui.theme.Brand.Overlay
 
 // The direction handle sits at this fraction of the ray length so it stays reachable inside the photo.
 private const val END_FRACTION = 0.3f

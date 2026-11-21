@@ -35,7 +35,7 @@ import kotlin.math.min
 import androidx.compose.ui.res.stringResource
 import app.lumen.editor.R
 
-private val MOLE_RING = Color(0xFFF4B860)
+private val MOLE_RING = app.lumen.editor.ui.theme.Brand.Overlay
 
 /**
  * Touch layer of the makeup tool. Pen group: a drag draws one stroke (stored in source uv). Mole group with a mole

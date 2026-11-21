@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import app.lumen.editor.R
 import app.lumen.editor.ui.i18n.Strings
 import androidx.compose.ui.unit.dp
+import app.lumen.editor.ui.theme.LumenLogo
 import app.lumen.editor.LumenApp
 import app.lumen.editor.data.ExportFormat
 import app.lumen.editor.data.ImportResult
@@ -202,6 +203,7 @@ fun SettingsScreen(onClose: () -> Unit) {
         }
 
         Section(stringResource(R.string.home_settings_about_section))
+        LumenLogo(64.dp, Modifier.padding(vertical = 8.dp))
         Label(stringResource(R.string.home_settings_version, versionName(context)))
         Label(stringResource(R.string.home_settings_offline))
     }

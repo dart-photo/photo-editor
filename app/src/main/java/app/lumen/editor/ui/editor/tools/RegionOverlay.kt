@@ -37,7 +37,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-private val SELECTED_COLOR = Color(0xFFF4B860)
+private val SELECTED_COLOR = app.lumen.editor.ui.theme.Brand.Overlay
 
 private const val KIND_NONE = 0
 private const val KIND_START = 1   // radial centre / linear start

@@ -28,7 +28,7 @@ import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.previewBox
 import kotlin.math.hypot
 
-private val SELECTED_COLOR = Color(0xFFF4B860)
+private val SELECTED_COLOR = app.lumen.editor.ui.theme.Brand.Overlay
 
 /** Face boxes (tap to pick a face) and press-and-hold to compare via [onCompare]. */
 @Composable

@@ -23,7 +23,7 @@ import app.lumen.editor.ui.editor.previewBox
 
 private const val MAX_RESHAPES = 5
 private const val OUTLINE_STEPS = 64
-private val SELECTED_COLOR = Color(0xFFF4B860)
+private val SELECTED_COLOR = app.lumen.editor.ui.theme.Brand.Overlay
 
 @Composable
 fun ReshapeOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, selected: Int?, onSelect: (Int?) -> Unit, modifier: Modifier) {

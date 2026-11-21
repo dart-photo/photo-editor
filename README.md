@@ -39,6 +39,7 @@ Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research
 - **Thêm từ đợt 20:** model lớn thành gói nhập ngoài (APK release ~67 MB; app vẫn không có quyền mạng — tải trong trình duyệt rồi chọn file, app kiểm SHA-256), xoá vật thể bằng MI-GAN (MIT, 28 MB).
 - **Thêm từ đợt 21:** siêu nét AI ×2 / ×4 khi lưu ảnh (Real-ESRGAN General x4v3, BSD-3-Clause, 5 MB, đóng gói sẵn).
 - **Thêm từ đợt 22:** công cụ "Nét mặt AI" phục hồi khuôn mặt mờ (GFPGAN v1.4, gói nhập 325 MB), có thanh mức độ.
+- **Giao diện theo logo:** màu tím / cyan / hồng của logo cho cả chế độ sáng và tối (`ui/theme/LumenTheme.kt`); logo trong app đổi theo chế độ (`logo-light.png` khi sáng, `logo.png` khi tối); icon launcher cố định là bản tối.
 - **Ghép ảnh** 2–9 ảnh
   - Khoảng 35 layout dạng cây chia ô; kéo chấm tròn để đổi kích thước ô.
   - Kéo/chụm để chỉnh ảnh trong ô.

@@ -17,7 +17,7 @@ import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.previewBox
 
-private val LINE_COLOR = Color(0xFFF4B860)
+private val LINE_COLOR = app.lumen.editor.ui.theme.Brand.Overlay
 private const val MIN_GAP = 0.02f
 private const val GRAB_RADIUS_PX = 56f
 

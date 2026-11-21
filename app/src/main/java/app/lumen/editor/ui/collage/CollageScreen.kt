@@ -341,7 +341,7 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
     val current by rememberUpdatedState(state)
     val handleRadius = with(LocalDensity.current) { 10.dp.toPx() }
     val hitRadius = with(LocalDensity.current) { 28.dp.toPx() }
-    val accent = Color(0xFFF4B860)
+    val accent = app.lumen.editor.ui.theme.Brand.Overlay
 
     Canvas(
         modifier = modifier.pointerInput(Unit) {

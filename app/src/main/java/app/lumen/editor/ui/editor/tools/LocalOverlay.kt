@@ -61,7 +61,7 @@ import app.lumen.editor.ui.editor.LabeledSlider
 
 
 
-private val SELECTED_COLOR = Color(0xFFF4B860)
+private val SELECTED_COLOR = app.lumen.editor.ui.theme.Brand.Overlay
 
 /** Eyedropper for the selective colour, or draggable local adjustment points. Positions are stored in source space. */
 @Composable
