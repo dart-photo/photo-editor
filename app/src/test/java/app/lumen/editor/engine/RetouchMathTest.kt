@@ -33,6 +33,68 @@ class RetouchMathTest {
         assertEquals(190, red(px[15 * w + 25])) // skin 10 px away untouched
     }
 
+    @Test fun redEyeSkipsEyeWithoutRedPupil() {
+        // Normal eye (dark pupil) in warm colours that pass a loose red test: nothing may change.
+        val w = 31
+        for (ring in intArrayOf(argb(110, 65, 35), argb(99, 57, 15), argb(141, 85, 36), argb(198, 134, 66), argb(200, 120, 70))) {
+            val px = IntArray(w * w) { i ->
+                val d = Math.hypot(i % w + 0.5 - 15.5, i / w + 0.5 - 15.5)
+                if (d < 1.5) argb(25, 20, 20) else ring
+            }
+            val before = px.copyOf()
+            assertEquals(0, RetouchMath.fixRedEye(px, w, w, 15.5f, 15.5f, 4f))
+            assertTrue(before.contentEquals(px))
+        }
+    }
+
+    @Test fun redEyeSparesBrownIrisAroundRedPupil() {
+        val w = 31
+        val px = IntArray(w * w) { i ->
+            val d = Math.hypot(i % w + 0.5 - 15.5, i / w + 0.5 - 15.5)
+            when { d < 2.5 -> argb(205, 30, 35); d < 4.5 -> argb(110, 65, 35); else -> argb(99, 57, 15) }
+        }
+        RetouchMath.fixRedEye(px, w, w, 15.5f, 15.5f, 4f)
+        assertTrue(red(px[15 * w + 15]) < 60) // pupil fixed
+        assertTrue(red(px[15 * w + 19]) >= 105) // brown iris 3.5 px out keeps its red
+        assertTrue(red(px[15 * w + 21]) >= 95) // amber 5.5 px out keeps its red
+    }
+
+    @Test fun redEyeRespectsAllowMask() {
+        val w = 21
+        val px = IntArray(w * w) { argb(205, 30, 35) }
+        val allow = FloatArray(w * w) { i -> if (i % w < 10) 1f else 0f } // left half is inside the eye opening
+        RetouchMath.fixRedEye(px, w, w, 10.5f, 10.5f, 5f, allow)
+        assertTrue(red(px[10 * w + 8]) < 60)
+        assertEquals(205, red(px[10 * w + 12]))
+    }
+
+    @Test fun eyeOpeningCoversEyeNotLid() {
+        val f = SynthFaces.face()
+        val w = 1000
+        val rect = intArrayOf(300, 350, 460, 490)
+        val m = RetouchMath.eyeOpening(f, right = false, rect = rect, w = w, h = w)
+        fun at(u: Float, v: Float) = m[((v * w).toInt() - rect[1]) * (rect[2] - rect[0]) + ((u * w).toInt() - rect[0])]
+        assertEquals(1f, at(f.x(468), f.y(468)), 0f)
+        assertEquals(0f, at(f.x(468), f.y(468) - 0.03f), 0f) // 30 px above the iris centre: upper lid / brow
+    }
+
+    @Test fun changedOnlyPatchIsTransparentWhereUnchanged() {
+        val before = intArrayOf(argb(10, 10, 10), argb(20, 20, 20), argb(30, 30, 30))
+        val after = intArrayOf(argb(10, 10, 10), argb(25, 20, 20), argb(30, 30, 30))
+        val p = RetouchMath.changedOnly(before, after)
+        assertEquals(0, p[0] ushr 24)
+        assertEquals(255, p[1] ushr 24)
+        assertEquals(25, red(p[1]))
+        assertEquals(0, p[2] ushr 24)
+    }
+
+    @Test fun retouchIsHiddenUnderFaceRestoration() {
+        val patch = RemovalPatch("r", 0f, 0f, 1f, 1f)
+        assertTrue(RetouchMath.hiddenByRestore(app.lumen.editor.model.RestoreState(listOf(patch), 1f)))
+        assertTrue(!RetouchMath.hiddenByRestore(app.lumen.editor.model.RestoreState(listOf(patch), 0f)))
+        assertTrue(!RetouchMath.hiddenByRestore(app.lumen.editor.model.RestoreState()))
+    }
+
     @Test fun redEyeLeavesBrownIris() {
         val w = 21
         for (c in intArrayOf(argb(90, 60, 40), argb(200, 150, 120), argb(30, 30, 30))) { // brown iris, skin, black pupil

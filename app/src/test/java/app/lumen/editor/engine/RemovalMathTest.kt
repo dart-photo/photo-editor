@@ -113,6 +113,25 @@ class RemovalMathTest {
         assertEquals(1f, q[5], 0f)
     }
 
+    @Test fun subtractMaskRemovesOverlap() {
+        val a = Mask(3, 1, byteArrayOf(-1, -1, -1))
+        val b = Mask(3, 1, byteArrayOf(0, -1, 0))
+        assertArrayEquals(byteArrayOf(-1, 0, -1), RemovalMath.subtractMask(a, b)!!.alpha)
+        assertNull(RemovalMath.subtractMask(a, a)) // nothing left
+    }
+
+    @Test fun maskHitReadsUv() {
+        val m = Mask(2, 2, byteArrayOf(0, -1, 0, 0))
+        assertTrue(RemovalMath.maskHit(m, 0.75f, 0.25f))
+        assertTrue(!RemovalMath.maskHit(m, 0.25f, 0.75f))
+        assertTrue(!RemovalMath.maskHit(m, 1.5f, 0.25f)) // outside the photo
+    }
+
+    @Test fun keepPointNeededForSam() {
+        assertTrue(!RemovalMath.hasKeepPoint(listOf(0.5f, 0.5f, 0f)))
+        assertTrue(RemovalMath.hasKeepPoint(listOf(0.5f, 0.5f, 0f, 0.2f, 0.2f, 1f)))
+    }
+
     @Test fun bystanderBodyPointStaysInsidePhoto() {
         val main = SynthFaces.face(0.3f, 0.5f)
         val low = SynthFaces.face(0.8f, 0.8f, scale = 0.3f)

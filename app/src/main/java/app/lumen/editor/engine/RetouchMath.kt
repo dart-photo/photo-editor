@@ -3,6 +3,7 @@ package app.lumen.editor.engine
 import app.lumen.editor.engine.ai.Face
 import app.lumen.editor.engine.ai.FaceMath
 import app.lumen.editor.model.RemovalPatch
+import app.lumen.editor.model.RestoreState
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -38,19 +39,38 @@ object RetouchMath {
         return floatArrayOf(cx, cy, 1.15f * sum / 4f)
     }
 
+    /** How red-eye-like one pixel is: strongly red (R / ((G+B)/2) 2.0..2.8) AND bright red (R 100..140), 0..1. */
+    private fun redness(p: Int): Float {
+        val rr = r(p)
+        return smoothstep(2.0f, 2.8f, rr / ((g(p) + b(p)) / 2f + 1f)) * smoothstep(100f, 140f, rr.toFloat())
+    }
+
     /**
-     * Red-eye fix in place on ARGB [px] around the iris ([cx], [cy], iris radius [r0] px). Searches 1.6 × [r0], because a
-     * flash-dilated pupil can be wider than the landmark iris estimate. Weight = smoothstep(1.8, 2.5, R / ((G+B)/2 + 1))
-     * × smoothstep(40, 80, R) × soft edge over the outer 10 %; R moves toward (G+B)/2 by that weight. The colour test, not
-     * the circle, protects the rest: brown irises (≈1.76) and skin (≈1.5) stay untouched. Returns the changed pixel count.
+     * Red-eye fix in place on ARGB [px] around the iris ([cx], [cy], iris radius [r0] px).
+     * - Gate: the pupil centre (inner 40 % of [r0]) must be mostly red, else the eye is left alone: a normal dark pupil in a
+     *   warm iris or warm skin must never be touched.
+     * - Searches 1.6 × [r0], because a flash-dilated pupil can be wider than the landmark iris estimate; [allow] (same
+     *   layout as [px], 0..1, e.g. the eye opening) keeps lids and skin out regardless of colour.
+     * - Weight = [redness] × allow × soft edge over the outer 10 %; R moves toward (G+B)/2 by that weight.
+     * Returns the changed pixel count.
      */
-    fun fixRedEye(px: IntArray, w: Int, h: Int, cx: Float, cy: Float, r0: Float): Int {
+    fun fixRedEye(px: IntArray, w: Int, h: Int, cx: Float, cy: Float, r0: Float, allow: FloatArray? = null): Int {
         val r = r0 * 1.6f
         if (r <= 0f || w <= 0 || h <= 0) return 0
         val x0 = max(0, floor(cx - r).toInt())
         val x1 = min(w - 1, ceil(cx + r).toInt())
         val y0 = max(0, floor(cy - r).toInt())
         val y1 = min(h - 1, ceil(cy + r).toInt())
+        if (x0 > x1 || y0 > y1) return 0
+        val inner = max(1f, 0.4f * r0)
+        var seen = 0
+        var red = 0
+        for (y in y0..y1) for (x in x0..x1) {
+            if (hypot(x + 0.5f - cx, y + 0.5f - cy) > inner) continue
+            seen++
+            if (redness(px[y * w + x]) > 0.5f) red++
+        }
+        if (seen == 0 || red * 2 < seen) return 0
         var changed = 0
         for (y in y0..y1) for (x in x0..x1) {
             val d = hypot(x + 0.5f - cx, y + 0.5f - cy) / r
@@ -59,7 +79,7 @@ object RetouchMath {
             val p = px[i]
             val rr = r(p)
             val gb = (g(p) + b(p)) / 2f
-            val wt = smoothstep(1.8f, 2.5f, rr / (gb + 1f)) * smoothstep(40f, 80f, rr.toFloat()) * (1f - smoothstep(0.9f, 1f, d))
+            val wt = redness(p) * (allow?.get(i) ?: 1f) * (1f - smoothstep(0.9f, 1f, d))
             if (wt <= 0f) continue
             val nr = (rr + (gb - rr) * wt).roundToInt().coerceIn(0, 255)
             if (nr != rr) {
@@ -174,6 +194,26 @@ object RetouchMath {
         }
         return changed
     }
+
+    /** The eye opening (EYE_L or EYE_R ring) as 0 / 1 over the patch [rect] (photo px), for [fixRedEye]'s allow mask. */
+    fun eyeOpening(face: Face, right: Boolean, rect: IntArray, w: Int, h: Int): FloatArray {
+        val rw = rect[2] - rect[0]
+        val rh = rect[3] - rect[1]
+        val idx = if (right) FaceMath.EYE_R else FaceMath.EYE_L
+        val xs = FloatArray(idx.size) { (face.x(idx[it]) * w - rect[0]) / rw }
+        val ys = FloatArray(idx.size) { (face.y(idx[it]) * h - rect[1]) / rh }
+        return FloatArray(rw * rh).also { FaceMath.fillPolygon(it, rw, rh, xs, ys, 1f) }
+    }
+
+    /**
+     * Patch pixels that keep only what a retouch changed: changed pixels opaque, the rest fully transparent, so the patch
+     * never covers later clone / heal strokes or softens untouched detail when stretched over a full-resolution export.
+     */
+    fun changedOnly(before: IntArray, after: IntArray): IntArray =
+        IntArray(after.size) { i -> if (after[i] == before[i]) 0 else (after[i] and 0xFFFFFF) or (0xFF shl 24) }
+
+    /** True when face-restoration patches are drawn over the photo (they sit above removal patches, hiding a retouch). */
+    fun hiddenByRestore(restore: RestoreState): Boolean = restore.patches.isNotEmpty() && restore.strength > 0f
 
     /** [patches] without those of [kind], then [added]: a second run of a one-tap retouch replaces, never stacks. */
     fun replaceKind(patches: List<RemovalPatch>, kind: String, added: List<RemovalPatch>): List<RemovalPatch> =

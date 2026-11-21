@@ -243,6 +243,19 @@ class EditorViewModel(
     /** Adds a tap prompt at source uv ([u], [v]) — [keep] false subtracts — and re-decodes all tap prompts with MobileSAM. */
     fun removalTap(u: Float, v: Float, keep: Boolean) {
         val points = removalPoints + listOf(u, v, if (keep) 1f else 0f)
+        // SAM with only remove points returns an arbitrary mask; a subtract tap without keep points can only drop a person.
+        if (!app.lumen.editor.engine.RemovalMath.hasKeepPoint(points)) {
+            val people = removalPeople
+            if (people == null || !app.lumen.editor.engine.RemovalMath.maskHit(people, u, v)) {
+                error = Strings.t(R.string.core_rm_subtract_needs_keep)
+                return
+            }
+            runRemovalSam { runner, photo ->
+                removalPeople = app.lumen.editor.engine.RemovalMath.subtractMask(people, samMask(runner, photo, listOf(u, v, 1f)))
+                updateRemovalSelection()
+            }
+            return
+        }
         runRemovalSam { runner, photo ->
             val mask = samMask(runner, photo, points)
             if (SegmenterMath.coverage(mask.alpha) < MIN_TAP_COVERAGE) {
@@ -263,7 +276,8 @@ class EditorViewModel(
             return
         }
         runRemovalSam { runner, photo ->
-            val found = faces ?: detector.detect(photo)
+            // Always detect on the current photo: the face tool's list is not refreshed after a removal.
+            val found = detector.detect(photo)
             val prompts = app.lumen.editor.engine.RemovalMath.bystanderPrompts(found)
             if (prompts.isEmpty()) {
                 error = Strings.t(R.string.core_rm_no_bystanders)
@@ -320,8 +334,10 @@ class EditorViewModel(
             )
             if (rect[2] <= rect[0] || rect[3] <= rect[1]) continue
             val sub = crop(px, w, rect)
-            val n = app.lumen.editor.engine.RetouchMath.fixRedEye(sub, rect[2] - rect[0], rect[3] - rect[1], cx - rect[0], cy - rect[1], r)
-            if (n > 0) out += rect to sub
+            val before = sub.copyOf()
+            val allow = app.lumen.editor.engine.RetouchMath.eyeOpening(f, right, rect, w, h)
+            val n = app.lumen.editor.engine.RetouchMath.fixRedEye(sub, rect[2] - rect[0], rect[3] - rect[1], cx - rect[0], cy - rect[1], r, allow)
+            if (n > 0) out += rect to app.lumen.editor.engine.RetouchMath.changedOnly(before, sub)
         }
         out
     }
@@ -334,10 +350,13 @@ class EditorViewModel(
             val rw = rect[2] - rect[0]
             val rh = rect[3] - rect[1]
             val sub = crop(px, w, rect)
+            val before = sub.copyOf()
             val radius = kotlin.math.max(2, (0.06f * (f.right - f.left) * w).roundToInt())
             val blur = app.lumen.editor.engine.RetouchMath.boxBlur(sub, rw, rh, radius)
             val weight = app.lumen.editor.engine.RetouchMath.shineWeight(f, rect, w, h)
-            if (app.lumen.editor.engine.RetouchMath.reduceShine(sub, blur, weight, 0.7f) > 0) out += rect to sub
+            if (app.lumen.editor.engine.RetouchMath.reduceShine(sub, blur, weight, 0.7f) > 0) {
+                out += rect to app.lumen.editor.engine.RetouchMath.changedOnly(before, sub)
+            }
         }
         out
     }
@@ -359,6 +378,11 @@ class EditorViewModel(
         val list = faces?.filter { !it.tooSmall }
         if (base == null || store == null || list.isNullOrEmpty()) {
             error = Strings.t(R.string.core_err_find_face_first)
+            return
+        }
+        // Restoration patches are drawn above removal patches, so the retouch would not show; say so instead.
+        if (app.lumen.editor.engine.RetouchMath.hiddenByRestore(history.current.restore)) {
+            error = Strings.t(R.string.core_retouch_under_restore)
             return
         }
         if (retouchBusy) return

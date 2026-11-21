@@ -107,6 +107,27 @@ object RemovalMath {
         return Mask(a.width, a.height, out)
     }
 
+    /** [a] with every pixel set in [b] cleared; null when nothing is left. Same size required. */
+    fun subtractMask(a: Mask, b: Mask): Mask? {
+        require(a.width == b.width && a.height == b.height) { "masks must have the same size" }
+        var any = false
+        val out = ByteArray(a.alpha.size) { i ->
+            val v = if ((b.alpha[i].toInt() and 255) >= 128) 0 else a.alpha[i].toInt() and 255
+            if (v != 0) any = true
+            v.toByte()
+        }
+        return if (any) Mask(a.width, a.height, out) else null
+    }
+
+    /** True when source uv ([u], [v]) falls on a selected pixel of [m] (≥ 128); false outside the photo. */
+    fun maskHit(m: Mask, u: Float, v: Float): Boolean {
+        if (u < 0f || u >= 1f || v < 0f || v >= 1f) return false
+        return (m.alpha[(v * m.height).toInt() * m.width + (u * m.width).toInt()].toInt() and 255) >= 128
+    }
+
+    /** True when the (u, v, label) prompts hold a keep point: SAM given only remove points returns an arbitrary mask. */
+    fun hasKeepPoint(points: List<Float>): Boolean = points.indices.any { it % 3 == 2 && points[it] > 0.5f }
+
     /**
      * SAM prompts for people who are not the main subject: every face smaller than [mainShare] × the largest face's area.
      * Each prompt is (face centre, keep) + (body point 1.5 face heights below the chin, keep), so SAM picks the whole person
