@@ -179,7 +179,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                 CircularProgressIndicator()
             } else {
                 when (state.mode) {
-                    CollageMode.Grid, CollageMode.Free -> CollageCanvas(state, vm, dragTarget, Modifier.aspectRatio(state.aspect))
+                    CollageMode.Grid, CollageMode.Free, CollageMode.Meme -> CollageCanvas(state, vm, dragTarget, Modifier.aspectRatio(state.aspect))
                     // The strip is as long as it needs to be; the preview scrolls along it.
                     CollageMode.StitchVertical -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         CollageCanvas(state, vm, dragTarget, Modifier.fillMaxWidth().aspectRatio(CollageRenderer.stitchAspect(state, vm.bitmaps)))

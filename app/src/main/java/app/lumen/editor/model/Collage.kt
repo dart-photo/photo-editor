@@ -46,7 +46,7 @@ data class CellImage(
 )
 
 @Serializable
-enum class CollageMode { Grid, StitchVertical, StitchHorizontal, Free }
+enum class CollageMode { Grid, StitchVertical, StitchHorizontal, Free, Meme }
 
 @Serializable
 data class CollageState(
@@ -76,6 +76,10 @@ data class CollageState(
     val subtitleBand: Float = 0f,
     /** Non-null: Grid mode draws these polygon cells instead of [root]. */
     val poly: PolyLayout? = null,
+    /** Meme mode template id (see MemeLayouts). */
+    val memeTemplate: String = "meme_classic",
+    /** Meme mode caption boxes, in the template's box order. */
+    val memeCaptions: List<MemeCaption> = emptyList(),
 ) {
     val aspect get() = aspectW.toFloat() / aspectH
 }
@@ -91,3 +95,13 @@ data class PolyLayout(
 /** Draggable group of points; the first point is the reference whose [axis] ("x" | "y") value is limited to [min]..[max]. */
 @Serializable
 data class PolyHandle(val points: List<Int>, val axis: String, val min: Float = 0.1f, val max: Float = 0.9f)
+
+/** One meme caption; null style fields fall back to the template box's default. */
+@Serializable
+data class MemeCaption(
+    val text: String = "",
+    /** Multiplies the box's default font size, 0.4..1.6; auto-fit still shrinks it to fit. */
+    val scale: Float = 1f,
+    val color: Long? = null,
+    val outline: Boolean? = null,
+)
