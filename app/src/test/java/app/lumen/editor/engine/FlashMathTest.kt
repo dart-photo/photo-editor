@@ -62,6 +62,18 @@ class FlashMathTest {
         assertEquals(255, g(3, 0))
     }
 
+    @Test fun featherStaysInsideThePersonSoNoHaloOnTheBackground() {
+        // 200x200, person = left half. Background next to the edge must get no flash weight (else a bright rim).
+        val w = 200
+        val person = Mask(w, w, ByteArray(w * w) { i -> if (i % w < 100) 255.toByte() else 0 })
+        val f = FlashMath.compose(person, null)
+        fun r(x: Int) = f.rgba[(100 * w + x) * 4].toInt() and 255
+        assertEquals(0, r(100)) // first background pixel
+        assertEquals(0, r(101))
+        assertEquals(255, r(20)) // deep inside
+        assertTrue(r(99) in 1..254) // the soft edge lies inside the person
+    }
+
     @Test fun composeWithoutDepthTreatsEverythingAsBehind() {
         val person = Mask(4, 4, ByteArray(16) { if (it < 8) 255.toByte() else 0 })
         val f = FlashMath.compose(person, null)

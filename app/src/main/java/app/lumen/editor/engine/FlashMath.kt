@@ -47,8 +47,10 @@ object FlashMath {
         val p = if (person.width == w && person.height == h) person.alpha else DepthMath.resize(person.alpha, person.width, person.height, w, h)
         val r = max(1, (FEATHER_FRACTION * min(w, h)).roundToInt())
         val f = FloatArray(n) { (p[it].toInt() and 255).toFloat() }
-        // Two box passes approximate a gaussian, like the bokeh feather.
-        val soft = SegmenterMath.boxMean(SegmenterMath.boxMean(f, w, h, r), w, h, r)
+        // Two box passes approximate a gaussian, like the bokeh feather. Feather inward only (blurred value scaled ×2 then
+        // capped by the mask): a symmetric feather lit the background next to the person, a bright halo on the device.
+        val blurred = SegmenterMath.boxMean(SegmenterMath.boxMean(f, w, h, r), w, h, r)
+        val soft = FloatArray(n) { min(((blurred[it] - 127.5f) * 2f).coerceIn(0f, 255f), f[it]) }
         val behind = ByteArray(n) { 255.toByte() }
         if (depth != null) {
             val hist = IntArray(256)
