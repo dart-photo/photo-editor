@@ -30,14 +30,19 @@
     <string name="pack_settings_note">Large models are not inside the app; it downloads one when you need it (the first time you use the feature, or Download here). Only model downloads use the internet.</string>
     <string name="pack_installed">Installed</string>
     <string name="pack_missing">Not installed</string>
-    <string name="pack_delete">Delete</string>
+    <string name="pack_delete">Remove</string>
     <string name="pack_delete_title">Delete the %1$s model?</string>
     <string name="pack_delete_message">Frees %1$s. The next time you use this feature, the app offers to download it again.</string>
     <string name="pack_deleted">Model deleted</string>
     <string name="pack_imported_total">Downloaded models use %1$s.</string>
-    <string name="pack_delete_all">Delete all downloaded models</string>
+    <string name="pack_delete_all">Remove all downloaded models</string>
     <string name="pack_delete_all_title">Delete all downloaded models?</string>
     <string name="pack_delete_all_message">Frees %1$s. Everything else keeps working. When you use a feature that needs a model again, the app offers to download it.</string>
     <string name="pack_deleted_all">All downloaded models deleted</string>
     <string name="pack_download_insecure">Could not connect securely to the download server (untrusted certificate). This network may be intercepting HTTPS, such as a company network or Wi-Fi that needs a sign-in. Try another network.</string>
+    <string name="pack_group_summary">%1$d/%2$d installed · %3$s downloaded</string>
+    <string name="pack_group_expand">Show models</string>
+    <string name="pack_group_collapse">Hide models</string>
+    <string name="pack_download_short">Download</string>
+    <string name="pack_cancel_short">Cancel</string>
 </resources>

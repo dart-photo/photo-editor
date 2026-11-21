@@ -30,14 +30,19 @@
     <string name="pack_settings_note">Model lớn không nằm sẵn trong ứng dụng; ứng dụng tự tải khi bạn cần (lần đầu dùng tính năng, hoặc bấm Tải về ở đây). Chỉ lúc tải model mới dùng mạng.</string>
     <string name="pack_installed">Đã cài</string>
     <string name="pack_missing">Chưa cài</string>
-    <string name="pack_delete">Xoá</string>
+    <string name="pack_delete">Gỡ</string>
     <string name="pack_delete_title">Xoá model %1$s?</string>
     <string name="pack_delete_message">Giải phóng %1$s. Lần sau dùng tính năng này, ứng dụng sẽ hỏi tải lại.</string>
     <string name="pack_deleted">Đã xoá model</string>
     <string name="pack_imported_total">Model đã tải đang chiếm %1$s.</string>
-    <string name="pack_delete_all">Xoá tất cả model đã tải</string>
+    <string name="pack_delete_all">Gỡ tất cả model đã tải</string>
     <string name="pack_delete_all_title">Xoá tất cả model đã tải?</string>
     <string name="pack_delete_all_message">Giải phóng %1$s. Các tính năng khác vẫn dùng bình thường. Khi dùng lại một tính năng cần model, ứng dụng sẽ hỏi tải lại model đó.</string>
     <string name="pack_deleted_all">Đã xoá tất cả model đã tải</string>
     <string name="pack_download_insecure">Không thể kết nối an toàn tới nơi tải (chứng chỉ không tin cậy). Mạng hiện tại có thể đang chặn HTTPS, ví dụ mạng công ty hoặc Wi-Fi công cộng cần đăng nhập. Hãy thử mạng khác.</string>
+    <string name="pack_group_summary">Đã cài %1$d/%2$d · %3$s đã tải</string>
+    <string name="pack_group_expand">Mở danh sách model</string>
+    <string name="pack_group_collapse">Thu gọn danh sách model</string>
+    <string name="pack_download_short">Tải về</string>
+    <string name="pack_cancel_short">Huỷ</string>
 </resources>
