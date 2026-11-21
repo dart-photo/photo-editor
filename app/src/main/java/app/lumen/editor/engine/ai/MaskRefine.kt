@@ -243,7 +243,7 @@ object MaskRefine {
     }
 
     /** Separable square max (grow) or min (shrink) filter of radius [r]; reads outside the mask count as 0 for shrink edges only inside it. */
-    private fun morph(src: ByteArray, w: Int, h: Int, r: Int, grow: Boolean): ByteArray {
+    internal fun morph(src: ByteArray, w: Int, h: Int, r: Int, grow: Boolean): ByteArray {
         val tmp = ByteArray(src.size)
         val out = ByteArray(src.size)
         for (y in 0 until h) for (x in 0 until w) {
