@@ -24,7 +24,17 @@ enum class ExportFormat(val label: String, val mime: String, val extension: Stri
 
 /** [maxSide] caps the long side of the output; Int.MAX_VALUE keeps the original size. */
 /** [upscale] 1 = off, 2 or 4 = AI super-resolution of the rendered photo before saving (09 siêu nét). */
-data class ExportOptions(val format: ExportFormat = ExportFormat.Jpeg, val quality: Int = 95, val maxSide: Int = Int.MAX_VALUE, val upscale: Int = 1)
+/** [width] × [height] > 0: exact output pixels (13 E3); [dpi] > 0 is written into a JPEG; [maxKb] > 0 lowers lossy quality to fit. */
+data class ExportOptions(
+    val format: ExportFormat = ExportFormat.Jpeg,
+    val quality: Int = 95,
+    val maxSide: Int = Int.MAX_VALUE,
+    val upscale: Int = 1,
+    val width: Int = 0,
+    val height: Int = 0,
+    val dpi: Int = 0,
+    val maxKb: Int = 0,
+)
 
 object ImageIO {
 
@@ -59,6 +69,42 @@ object ImageIO {
         if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, false)
     }
 
+    /**
+     * Encodes for an exact-size save (13 E3): a lossy format searches the highest quality that fits [ExportOptions.maxKb],
+     * and a JPEG gets [ExportOptions.dpi] in its JFIF header.
+     */
+    fun encodeForExport(bitmap: Bitmap, options: ExportOptions): ByteArray {
+        val budget = options.maxKb.toLong() * 1024L
+        val quality = if (options.format.lossy && budget > 0) {
+            app.lumen.editor.engine.ExportSizing.fitQuality(budget, max = options.quality.coerceIn(10, 100)) { q -> encode(bitmap, options.format, q).size.toLong() }
+        } else options.quality
+        val bytes = encode(bitmap, options.format, quality)
+        return if (options.format == ExportFormat.Jpeg && options.dpi > 0) app.lumen.editor.engine.JpegDpi.withDpi(bytes, options.dpi) else bytes
+    }
+
+    /** One compressed file in memory; JPEG gets a white backing like [saveToGallery]. */
+    fun encode(bitmap: Bitmap, format: ExportFormat, quality: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val toWrite = if (format == ExportFormat.Jpeg && bitmap.hasAlpha()) {
+            Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).also {
+                Canvas(it).apply { drawColor(Color.WHITE); drawBitmap(bitmap, 0f, 0f, null) }
+            }
+        } else bitmap
+        try {
+            toWrite.compress(compressFormat(format), quality, out)
+        } finally {
+            if (toWrite !== bitmap) toWrite.recycle()
+        }
+        return out.toByteArray()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun compressFormat(format: ExportFormat) = when (format) {
+        ExportFormat.Jpeg -> Bitmap.CompressFormat.JPEG
+        ExportFormat.Png -> Bitmap.CompressFormat.PNG
+        ExportFormat.WebP -> if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
+    }
+
     /** Writes the image into Pictures/Lumen via MediaStore (no storage permission needed). */
     suspend fun saveToGallery(
         context: Context,
@@ -67,12 +113,7 @@ object ImageIO {
         format: ExportFormat = ExportFormat.Jpeg,
         quality: Int = 95,
     ): Uri = withContext(Dispatchers.IO) {
-        @Suppress("DEPRECATION")
-        val compress = when (format) {
-            ExportFormat.Jpeg -> Bitmap.CompressFormat.JPEG
-            ExportFormat.Png -> Bitmap.CompressFormat.PNG
-            ExportFormat.WebP -> if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
-        }
+        val compress = compressFormat(format)
         // JPEG has no alpha: a transparent background would come out black without a white backing.
         val toWrite = if (format == ExportFormat.Jpeg && bitmap.hasAlpha()) {
             Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).also {

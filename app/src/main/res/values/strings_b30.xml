@@ -3,4 +3,12 @@
     <string name="shot_home">Ghép ảnh chụp màn hình</string>
     <string name="shot_trim">Tự cắt phần trùng (ảnh chụp màn hình)</string>
     <string name="shot_trim_hint">Bỏ thanh trạng thái, thanh điều hướng và đoạn lặp giữa các ảnh</string>
+    <string name="size_custom">Kích thước tuỳ chỉnh (px / mm / cm)</string>
+    <string name="size_width">Rộng</string>
+    <string name="size_height">Cao</string>
+    <string name="size_lock">Khoá tỉ lệ</string>
+    <string name="size_dpi">DPI</string>
+    <string name="size_result">Ảnh ra: %1$d × %2$d px</string>
+    <string name="size_max_kb">Dung lượng tối đa (KB)</string>
+    <string name="size_saved">Đã lưu %1$d × %2$d px, %3$d KB</string>
 </resources>

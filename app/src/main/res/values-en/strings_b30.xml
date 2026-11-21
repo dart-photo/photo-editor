@@ -3,4 +3,12 @@
     <string name="shot_home">Screenshot stitch</string>
     <string name="shot_trim">Trim overlaps (screenshots)</string>
     <string name="shot_trim_hint">Removes status and navigation bars and the part repeated between shots</string>
+    <string name="size_custom">Custom size (px / mm / cm)</string>
+    <string name="size_width">Width</string>
+    <string name="size_height">Height</string>
+    <string name="size_lock">Lock ratio</string>
+    <string name="size_dpi">DPI</string>
+    <string name="size_result">Output: %1$d × %2$d px</string>
+    <string name="size_max_kb">Maximum file size (KB)</string>
+    <string name="size_saved">Saved %1$d × %2$d px, %3$d KB</string>
 </resources>

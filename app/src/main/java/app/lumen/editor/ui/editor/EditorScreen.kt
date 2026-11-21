@@ -113,6 +113,8 @@ import app.lumen.editor.ui.editor.tools.FaceRestorePanel
 import app.lumen.editor.ui.common.ExportDialog
 import app.lumen.editor.ui.common.SizeOption
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import app.lumen.editor.R
 import app.lumen.editor.ui.i18n.Strings
@@ -275,7 +277,17 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 } else {
                     withLayers(previewView.render(full, options.maxSide))
                 }
-                ImageIO.saveToGallery(context, out, "lumen_${System.currentTimeMillis()}", options.format, options.quality)
+                val name = "lumen_${System.currentTimeMillis()}"
+                if (options.width > 0 && options.height > 0) {
+                    // Exact size (13 E3): stretch only when the ratio was unlocked; quality search and DPI happen while encoding.
+                    val sized = if (out.width == options.width && out.height == options.height) out else Bitmap.createScaledBitmap(out, options.width, options.height, true)
+                    val bytes = withContext(Dispatchers.Default) { ImageIO.encodeForExport(sized, options) }
+                    ImageIO.saveBytesToGallery(context, bytes, name, options.format.mime, options.format.extension)
+                    Toast.makeText(context, Strings.t(R.string.size_saved, sized.width, sized.height, (bytes.size + 1023) / 1024), Toast.LENGTH_SHORT).show()
+                    vm.saveThumbnail(withLayers(previewView.render(null, THUMB_SIDE)))
+                    return@launch
+                }
+                ImageIO.saveToGallery(context, out, name, options.format, options.quality)
                 vm.saveThumbnail(withLayers(previewView.render(null, THUMB_SIDE)))
                 Toast.makeText(context, Strings.t(R.string.core_saved, out.width, out.height), Toast.LENGTH_SHORT).show()
             } catch (e: Exception) {
@@ -467,7 +479,11 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
 
     if (askExport) {
         val settings = remember { (context.applicationContext as LumenApp).settings.load() }
-        ExportDialog(EXPORT_SIZES, ExportOptions(settings.exportFormat, settings.exportQuality, settings.editorExportSize), onDismiss = { askExport = false }, allowUpscale = true) { options ->
+        // The exact-size section needs the output ratio (crop, frame); a small render gives it.
+        val aspect by androidx.compose.runtime.produceState<Float?>(null) {
+            value = runCatching { withLayers(previewView.render(null, 256)).let { it.width.toFloat() / it.height } }.getOrNull()
+        }
+        ExportDialog(EXPORT_SIZES, ExportOptions(settings.exportFormat, settings.exportQuality, settings.editorExportSize), onDismiss = { askExport = false }, allowUpscale = true, customAspect = aspect) { options ->
             askExport = false
             export(options)
         }

@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -39,8 +41,11 @@ fun ExportDialog(
     defaults: ExportOptions,
     onDismiss: () -> Unit,
     allowUpscale: Boolean = false,
+    /** Output width / height; non-null offers the exact px / mm / cm size section (13 E3). */
+    customAspect: Float? = null,
     onExport: (ExportOptions) -> Unit,
 ) {
+    val custom = customAspect?.let { a -> remember(a) { CustomSize(a, customStartWidth(defaults.maxSide, a)) } }
     var upscale by remember { mutableIntStateOf(1) }
     var format by remember { mutableStateOf(defaults.format) }
     // An unknown default size falls back to the first option.
@@ -51,20 +56,24 @@ fun ExportDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.core_export_title)) },
         text = {
-            Column {
+            // Scrolls: the custom size fields make the dialog taller than a small phone.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.core_export_format), style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExportFormat.entries.forEach { f ->
                         FilterChip(selected = f == format, onClick = { format = f }, label = { Text(f.label) })
                     }
                 }
-                Text(stringResource(R.string.core_export_size), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp))
-                // Wraps: four size chips do not fit one line in English ("Original").
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    sizes.forEachIndexed { i, s ->
-                        FilterChip(selected = i == sizeIndex, onClick = { sizeIndex = i }, label = { Text(s.labelRes?.let { stringResource(it) } ?: s.label) })
+                if (custom?.enabled != true) {
+                    Text(stringResource(R.string.core_export_size), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp))
+                    // Wraps: four size chips do not fit one line in English ("Original").
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        sizes.forEachIndexed { i, s ->
+                            FilterChip(selected = i == sizeIndex, onClick = { sizeIndex = i }, label = { Text(s.labelRes?.let { stringResource(it) } ?: s.label) })
+                        }
                     }
                 }
+                if (custom != null) CustomSizeSection(custom, format.lossy)
                 if (allowUpscale) {
                     Text(stringResource(R.string.sr_title), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -83,7 +92,14 @@ fun ExportDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onExport(ExportOptions(format, quality.roundToInt(), sizes[sizeIndex].maxSide, upscale)) }) { Text(stringResource(R.string.core_save)) }
+            TextButton(onClick = {
+                val base = ExportOptions(format, quality.roundToInt(), sizes[sizeIndex].maxSide, upscale)
+                onExport(
+                    if (custom?.enabled == true) {
+                        base.copy(maxSide = maxOf(custom.widthPx, custom.heightPx), width = custom.widthPx, height = custom.heightPx, dpi = custom.dpi, maxKb = custom.maxKb)
+                    } else base,
+                )
+            }) { Text(stringResource(R.string.core_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.core_cancel)) } },
     )
