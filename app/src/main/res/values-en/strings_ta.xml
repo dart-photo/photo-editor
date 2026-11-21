@@ -293,4 +293,18 @@
     <string name="ta_product_bg_warm">Warm</string>
     <string name="ta_product_bg_cool">Cool</string>
     <string name="ta_product_bg_clear">Transparent</string>
+    <string name="ta_frame_style">Frame style</string>
+    <string name="ta_frame_style_none">Plain</string>
+    <string name="ta_frame_style_polaroid">Polaroid</string>
+    <string name="ta_frame_style_film">Film strip</string>
+    <string name="ta_frame_style_stamp">Stamp</string>
+    <string name="ta_frame_style_floral">Floral</string>
+    <string name="ta_frame_style_scallop">Scallop</string>
+    <string name="ta_frame_style_double">Double line</string>
+    <string name="ta_frame_style_stitch">Stitched</string>
+    <string name="ta_frame_style_tape">Tape</string>
+    <string name="ta_frame_style_corners">Classic corners</string>
+    <string name="ta_frame_style_hearts">Hearts</string>
+    <string name="ta_frame_style_dots">Polka dots</string>
+    <string name="ta_frame_style_torn">Torn paper</string>
 </resources>

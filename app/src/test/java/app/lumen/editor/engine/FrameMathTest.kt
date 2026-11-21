@@ -104,4 +104,22 @@ class FrameMathTest {
         assertEquals("mirror", FrameMath.clamp(FrameState(background = "mirror")).background)
         assertEquals("edge", FrameMath.clamp(FrameState(background = "edge")).background)
     }
+
+    @Test fun polaroidLeavesAThickBottomMargin() {
+        val l = FrameMath.layout(1000, 800, FrameState(active = true, padding = 0.05f, style = "polaroid"))
+        inside(l)
+        val bottom = l.canvasH - l.top - l.imageH
+        assertEquals(l.left, l.canvasW - l.left - l.imageW)
+        assertEquals(l.left.toDouble(), l.top.toDouble(), 1.0)
+        assertEquals(3.0 * l.top, bottom.toDouble(), 2.0)
+        // With a ratio preset the photo moves up instead of the canvas growing.
+        val r = FrameMath.layout(1000, 800, FrameState(active = true, padding = 0.05f, aspectW = 4, aspectH = 5, style = "polaroid"))
+        inside(r)
+        assertTrue(r.canvasH - r.top - r.imageH > 2 * r.top)
+    }
+
+    @Test fun unknownFrameStyleFallsBackToNone() {
+        assertEquals("none", FrameMath.clamp(FrameState(style = "lace")).style)
+        assertEquals("film", FrameMath.clamp(FrameState(style = "film")).style)
+    }
 }

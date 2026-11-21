@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.lumen.editor.engine.FrameDecor
 import app.lumen.editor.engine.FrameMath
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.FrameState
@@ -55,6 +56,14 @@ internal fun framePresetNameRes(w: Int, h: Int): Int? = when {
     w == 3 && h == 2 -> R.string.ta_frame_preset_postcard
     else -> null
 }
+private val STYLE_NAMES: List<Pair<String, Int>> = listOf(
+    "none" to R.string.ta_frame_style_none, "polaroid" to R.string.ta_frame_style_polaroid, "film" to R.string.ta_frame_style_film,
+    "stamp" to R.string.ta_frame_style_stamp, "floral" to R.string.ta_frame_style_floral, "scallop" to R.string.ta_frame_style_scallop,
+    "double" to R.string.ta_frame_style_double, "stitch" to R.string.ta_frame_style_stitch, "tape" to R.string.ta_frame_style_tape,
+    "corners" to R.string.ta_frame_style_corners, "hearts" to R.string.ta_frame_style_hearts, "dots" to R.string.ta_frame_style_dots,
+    "torn" to R.string.ta_frame_style_torn,
+)
+
 private const val MAX_DIM = 20000
 private val SWATCHES = listOf(0xFFFFFFFF, 0xFF000000, 0xFFF5EFE6, 0xFF2B2B2B, 0xFFE8D5C4, 0xFFC9D6DF, 0xFFFFE0E6, 0xFFDFF5E1)
 
@@ -67,6 +76,16 @@ fun FramePanel(state: EditState, vm: EditorViewModel) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ToggleRow(stringResource(R.string.ta_frame_enable), f.active) { on -> step { it.copy(active = on) } }
+        // Decorative frames (13 D7): picking one turns the frame on with its own margin and colour.
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.ta_frame_style), style = MaterialTheme.typography.bodySmall)
+            for ((key, labelRes) in STYLE_NAMES) {
+                FilterChip(selected = f.style == key, onClick = {
+                    val d = FrameDecor.defaults(key)
+                    step { s -> if (d == null) s.copy(style = "none") else s.copy(active = true, style = key, padding = d.padding, background = "color", color = d.color, cornerRadius = 0f) }
+                }, label = { Text(stringResource(labelRes)) })
+            }
+        }
         // Controls stay editable while the frame is off so settings can be prepared; they apply once it is on.
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in FrameMath.SIZE_PRESETS) {

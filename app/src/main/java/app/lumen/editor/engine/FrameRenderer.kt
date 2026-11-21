@@ -5,6 +5,7 @@ import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
@@ -33,6 +34,8 @@ object FrameRenderer {
         val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         drawBackground(canvas, paint, image, f, lay)
+        val marks = FrameDecor.marks(f.style, lay, f.color)
+        drawMarks(canvas, marks.filter { it.under })
 
         val dest = RectF(lay.left.toFloat(), lay.top.toFloat(), (lay.left + lay.imageW).toFloat(), (lay.top + lay.imageH).toFloat())
         val radius = f.cornerRadius * min(lay.imageW, lay.imageH)
@@ -55,7 +58,36 @@ object FrameRenderer {
         } else {
             canvas.drawBitmap(image, null, dest, paint)
         }
+        drawMarks(canvas, marks.filter { !it.under })
         return out
+    }
+
+    /** Decorative frame marks (13 D7) as anti-aliased paths, circles and stroked lines. */
+    private fun drawMarks(canvas: Canvas, marks: List<FrameDecor.Mark>) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (m in marks) {
+            p.color = m.color.toInt()
+            when (m.kind) {
+                FrameDecor.Kind.CIRCLE -> {
+                    p.style = Paint.Style.FILL
+                    canvas.drawCircle(m.pts[0], m.pts[1], m.pts[2], p)
+                }
+                FrameDecor.Kind.POLY, FrameDecor.Kind.LINE -> {
+                    val path = Path()
+                    for (i in 0 until m.pts.size / 2) if (i == 0) path.moveTo(m.pts[0], m.pts[1]) else path.lineTo(m.pts[i * 2], m.pts[i * 2 + 1])
+                    if (m.kind == FrameDecor.Kind.POLY) {
+                        path.close()
+                        p.style = Paint.Style.FILL
+                    } else {
+                        p.style = Paint.Style.STROKE
+                        p.strokeWidth = m.stroke
+                        p.strokeCap = Paint.Cap.ROUND
+                        p.strokeJoin = Paint.Join.ROUND
+                    }
+                    canvas.drawPath(path, p)
+                }
+            }
+        }
     }
 
     private fun drawBackground(canvas: Canvas, paint: Paint, image: Bitmap, f: FrameState, lay: FrameMath.Layout) {

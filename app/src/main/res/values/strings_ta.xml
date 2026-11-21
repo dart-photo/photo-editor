@@ -293,4 +293,18 @@
     <string name="ta_product_bg_warm">Ấm</string>
     <string name="ta_product_bg_cool">Mát</string>
     <string name="ta_product_bg_clear">Trong suốt</string>
+    <string name="ta_frame_style">Kiểu khung</string>
+    <string name="ta_frame_style_none">Trơn</string>
+    <string name="ta_frame_style_polaroid">Polaroid</string>
+    <string name="ta_frame_style_film">Phim</string>
+    <string name="ta_frame_style_stamp">Tem</string>
+    <string name="ta_frame_style_floral">Viền hoa</string>
+    <string name="ta_frame_style_scallop">Vỏ sò</string>
+    <string name="ta_frame_style_double">Viền kép</string>
+    <string name="ta_frame_style_stitch">Đường may</string>
+    <string name="ta_frame_style_tape">Băng dính</string>
+    <string name="ta_frame_style_corners">Góc cổ điển</string>
+    <string name="ta_frame_style_hearts">Tim</string>
+    <string name="ta_frame_style_dots">Chấm bi</string>
+    <string name="ta_frame_style_torn">Giấy xé</string>
 </resources>

@@ -58,6 +58,7 @@ object FrameMath {
             padding = safe(f.padding, 0f, 0.3f, 0.05f),
             cornerRadius = safe(f.cornerRadius, 0f, 0.2f, 0f),
             background = if (f.background in BACKGROUNDS) f.background else "color",
+            style = if (f.style in FrameDecor.STYLES) f.style else "none",
         )
     }
 
@@ -92,13 +93,16 @@ object FrameMath {
             val shortSide = min(iw, ih)
             val m = (p * shortSide / (1 - 2 * p)).roundToInt()
             w = iw + 2 * m
-            h = ih + 2 * m
+            // Polaroid (13 D7): two more margins at the bottom, so it ends up three times the others.
+            h = ih + 2 * m + (if (c.style == "polaroid") 2 * m else 0)
         }
         val k = min(1.0, MAX_SIDE.toDouble() / max(w, h))
         val cw = max(1, (w * k).roundToInt())
         val ch = max(1, (h * k).roundToInt())
         val dw = if (k < 1.0) (iw * k).roundToInt().coerceIn(1, cw) else min(iw, cw)
         val dh = if (k < 1.0) (ih * k).roundToInt().coerceIn(1, ch) else min(ih, ch)
-        return Layout(cw, ch, (cw - dw) / 2, (ch - dh) / 2, dw, dh)
+        // Polaroid puts a quarter of the spare height above the photo and the rest below.
+        val top = if (c.style == "polaroid") ((ch - dh) / 4.0).roundToInt() else (ch - dh) / 2
+        return Layout(cw, ch, (cw - dw) / 2, top, dw, dh)
     }
 }
