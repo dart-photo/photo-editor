@@ -2,9 +2,7 @@ package app.lumen.editor.ui.collage
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
+import app.lumen.editor.ui.common.rememberPhotoPicker
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
@@ -140,9 +138,12 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
     val hiddenTools = when { stitch -> setOf(CollageTool.Ratio); meme -> setOf(CollageTool.Border); poster -> setOf(CollageTool.Ratio, CollageTool.Border); else -> emptySet() }
     val activeTool = if (tool in hiddenTools) CollageTool.Layout else tool
 
-    val replacePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val replacePicker = rememberPhotoPicker { uris ->
+        val uri = uris.firstOrNull()
         val slot = vm.selected
-        if (uri != null && slot != null) vm.replace(slot, uri)
+        if (uri != null && slot != null) {
+            vm.replace(slot, uri) { Toast.makeText(context, Strings.t(R.string.photo_source_unreadable), Toast.LENGTH_LONG).show() }
+        }
     }
 
     fun close() {
@@ -357,7 +358,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                             OutlinedButton(
                                 enabled = vm.selected != null,
-                                onClick = { replacePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                onClick = { replacePicker.launch() },
                             ) { Text(stringResource(R.string.collage_replace)) }
                             OutlinedButton(enabled = vm.selected != null, onClick = { vm.selected?.let(vm::rotateSlot) }) { Text(stringResource(R.string.collage_rotate)) }
                             OutlinedButton(enabled = vm.selected != null, onClick = { vm.selected?.let(vm::flipSlot) }) { Text(stringResource(R.string.collage_flip)) }

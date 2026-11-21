@@ -4,9 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
+import app.lumen.editor.ui.i18n.Strings
+import app.lumen.editor.ui.common.rememberPhotoPicker
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -91,8 +91,14 @@ fun WatermarkDialog(store: WatermarkStore, onDismiss: () -> Unit, onSaved: (Wate
     var opacity by remember { mutableFloatStateOf(0.8f) }
     var size by remember { mutableFloatStateOf(0.25f) }
     var color by remember { mutableLongStateOf(0xFFFFFFFFL) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch { logo = withContext(Dispatchers.IO) { importLogo(context, uri, store) } }
+    val picker = rememberPhotoPicker { uris ->
+        val uri = uris.firstOrNull()
+        // Copied into the watermark folder right away (the URI is a temporary grant); a failure keeps the previous logo.
+        if (uri != null) scope.launch {
+            val file = withContext(Dispatchers.IO) { importLogo(context, uri, store) }
+            if (file != null) logo = file
+            else Toast.makeText(context, Strings.t(R.string.photo_source_unreadable), Toast.LENGTH_LONG).show()
+        }
     }
     val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, logo) {
         value = withContext(Dispatchers.IO) { logo?.let { f -> runCatching { BitmapFactory.decodeFile(f.path)?.asImageBitmap() }.getOrNull() } }
@@ -109,7 +115,7 @@ fun WatermarkDialog(store: WatermarkStore, onDismiss: () -> Unit, onSaved: (Wate
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = text, onValueChange = { text = it.take(80) }, label = { Text(stringResource(R.string.tb_wm_text)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    OutlinedButton(onClick = { picker.launch() }) {
                         Text(stringResource(R.string.tb_wm_logo))
                     }
                     thumb?.let { Image(it, contentDescription = stringResource(R.string.tb_wm_logo), contentScale = ContentScale.Fit, modifier = Modifier.size(40.dp)) }

@@ -35,6 +35,7 @@ import app.lumen.editor.data.ImageIO
 import app.lumen.editor.model.CellImage
 import app.lumen.editor.model.CollageState
 import app.lumen.editor.model.History
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -287,9 +288,17 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         refreshShotCrops()
     }
 
-    fun replace(slot: Int, uri: Uri) {
+    /** Copies the picked photo in right away (the URI is a temporary grant); [onFailed] when it cannot be read. */
+    fun replace(slot: Int, uri: Uri, onFailed: () -> Unit = {}) {
         viewModelScope.launch {
-            val path = store.importSource(uri)
+            val path = try {
+                store.importSource(uri)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                onFailed()
+                return@launch
+            }
             val bmp = runCatching { ImageIO.decode(path, PREVIEW_MAX_SIDE) }.getOrNull()
             applyStep { s -> s.copy(images = s.images.toMutableList().also { it[slot] = CellImage(path) }) }
             bitmaps = bitmaps.toMutableList().also { it[slot] = bmp }

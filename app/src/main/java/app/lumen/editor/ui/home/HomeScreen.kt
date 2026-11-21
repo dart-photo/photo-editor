@@ -1,9 +1,6 @@
 package app.lumen.editor.ui.home
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +77,8 @@ import app.lumen.editor.model.CellImage
 import app.lumen.editor.model.CollageMode
 import app.lumen.editor.model.CollageState
 import app.lumen.editor.model.EditState
+import app.lumen.editor.ui.common.photoImportError
+import app.lumen.editor.ui.common.rememberPhotoPicker
 import app.lumen.editor.ui.editor.toolIcon
 import app.lumen.editor.ui.i18n.Strings
 import app.lumen.editor.ui.theme.Brand
@@ -113,10 +112,11 @@ fun HomeScreen(
         store.cleanOrphanSources()
     }
 
-    val pickOne = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    val pickOne = rememberPhotoPicker(1) { uris ->
+        val uri = uris.firstOrNull()
         if (uri == null) {
             pendingTool = null
-            return@rememberLauncherForActivityResult
+            return@rememberPhotoPicker
         }
         importing = true
         scope.launch {
@@ -126,7 +126,7 @@ fun HomeScreen(
                 store.save(draft)
                 onOpenEditor(draft.id, pendingTool)
             } catch (e: Exception) {
-                Toast.makeText(context, Strings.t(R.string.home_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, photoImportError(e), Toast.LENGTH_LONG).show()
             } finally {
                 importing = false
                 pendingTool = null
@@ -134,10 +134,10 @@ fun HomeScreen(
         }
     }
 
-    val pickMany = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(9)) { uris ->
+    val pickMany = rememberPhotoPicker(9) { uris ->
         if (uris.size < 2) {
             if (uris.isNotEmpty()) Toast.makeText(context, Strings.t(R.string.home_pick_collage_range), Toast.LENGTH_SHORT).show()
-            return@rememberLauncherForActivityResult
+            return@rememberPhotoPicker
         }
         importing = true
         scope.launch {
@@ -149,15 +149,15 @@ fun HomeScreen(
                 store.save(draft)
                 onOpenCollage(draft.id)
             } catch (e: Exception) {
-                Toast.makeText(context, Strings.t(R.string.home_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, photoImportError(e), Toast.LENGTH_LONG).show()
             } finally {
                 importing = false
             }
         }
     }
 
-    val pickBatch = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(BatchPlan.MAX_PHOTOS)) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+    val pickBatch = rememberPhotoPicker(BatchPlan.MAX_PHOTOS) { uris ->
+        if (uris.isEmpty()) return@rememberPhotoPicker
         importing = true
         scope.launch {
             try {
@@ -175,14 +175,15 @@ fun HomeScreen(
     }
 
     // ID photo (13 E5): the photo is copied in like a draft source (Home's orphan clean-up removes it later) and opened in its own screen.
-    val pickIdPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    val pickIdPhoto = rememberPhotoPicker(1) { uris ->
+        val uri = uris.firstOrNull()
+        if (uri == null) return@rememberPhotoPicker
         importing = true
         scope.launch {
             try {
                 onOpenIdPhoto(store.importSource(uri))
             } catch (e: Exception) {
-                Toast.makeText(context, Strings.t(R.string.home_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, photoImportError(e), Toast.LENGTH_LONG).show()
             } finally {
                 importing = false
             }
@@ -190,8 +191,8 @@ fun HomeScreen(
     }
 
     // Meme: one photo is enough; the collage opens in Meme mode with the classic template's default captions.
-    val pickMeme = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(9)) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+    val pickMeme = rememberPhotoPicker(9) { uris ->
+        if (uris.isEmpty()) return@rememberPhotoPicker
         importing = true
         scope.launch {
             try {
@@ -206,7 +207,7 @@ fun HomeScreen(
                 store.save(draft)
                 onOpenCollage(draft.id)
             } catch (e: Exception) {
-                Toast.makeText(context, Strings.t(R.string.home_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, photoImportError(e), Toast.LENGTH_LONG).show()
             } finally {
                 importing = false
             }
@@ -214,10 +215,10 @@ fun HomeScreen(
     }
 
     // Screenshot stitch (13 E2): vertical strip, no gaps; the collage measures and trims the shots when it opens.
-    val pickShots = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(9)) { uris ->
+    val pickShots = rememberPhotoPicker(9) { uris ->
         if (uris.size < 2) {
             if (uris.isNotEmpty()) Toast.makeText(context, Strings.t(R.string.home_pick_collage_range), Toast.LENGTH_SHORT).show()
-            return@rememberLauncherForActivityResult
+            return@rememberPhotoPicker
         }
         importing = true
         scope.launch {
@@ -232,7 +233,7 @@ fun HomeScreen(
                 store.save(draft)
                 onOpenCollage(draft.id)
             } catch (e: Exception) {
-                Toast.makeText(context, Strings.t(R.string.home_import_failed, e.message.orEmpty()), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, photoImportError(e), Toast.LENGTH_LONG).show()
             } finally {
                 importing = false
             }
@@ -240,10 +241,10 @@ fun HomeScreen(
     }
 
     // Slideshow (13 E4): photos are copied in like batch sources (the orphan clean-up removes them later).
-    val pickSlides = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(SlideshowViewModel.MAX_PHOTOS)) { uris ->
+    val pickSlides = rememberPhotoPicker(SlideshowViewModel.MAX_PHOTOS) { uris ->
         if (uris.size < SlideshowViewModel.MIN_PHOTOS) {
             if (uris.isNotEmpty()) Toast.makeText(context, Strings.t(R.string.slide_pick_range), Toast.LENGTH_SHORT).show()
-            return@rememberLauncherForActivityResult
+            return@rememberPhotoPicker
         }
         importing = true
         scope.launch {
@@ -257,19 +258,18 @@ fun HomeScreen(
         }
     }
 
-    val images = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     val run: (HomeAction) -> Unit = { action ->
         when (action) {
             is HomeAction.EditorTool -> {
                 pendingTool = action.tool
-                pickOne.launch(images)
+                pickOne.launch()
             }
-            HomeAction.Collage -> pickMany.launch(images)
-            HomeAction.Batch -> pickBatch.launch(images)
-            HomeAction.IdPhoto -> pickIdPhoto.launch(images)
-            HomeAction.Meme -> pickMeme.launch(images)
-            HomeAction.Screenshots -> pickShots.launch(images)
-            HomeAction.Slideshow -> pickSlides.launch(images)
+            HomeAction.Collage -> pickMany.launch()
+            HomeAction.Batch -> pickBatch.launch()
+            HomeAction.IdPhoto -> pickIdPhoto.launch()
+            HomeAction.Meme -> pickMeme.launch()
+            HomeAction.Screenshots -> pickShots.launch()
+            HomeAction.Slideshow -> pickSlides.launch()
         }
     }
 

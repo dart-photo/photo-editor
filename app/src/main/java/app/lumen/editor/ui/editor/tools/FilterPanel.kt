@@ -8,7 +8,7 @@ import android.content.Context
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
+import app.lumen.editor.ui.common.rememberPhotoPicker
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -121,8 +121,8 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
         if (kind == "brush") onEditRegion(pick.index)
     }
     val hasCutout = vm.cutoutMask != null
-    val refPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    val refPicker = rememberPhotoPicker { uris ->
+        val uri = uris.firstOrNull() ?: return@rememberPhotoPicker
         scope.launch {
             runCatching { ImageIO.decodeUri(context, uri, MATCH_REF_SIDE) }
                 .onSuccess { vm.matchColors(it) }
@@ -206,7 +206,7 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
         val match = state.filter.match
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { refPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onClick = { refPicker.launch() },
                 enabled = !vm.matchBusy && vm.preview != null,
             ) { Text(stringResource(if (match == null) R.string.ta_match_pick else R.string.ta_match_repick)) }
             if (match != null) {

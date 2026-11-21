@@ -1,9 +1,7 @@
 package app.lumen.editor.ui.editor.tools
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
+import app.lumen.editor.ui.common.rememberPhotoPicker
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -126,8 +124,9 @@ fun MakeupPanel(
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         // 13 B9: reference face from the system photo picker, decoded small, then measured by the view model.
-        val refPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
+        val refPicker = rememberPhotoPicker { uris ->
+            val uri = uris.firstOrNull()
+            if (uri == null) return@rememberPhotoPicker
             scope.launch {
                 runCatching { ImageIO.decodeUri(context, uri, COPY_REF_SIDE) }
                     .onSuccess { vm.copyMakeup(it, sel) }
@@ -206,7 +205,7 @@ fun MakeupPanel(
                         enabled = mk.look.isNotEmpty() || mk.items().any { it.amount > 0f },
                     ) { Text(stringResource(R.string.tb_makeup_remove)) }
                     OutlinedButton(
-                        onClick = { refPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        onClick = { refPicker.launch() },
                         enabled = !vm.copyMakeupBusy,
                     ) { Text(stringResource(R.string.hs_copy_makeup)) }
                     if (vm.copyMakeupBusy) {

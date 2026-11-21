@@ -25,8 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import app.lumen.editor.ui.common.rememberPhotoPicker
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -128,7 +127,8 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
     var addBusy by remember { mutableStateOf(false) }
     var group by rememberSaveable { mutableStateOf(CutoutGroup.Cut) }
     // System picker: no storage permission needed.
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val picker = rememberPhotoPicker { uris ->
+        val uri = uris.firstOrNull()
         if (uri != null) {
             addBusy = true
             scope.launch {
@@ -142,7 +142,8 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
     }
 
     // "Nền: Ảnh": pick the photo that goes behind the subject.
-    val bgPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val bgPicker = rememberPhotoPicker { uris ->
+        val uri = uris.firstOrNull()
         if (uri != null) scope.launch {
             status = runCatching { vm.setBackgroundImage(uri) }.fold({ null }, { Strings.t(R.string.mont_bg_failed) })
         }
@@ -152,11 +153,11 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
     LaunchedEffect(autoAddPicture) {
         if (autoAddPicture && !autoAdded) {
             autoAdded = true
-            picker.launch("image/*")
+            picker.launch()
         }
     }
     val addPictureButton: @Composable () -> Unit = {
-        OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !stickerBusy && !busy && !addBusy) { Text(stringResource(R.string.ta_cutout_add_picture)) }
+        OutlinedButton(onClick = { picker.launch() }, enabled = !stickerBusy && !busy && !addBusy) { Text(stringResource(R.string.ta_cutout_add_picture)) }
         OutlinedButton(onClick = {
             addBusy = true
             scope.launch {
@@ -312,7 +313,7 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                     listOf("keep", "image", "transparent", "color", "gradient", "blur").forEach { id ->
                         FilterChip(
                             selected = c.background == id,
-                            onClick = { if (id == "image" && c.bgImage == null) bgPicker.launch("image/*") else step { it.copy(background = id) } },
+                            onClick = { if (id == "image" && c.bgImage == null) bgPicker.launch() else step { it.copy(background = id) } },
                             label = { Text(stringResource(backgroundLabel(id))) },
                         )
                     }
@@ -326,7 +327,7 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                     }
                     "blur" -> LabeledSlider(stringResource(R.string.ta_blur_amount), c.blur, 0f..1f, { v -> edit { it.copy(blur = v) } }, vm::commit, reset = 0.6f)
                     "image" -> {
-                        OutlinedButton(onClick = { bgPicker.launch("image/*") }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.mont_bg_change)) }
+                        OutlinedButton(onClick = { bgPicker.launch() }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.mont_bg_change)) }
                         LabeledSlider(stringResource(R.string.mont_bg_zoom), c.bgScale, 1f..4f, { v -> edit { it.copy(bgScale = v) } }, vm::commit, reset = 1f, scale = 100f, unit = "%")
                         LabeledSlider(stringResource(R.string.mont_bg_x), c.bgX, -1f..1f, { v -> edit { it.copy(bgX = v) } }, vm::commit)
                         LabeledSlider(stringResource(R.string.mont_bg_y), c.bgY, -1f..1f, { v -> edit { it.copy(bgY = v) } }, vm::commit)

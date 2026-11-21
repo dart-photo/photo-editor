@@ -1,8 +1,8 @@
 package app.lumen.editor.ui.editor.tools
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.Toast
+import app.lumen.editor.ui.common.photoImportError
+import app.lumen.editor.ui.common.rememberPhotoPicker
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -98,14 +98,24 @@ private val TEXT_COLORS =listOf(
 @Composable
 fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSelect: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch { onSelect(vm.addImageLayer(uri)) }
+    val context = LocalContext.current
+    val picker = rememberPhotoPicker { uris ->
+        val uri = uris.firstOrNull()
+        // Copied into the draft right away: the URI is a temporary grant.
+        if (uri != null) scope.launch {
+            try {
+                onSelect(vm.addImageLayer(uri))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(context, photoImportError(e), Toast.LENGTH_LONG).show()
+            }
+        }
     }
     val layer = state.layers.firstOrNull { it.id == selected }
     val defaultText = stringResource(R.string.tb_layers_default_text)
     var shapeRow by remember { mutableStateOf(false) }
     var stickerRow by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val library = remember { StickerLibrary(File(context.filesDir, CutoutActions.STICKER_DIR)) }
     var mine by remember { mutableStateOf<List<File>>(emptyList()) }
     var toDelete by remember { mutableStateOf<File?>(null) }
@@ -195,7 +205,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                 onSelect(t.id)
             }) { Text(stringResource(R.string.tb_layers_add_text)) }
             OutlinedButton(onClick = {
-                picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                picker.launch()
             }) { Text(stringResource(R.string.tb_layers_add_image)) }
             OutlinedButton(onClick = { shapeRow = !shapeRow }) { Text(stringResource(R.string.tb_layers_add_shape)) }
             OutlinedButton(onClick = { stickerRow = !stickerRow }) { Text(stringResource(R.string.tb_layers_sticker)) }
