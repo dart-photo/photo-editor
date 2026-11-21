@@ -44,6 +44,19 @@ data class TextLayer(
     val tile: Boolean = false,
     /** Gap between repeats, fraction of the output short side, 0.02..0.5. */
     val tileGap: Float = 0.15f,
+    /** Speech-bubble frame (13 D2): none | round | oval | rect | cloud | shout | thought | callout. */
+    val bubble: String = "none",
+    val bubbleColor: Long = 0xFFFFFFFF,
+    /** Bubble outline colour; 0 = no outline. */
+    val bubbleStroke: Long = 0xFF000000,
+    /** Tail tip relative to the bubble centre, in units of the bubble's half width / half height (−3..3). */
+    val tailX: Float = -0.5f,
+    val tailY: Float = 1.6f,
+    /** Text bent along an arc, −1..1 (0 = straight, positive arches upward). */
+    val arc: Float = 0f,
+    /** Outer glow strength, 0..1 (0 = off). */
+    val glow: Float = 0f,
+    val glowColor: Long = 0xFFFFEB3B,
     override val cx: Float = 0.5f,
     override val cy: Float = 0.5f,
     /** Font size as a fraction of the output short side, 0.02..0.5. */
@@ -80,13 +93,21 @@ data class ImageLayer(
 /** One freehand stroke. Points are x0,y0,x1,y1… normalised in the OUTPUT image. */
 @Serializable
 data class Stroke(
-    /** solid | neon | dashed | eraser */
+    /** solid | neon | dashed | eraser | pattern */
     val brush: String = "solid",
     val color: Long = 0xFFFFFFFF,
     /** Fraction of the output short side, 0.002..0.1. */
     val width: Float = 0.01f,
     val opacity: Float = 1f,
     val points: List<Float> = emptyList(),
+    /** Pattern brush (13 D1) stamp: heart | star | flower | sparkle | bubble | ribbon. */
+    val pattern: String = "heart",
+    /** Gap between stamps as a multiple of the stamp size, 0.6..4. */
+    val spacing: Float = 1.4f,
+    /** Random rotation, 0..1 of ±180°. */
+    val jitter: Float = 0.5f,
+    /** Kept in the stroke so the random rotations redraw identically. */
+    val seed: Int = 0,
 )
 
 /** Freehand drawing. Always covers the whole output, so the pose fields stay at their defaults. */
@@ -126,6 +147,33 @@ data class ShapeLayer(
     override val cy: Float = 0.5f,
     /** Width as a fraction of the output width, 0.03..2. */
     override val scale: Float = 0.3f,
+    override val rotation: Float = 0f,
+    override val opacity: Float = 1f,
+    override val blend: String = "normal",
+    override val mask: String = "none",
+    override val maskFeather: Float = 0f,
+    override val behindSubject: Boolean = false,
+) : Layer()
+
+/**
+ * Magnifier (13 D4): a circle at (cx, cy) showing the rendered output around (sx, sy) enlarged [zoom] times, with a border
+ * and a connector line back to the source.
+ */
+@Serializable
+@SerialName("magnifier")
+data class MagnifierLayer(
+    override val id: String,
+    /** Source centre, normalised in the OUTPUT image. */
+    val sx: Float = 0.5f,
+    val sy: Float = 0.5f,
+    /** 1.5..4. */
+    val zoom: Float = 2f,
+    val borderColor: Long = 0xFFFFFFFF,
+    val connector: Boolean = true,
+    override val cx: Float = 0.75f,
+    override val cy: Float = 0.3f,
+    /** Circle radius as a fraction of the output short side, 0.04..0.45. */
+    override val scale: Float = 0.16f,
     override val rotation: Float = 0f,
     override val opacity: Float = 1f,
     override val blend: String = "normal",

@@ -2,6 +2,7 @@ package app.lumen.editor.engine
 
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.Layer
+import app.lumen.editor.model.MagnifierLayer
 import app.lumen.editor.model.PaintLayer
 import app.lumen.editor.model.ShapeLayer
 import app.lumen.editor.model.TextLayer
@@ -19,12 +20,21 @@ object LayerMath {
     /** Largest sticker outline, as a fraction of the image's long side. */
     const val MAX_OUTLINE = 0.15f
 
+    /** Speech-bubble frames of a text layer (13 D2); "none" first. */
+    val BUBBLES = listOf("none", "round", "oval", "rect", "cloud", "shout", "thought", "callout")
+
+    const val MIN_ZOOM = 1.5f
+    const val MAX_ZOOM = 4f
+    const val MIN_LENS = 0.04f
+    const val MAX_LENS = 0.45f
+
     /** [layer] with "Sau chủ thể" set to [on]; freehand paint covers the whole output, so it stays as it is. */
     fun withBehind(layer: Layer, on: Boolean): Layer = when (layer) {
         is TextLayer -> layer.copy(behindSubject = on)
         is ImageLayer -> layer.copy(behindSubject = on)
         is ShapeLayer -> layer.copy(behindSubject = on)
-        is PaintLayer -> layer
+        // A magnifier shows the photo itself, so cutting the subject out of it makes no sense.
+        is PaintLayer, is MagnifierLayer -> layer
     }
 
     private fun fix(v: Float, lo: Float, hi: Float, default: Float): Float =
@@ -39,11 +49,18 @@ object LayerMath {
         is ImageLayer -> layer.copy(blend = blend, mask = mask, maskFeather = feather)
         is PaintLayer -> layer.copy(blend = blend, mask = mask, maskFeather = feather)
         is ShapeLayer -> layer.copy(blend = blend, mask = mask, maskFeather = feather)
+        // A circle of zoomed photo keeps its plain look: no blend, mask or feather.
+        is MagnifierLayer -> layer.copy(blend = "normal", mask = "none", maskFeather = 0f)
     }
 
     private fun clampPose(layer: Layer): Layer = when (layer) {
         is TextLayer -> layer.copy(
             tileGap = fix(layer.tileGap, 0.02f, 0.5f, 0.15f),
+            bubble = if (layer.bubble in BUBBLES) layer.bubble else "none",
+            tailX = fix(layer.tailX, -3f, 3f, -0.5f),
+            tailY = fix(layer.tailY, -3f, 3f, 1.6f),
+            arc = fix(layer.arc, -1f, 1f, 0f),
+            glow = fix(layer.glow, 0f, 1f, 0f),
             cx = fix(layer.cx, 0f, 1f, 0.5f),
             cy = fix(layer.cy, 0f, 1f, 0.5f),
             scale = fix(layer.scale, 0.02f, 0.5f, 0.08f),
@@ -68,6 +85,16 @@ object LayerMath {
             aspect = fix(layer.aspect, 0.2f, 5f, 1f),
             strokeWidth = fix(layer.strokeWidth, 0f, 0.05f, 0f),
         )
+        is MagnifierLayer -> layer.copy(
+            sx = fix(layer.sx, 0f, 1f, 0.5f),
+            sy = fix(layer.sy, 0f, 1f, 0.5f),
+            zoom = fix(layer.zoom, MIN_ZOOM, MAX_ZOOM, 2f),
+            cx = fix(layer.cx, 0f, 1f, 0.75f),
+            cy = fix(layer.cy, 0f, 1f, 0.3f),
+            scale = fix(layer.scale, MIN_LENS, MAX_LENS, 0.16f),
+            rotation = 0f,
+            opacity = fix(layer.opacity, 0f, 1f, 1f),
+        )
     }
 
     private fun withPose(layer: Layer, cx: Float, cy: Float, scale: Float, rotation: Float): Layer = when (layer) {
@@ -76,6 +103,8 @@ object LayerMath {
         // Paint layers cover the whole output and are not moved.
         is PaintLayer -> layer
         is ShapeLayer -> layer.copy(cx = cx, cy = cy, scale = scale, rotation = rotation)
+        // Moving a magnifier moves its circle; the source stays on the spot it enlarges.
+        is MagnifierLayer -> layer.copy(cx = cx, cy = cy, scale = scale)
     }
 
     fun move(layer: Layer, dx: Float, dy: Float): Layer =

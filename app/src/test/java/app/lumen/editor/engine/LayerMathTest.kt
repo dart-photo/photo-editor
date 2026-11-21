@@ -2,6 +2,7 @@ package app.lumen.editor.engine
 
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.Layer
+import app.lumen.editor.model.MagnifierLayer
 import app.lumen.editor.model.ShapeLayer
 import app.lumen.editor.model.TextLayer
 import org.junit.Assert.assertEquals
@@ -66,5 +67,25 @@ class LayerMathTest {
         assertEquals(true, LayerMath.withBehind(img, true).behindSubject)
         assertEquals(true, LayerMath.withBehind(sh, true).behindSubject)
         assertEquals(false, LayerMath.withBehind(sh.copy(behindSubject = true), false).behindSubject)
+    }
+
+    @Test fun batch27TextFieldsClamped() {
+        val c = LayerMath.clamp(t.copy(arc = 3f, glow = -1f, tailX = 9f, tailY = Float.NaN, bubble = "blob")) as TextLayer
+        assertEquals(1f, c.arc); assertEquals(0f, c.glow); assertEquals(3f, c.tailX); assertEquals(1.6f, c.tailY)
+        assertEquals("none", c.bubble)
+        val d = LayerMath.clamp(t.copy(arc = Float.NaN, glow = 2f, bubble = "shout")) as TextLayer
+        assertEquals(0f, d.arc); assertEquals(1f, d.glow); assertEquals("shout", d.bubble)
+    }
+    @Test fun magnifierClampedAndMoved() {
+        val m = LayerMath.clamp(MagnifierLayer(id = "m", sx = 2f, sy = Float.NaN, zoom = 9f, scale = 0f, cx = -1f, rotation = 30f, blend = "multiply", mask = "heart")) as MagnifierLayer
+        assertEquals(1f, m.sx); assertEquals(0.5f, m.sy); assertEquals(4f, m.zoom); assertEquals(0.04f, m.scale); assertEquals(0f, m.cx)
+        // A circle has no rotation, blend or mask: they would only confuse the zoomed picture.
+        assertEquals(0f, m.rotation); assertEquals("normal", m.blend); assertEquals("none", m.mask)
+        assertEquals(1.5f, (LayerMath.clamp(m.copy(zoom = 1f)) as MagnifierLayer).zoom)
+        val moved = LayerMath.move(MagnifierLayer(id = "m"), 0.1f, 0f) as MagnifierLayer
+        assertEquals(0.85f, moved.cx, 1e-6f); assertEquals(0.5f, moved.sx)
+        assertEquals(false, LayerMath.withBehind(MagnifierLayer(id = "m"), true).behindSubject)
+        val grown = LayerMath.transform(MagnifierLayer(id = "m"), 2f, 45f) as MagnifierLayer
+        assertEquals(0.32f, grown.scale, 1e-6f); assertEquals(0f, grown.rotation)
     }
 }

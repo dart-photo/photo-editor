@@ -80,4 +80,29 @@ class EditStateCompatTest {
         )
         assertEquals(full, json.decodeFromString<EditState>(json.encodeToString(full)))
     }
+
+    @Test fun batch26DraftWithoutBatch27FieldsDecodesNeutral() {
+        val legacy = """{"frame":{"active":true,"padding":0.1},"layers":[{"type":"text","id":"t","text":"a"},""" +
+            """{"type":"paint","id":"p","strokes":[{"brush":"neon","points":[0.1,0.2]}]}]}"""
+        val s = json.decodeFromString<EditState>(legacy)
+        assertEquals("none", s.frame.style)
+        val t = s.layers[0] as TextLayer
+        assertEquals("none", t.bubble)
+        assertEquals(0f, t.arc)
+        assertEquals(0f, t.glow)
+        val st = (s.layers[1] as PaintLayer).strokes.single()
+        assertEquals("heart", st.pattern)
+        assertEquals(0, st.seed)
+        val full = EditState(
+            frame = FrameState(active = true, style = "film"),
+            layers = listOf(
+                TextLayer(id = "t", text = "a", bubble = "cloud", bubbleColor = 0xFFFFE0E0, bubbleStroke = 0, tailX = 1f, tailY = -2f, arc = -0.4f, glow = 0.6f, glowColor = 0xFF00FFFF),
+                PaintLayer(id = "p", strokes = listOf(Stroke(brush = "pattern", pattern = "star", spacing = 2f, jitter = 0.3f, seed = 42, points = listOf(0.1f, 0.2f)))),
+                MagnifierLayer(id = "m", sx = 0.2f, sy = 0.3f, zoom = 3f, borderColor = 0xFF000000, connector = false, cx = 0.7f, cy = 0.6f, scale = 0.2f),
+            ),
+        )
+        val back = json.decodeFromString<EditState>(json.encodeToString(full))
+        assertEquals(full, back)
+        assertTrue(back.layers[2] is MagnifierLayer)
+    }
 }

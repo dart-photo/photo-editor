@@ -19,6 +19,7 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.Layer
+import app.lumen.editor.model.MagnifierLayer
 import app.lumen.editor.model.PaintLayer
 import app.lumen.editor.model.ShapeLayer
 import app.lumen.editor.model.Stroke
@@ -357,6 +358,7 @@ object LayerRenderer {
                 }
                 is PaintLayer -> Unit // handled above
                 is ShapeLayer -> drawShape(canvas, layer, width, height)
+                is MagnifierLayer -> Unit
             }
             canvas.restoreToCount(inner)
             if (half != null) {
@@ -378,7 +380,7 @@ object LayerRenderer {
             val w = layer.scale * width
             (w / 2f) to (w / layer.aspect / 2f)
         }
-        is PaintLayer -> null
+        is PaintLayer, is MagnifierLayer -> null
     }
 
     /**
@@ -431,6 +433,7 @@ object LayerRenderer {
                 LayerMath.Extent(w / 2f / width, w * bmp.height / bmp.width / 2f / height)
             } ?: fallback
             is PaintLayer -> LayerMath.Extent(0.5f, 0.5f)
+            is MagnifierLayer -> min(width, height).let { short -> LayerMath.Extent(l.scale * short / width, l.scale * short / height) }
             // A line is nearly flat, so keep a minimum touch height.
             is ShapeLayer -> LayerMath.Extent(
                 l.scale * 0.5f,

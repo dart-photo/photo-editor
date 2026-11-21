@@ -376,6 +376,8 @@ data class FrameState(
     /** Fraction of the image short side, 0..0.2. */
     val cornerRadius: Float = 0f,
     val shadow: Boolean = false,
+    /** Decorative frame (13 D7): none or one of FrameDecor.STYLES. */
+    val style: String = "none",
 )
 
 /** One liquify stroke. Points are in SOURCE uv so the warp follows the photo through crop and rotation. */

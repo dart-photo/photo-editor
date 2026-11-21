@@ -57,6 +57,7 @@ import app.lumen.editor.model.ImageLayer
 import app.lumen.editor.model.PaintLayer
 import app.lumen.editor.model.ShapeLayer
 import app.lumen.editor.model.Layer
+import app.lumen.editor.model.MagnifierLayer
 import app.lumen.editor.model.TextLayer
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
@@ -219,6 +220,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
             // Paint layers are never selected here.
             is PaintLayer -> Unit
             is ShapeLayer -> ShapeControls(layer, ::edit, ::step, vm)
+            is MagnifierLayer -> Unit
         }
 
         // Every layer type can be blended, except freehand paint which is never selected here.
@@ -231,7 +233,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                             is TextLayer -> layer.copy(blend = id)
                             is ImageLayer -> layer.copy(blend = id)
                             is ShapeLayer -> layer.copy(blend = id)
-                            is PaintLayer -> layer
+                            is PaintLayer, is MagnifierLayer -> layer
                         })
                     }, label = { Text(stringResource(name)) })
                 }
@@ -248,7 +250,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                             is TextLayer -> layer.copy(mask = id)
                             is ImageLayer -> layer.copy(mask = id)
                             is ShapeLayer -> layer.copy(mask = id)
-                            is PaintLayer -> layer
+                            is PaintLayer, is MagnifierLayer -> layer
                         })
                     }, label = { Text(stringResource(name)) })
                 }
@@ -258,7 +260,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                     is TextLayer -> layer.copy(maskFeather = v)
                     is ImageLayer -> layer.copy(maskFeather = v)
                     is ShapeLayer -> layer.copy(maskFeather = v)
-                    is PaintLayer -> layer
+                    is PaintLayer, is MagnifierLayer -> layer
                 }
                 LabeledSlider(stringResource(R.string.tb_layers_mask_feather), layer.maskFeather, 0f..0.5f, { edit(withFeather(it)) }, vm::commit, reset = 0f)
             }
@@ -286,6 +288,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                             is ImageLayer -> layer.copy(id = id)
                             is PaintLayer -> layer.copy(id = id)
                             is ShapeLayer -> layer.copy(id = id)
+                            is MagnifierLayer -> layer.copy(id = id)
                         },
                         0.04f, 0.04f,
                     )
