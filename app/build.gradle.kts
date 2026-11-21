@@ -20,6 +20,22 @@ android {
         }
     }
 
+    // Release key from ~/.gradle/gradle.properties (LUMEN_STORE_FILE, LUMEN_STORE_PASSWORD, LUMEN_KEY_ALIAS, LUMEN_KEY_PASSWORD), never from the repo.
+    val releaseKey = listOf("LUMEN_STORE_FILE", "LUMEN_STORE_PASSWORD", "LUMEN_KEY_ALIAS", "LUMEN_KEY_PASSWORD")
+        .associateWith { providers.gradleProperty(it).orNull }
+    val hasReleaseKey = releaseKey.values.all { !it.isNullOrBlank() } && file(releaseKey.getValue("LUMEN_STORE_FILE")!!).isFile
+
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(releaseKey.getValue("LUMEN_STORE_FILE")!!)
+                storePassword = releaseKey.getValue("LUMEN_STORE_PASSWORD")
+                keyAlias = releaseKey.getValue("LUMEN_KEY_ALIAS")
+                keyPassword = releaseKey.getValue("LUMEN_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -28,8 +44,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Personal sideload build: sign with the debug key.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the release key (another machine, CI) fall back to the debug key so the build still works.
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
         }
     }
 
