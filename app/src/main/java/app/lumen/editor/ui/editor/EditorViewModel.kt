@@ -1139,18 +1139,57 @@ class EditorViewModel(
     private var cutoutFor: CutoutState? = null
     private var cutoutJob: Job? = null
 
+    /** Subject matte on the OUTPUT grid (alpha only, SubjectMatte) for layers drawn behind the subject; null when none needs it. */
+    var subjectMatte by mutableStateOf<Bitmap?>(null); private set
+    private var matteFor: Triple<Mask, app.lumen.editor.model.CropState, Pair<Int, Int>>? = null
+    private var matteJob: Job? = null
+
+    /** Rebuilds [subjectMatte] when the mask, the crop or the photo size changes, only while some layer is behind the subject. */
+    private fun refreshMatte() {
+        val mask = cutoutMask
+        val photo = preview
+        if (mask == null || photo == null || state.layers.none { it.behindSubject }) {
+            matteJob?.cancel()
+            matteFor = null
+            subjectMatte = null
+            return
+        }
+        val crop = state.crop
+        val key = Triple(mask, crop, photo.width to photo.height)
+        if (key == matteFor) return
+        matteFor = key
+        matteJob?.cancel()
+        matteJob = viewModelScope.launch {
+            subjectMatte = withContext(Dispatchers.Default) {
+                val (ow, oh) = app.lumen.editor.engine.Geometry.outputSize(photo.width, photo.height, crop)
+                val (gw, gh) = app.lumen.editor.engine.SubjectMatte.gridSize(ow, oh)
+                val a = app.lumen.editor.engine.SubjectMatte.toOutput(mask, photo.width, photo.height, crop, gw, gh)
+                // ARGB, not ALPHA_8: the software canvas (export, thumbnails) ignored xfermodes for A8 bitmaps.
+                val px = IntArray(gw * gh) { (a[it].toInt() and 255) shl 24 }
+                Bitmap.createBitmap(px, gw, gh, Bitmap.Config.ARGB_8888)
+            }
+        }
+    }
+
+    /** "Sau chủ thể" for layer [id]; with no cutout yet, runs the automatic one (background kept, so nothing else changes). */
+    fun setBehindSubject(id: String, on: Boolean) {
+        applyStep { s -> s.copy(layers = s.layers.map { if (it.id == id) app.lumen.editor.engine.LayerMath.withBehind(it, on) else it }) }
+        if (on && state.cutout.maskId == null && !cutoutBusy) runCutout("auto")
+    }
+
     /** Recomputes [cutoutMask] whenever the live cutout state differs from what is shown; cancels a stale job like the clone re-patch. */
     private fun refreshCutout() {
+        refreshMatte()
         val c = state.cutout
         if (c == cutoutFor) return
         cutoutFor = c
         cutoutJob?.cancel()
         val id = c.maskId
-        if (id == null) { cutoutMask = null; return }
+        if (id == null) { cutoutMask = null; refreshMatte(); return }
         cutoutJob = viewModelScope.launch {
             val base = baseCache?.takeIf { it.first == id }?.second
                 ?: withContext(Dispatchers.IO) { masks?.load(id) }?.also { baseCache = id to it }
-            if (base == null) { cutoutMask = null; return@launch }
+            if (base == null) { cutoutMask = null; refreshMatte(); return@launch }
             val photo = preview
             val aspect = photo?.let { it.width.toFloat() / max(1, it.height) } ?: 1f
             cutoutMask = withContext(Dispatchers.Default) {
@@ -1162,6 +1201,7 @@ class EditorViewModel(
                 } else null
                 MaskRefine.compose(base, c, aspect, px)
             }
+            refreshMatte()
         }
     }
 

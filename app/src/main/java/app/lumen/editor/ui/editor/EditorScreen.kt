@@ -229,7 +229,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         val snapshot = state
         val rendered = runCatching { previewView.render(null, COMPOSITE_SIDE) }.getOrNull() ?: return@LaunchedEffect
         val bmp = underlayBackground(rendered, snapshot)
-        LayerRenderer.draw(Canvas(bmp), bmp.width.toFloat(), bmp.height.toFloat(), snapshot.layers) { vm.layerBitmap(it) }
+        LayerRenderer.draw(Canvas(bmp), bmp.width.toFloat(), bmp.height.toFloat(), snapshot.layers, vm.subjectMatte) { vm.layerBitmap(it) }
         composite = Triple(snapshot, framed, if (framed) FrameRenderer.apply(bmp, snapshot.frame) else bmp)
     }
     val compositeBitmap = composite?.takeIf { it.first === state && it.second == framed && tool != Tool.Crop && !comparing }?.third
@@ -237,7 +237,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     fun withLayers(rendered: Bitmap): Bitmap {
         val bitmap = underlayBackground(rendered, state)
         if (state.layers.isNotEmpty()) {
-            LayerRenderer.draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), state.layers) { vm.layerBitmap(it) }
+            LayerRenderer.draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), state.layers, vm.subjectMatte) { vm.layerBitmap(it) }
         }
         // The frame goes last so layers sit on the photo, not on the canvas border.
         return FrameRenderer.apply(bitmap, state.frame)
