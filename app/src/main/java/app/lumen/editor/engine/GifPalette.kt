@@ -3,7 +3,7 @@ package app.lumen.editor.engine
 /** GIF colour reduction: median-cut palette and nearest-colour mapping with optional Floyd–Steinberg dithering. Pure. */
 object GifPalette {
     /** Pixels looked at when building a palette; larger frames are sampled evenly. */
-    private const val SAMPLE = 40_000
+    private const val SAMPLE = 12_000
 
     /** Up to [maxColors] opaque ARGB colours; the exact colours when the picture has no more than that. */
     fun medianCut(argb: IntArray, maxColors: Int = 256): IntArray {

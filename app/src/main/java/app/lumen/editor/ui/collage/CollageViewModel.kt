@@ -376,7 +376,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         const val EXPORT_LONG_SIDE = 3000
         const val STITCH_MAX_CROSS_SIDE = 4000
         const val STITCH_MAX_PIXELS = 50_000_000L
-        private const val SHOT_ANALYSIS_SIDE = 2400
+        private const val SHOT_ANALYSIS_SIDE = 1280
         private const val SHOT_WIDTH = 540
         private const val SHOT_COLUMNS = 96
 
