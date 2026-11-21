@@ -144,4 +144,6 @@
     <string name="batch_cutout_white">White background</string>
     <string name="batch_cutout_grey">Grey background</string>
     <string name="batch_watermark">Watermark</string>
+    <string name="home_damaged_delete_title">Delete damaged drafts?</string>
+    <string name="home_damaged_delete_message">%1$d draft(s) that can no longer be opened will be deleted permanently. Originals in your library are not affected.</string>
 </resources>

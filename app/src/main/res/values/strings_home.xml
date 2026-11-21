@@ -142,4 +142,6 @@
     <string name="batch_cutout_white">Nền trắng</string>
     <string name="batch_cutout_grey">Nền xám</string>
     <string name="batch_watermark">Watermark</string>
+    <string name="home_damaged_delete_title">Xoá bản nháp hỏng?</string>
+    <string name="home_damaged_delete_message">%1$d bản nháp không mở được nữa sẽ bị xoá vĩnh viễn. Ảnh gốc trong thư viện không bị ảnh hưởng.</string>
 </resources>

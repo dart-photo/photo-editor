@@ -170,6 +170,17 @@ class DraftStore internal constructor(
         badFiles().map { it.name.removeSuffix(".json.bad") }.sorted()
     }
 
+    /**
+     * Deletes every damaged draft (<id>.json.bad and its thumbnail) at the user's request; returns how many. Their source
+     * photos are left for [cleanOrphanSources], which runs again once no damaged draft is left.
+     */
+    suspend fun deleteDamaged(): Int = withContext(io) {
+        badFiles().count { bad ->
+            thumbnailFile(bad.name.removeSuffix(".json.bad")).delete()
+            bad.delete()
+        }
+    }
+
     /** Copies a picked photo into app storage and returns the copy's path. */
     suspend fun importSource(uri: Uri): String = withContext(Dispatchers.IO) {
         val file = File(sourceDir, UUID.randomUUID().toString())

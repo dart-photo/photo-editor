@@ -119,7 +119,7 @@ fun DraftsScreen(
                 TextButton(onClick = { selected = emptySet() }) { Text(stringResource(R.string.home_cancel)) }
             }
         }
-        if (damaged.isNotEmpty()) DamagedWarning(damaged.size)
+        if (damaged.isNotEmpty()) DamagedWarning(damaged.size, onDelete = { scope.launch { store.deleteDamaged(); refresh++ } })
         if (drafts.isEmpty()) {
             Text(stringResource(R.string.home_no_drafts), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
@@ -149,33 +149,58 @@ fun DraftsScreen(
     }
 
     pendingDelete?.let { ids ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.home_delete_title)) },
-            text = { Text(stringResource(R.string.home_delete_message, ids.size)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        store.deleteAll(ids)
-                        pendingDelete = null
-                        selected = emptySet()
-                        refresh++
-                    }
-                }) { Text(stringResource(R.string.home_delete)) }
+        DeleteDraftsDialog(
+            ids.size,
+            onConfirm = {
+                scope.launch {
+                    store.deleteAll(ids)
+                    pendingDelete = null
+                    selected = emptySet()
+                    refresh++
+                }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.home_cancel)) } },
+            onDismiss = { pendingDelete = null },
         )
     }
 }
 
-/** Broken drafts (.json.bad) are kept, not shown; this says how many. */
+/** Broken drafts (.json.bad) are kept, not shown; this says how many and offers to delete them (after a confirmation). */
 @Composable
-internal fun DamagedWarning(count: Int, modifier: Modifier = Modifier) {
-    Text(
-        stringResource(R.string.home_damaged, count),
-        color = MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.bodySmall,
-        modifier = modifier,
+internal fun DamagedWarning(count: Int, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    var confirm by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
+        Text(
+            stringResource(R.string.home_damaged, count),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.home_delete), color = MaterialTheme.colorScheme.error) }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(stringResource(R.string.home_damaged_delete_title)) },
+            text = { Text(stringResource(R.string.home_damaged_delete_message, count)) },
+            confirmButton = {
+                TextButton(onClick = { confirm = false; onDelete() }) {
+                    Text(stringResource(R.string.home_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.home_cancel)) } },
+        )
+    }
+}
+
+/** Confirmation before deleting [count] drafts; shared by Home's long-press menu and the Drafts screen. */
+@Composable
+internal fun DeleteDraftsDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.home_delete_title)) },
+        text = { Text(stringResource(R.string.home_delete_message, count)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.home_delete)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.home_cancel)) } },
     )
 }
 

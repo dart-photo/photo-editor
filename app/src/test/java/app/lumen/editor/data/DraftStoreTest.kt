@@ -69,6 +69,27 @@ class DraftStoreTest {
         assertTrue(sticker.exists())
     }
 
+    // Damaged drafts used to be undeletable: the warning stayed forever and blocked the storage clean-up.
+    @Test fun deleteDamagedRemovesBadFilesAndUnblocksCleanup() = runBlocking {
+        val good = source("good")
+        val orphan = source("orphan")
+        store.save(Draft("a", DraftKind.Edit, listOf(good.path), edit = EditState()))
+        File(drafts, "b.json").writeText("{ not json")
+        File(drafts, "b.jpg").writeText("thumb")
+        assertEquals(listOf("b"), store.damaged())
+        assertEquals(0L, store.cleanOrphanSources())
+
+        assertEquals(1, store.deleteDamaged())
+
+        assertTrue(store.damaged().isEmpty())
+        assertFalse(File(drafts, "b.json.bad").exists())
+        assertFalse(File(drafts, "b.jpg").exists())
+        assertEquals(listOf("a"), store.list().map { it.id })
+        assertEquals(3L, store.cleanOrphanSources())
+        assertTrue(good.exists())
+        assertFalse(orphan.exists())
+    }
+
     @Test fun deleteAllRemovesFiles() = runBlocking {
         store.save(Draft("a", DraftKind.Edit, listOf(source("s1").path), edit = EditState()))
         store.save(Draft("b", DraftKind.Edit, listOf(source("s2").path), edit = EditState()))

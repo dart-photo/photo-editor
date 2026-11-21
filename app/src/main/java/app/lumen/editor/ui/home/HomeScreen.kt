@@ -101,6 +101,9 @@ fun HomeScreen(
     // null until the first read, so "no drafts yet" never flashes while drafts are still loading.
     var drafts by remember { mutableStateOf<List<Draft>?>(null) }
     var damaged by remember { mutableStateOf<List<String>>(emptyList()) }
+    // Long-press menu on a recent draft (Duplicate / Delete), and the draft waiting for the delete confirmation.
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     // Tool chosen from a card or the tool row; the picker result opens the editor straight on it.
     var pendingTool by remember { mutableStateOf<String?>(null) }
@@ -332,13 +335,58 @@ fun HomeScreen(
         } else {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(recent, key = { it.id }) { d ->
-                    DraftThumb(store, d, modifier = Modifier.size(104.dp)) {
-                        if (d.kind == DraftKind.Edit) onOpenEditor(d.id, null) else onOpenCollage(d.id)
+                    androidx.compose.foundation.layout.Box {
+                        DraftThumb(store, d, modifier = Modifier.size(104.dp), onLongClick = { menuFor = d.id }) {
+                            if (d.kind == DraftKind.Edit) onOpenEditor(d.id, null) else onOpenCollage(d.id)
+                        }
+                        androidx.compose.material3.DropdownMenu(expanded = menuFor == d.id, onDismissRequest = { menuFor = null }) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.home_duplicate)) },
+                                onClick = {
+                                    menuFor = null
+                                    scope.launch {
+                                        if (store.duplicate(d.id) == null) {
+                                            Toast.makeText(context, Strings.t(R.string.home_duplicate_failed), Toast.LENGTH_SHORT).show()
+                                        }
+                                        drafts = recentDrafts(store.list())
+                                    }
+                                },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(stringResource(R.string.home_delete), color = MaterialTheme.colorScheme.error) },
+                                onClick = { menuFor = null; pendingDelete = d.id },
+                            )
+                        }
                     }
                 }
             }
         }
-        if (damaged.isNotEmpty()) DamagedWarning(damaged.size, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        if (damaged.isNotEmpty()) {
+            DamagedWarning(
+                damaged.size,
+                onDelete = {
+                    scope.launch {
+                        store.deleteDamaged()
+                        damaged = store.damaged()
+                        store.cleanOrphanSources()
+                    }
+                },
+                modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp),
+            )
+        }
+        pendingDelete?.let { id ->
+            DeleteDraftsDialog(
+                1,
+                onConfirm = {
+                    pendingDelete = null
+                    scope.launch {
+                        store.deleteAll(listOf(id))
+                        drafts = recentDrafts(store.list())
+                    }
+                },
+                onDismiss = { pendingDelete = null },
+            )
+        }
         Spacer(Modifier.height(16.dp))
     }
 }
