@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -226,7 +227,7 @@ private fun IdPhotoBody(vm: IdPhotoViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             Button(enabled = !vm.saving && photo != null, onClick = { vm.savePhoto(context) }) { Text(stringResource(R.string.id_save_photo)) }
             OutlinedButton(enabled = !vm.saving && photo != null && vm.sheetCopies > 0, onClick = { vm.saveSheet(context) }) {
-                Text(stringResource(R.string.id_save_sheet, vm.sheetCopies))
+                Text(pluralStringResource(R.plurals.id_save_sheet, vm.sheetCopies, vm.sheetCopies))
             }
         }
         Text(stringResource(R.string.id_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f), modifier = Modifier.padding(top = 8.dp))

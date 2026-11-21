@@ -29,7 +29,10 @@
     <string name="id_size_adjust">Head size</string>
     <string name="id_height_adjust">Move up / down</string>
     <string name="id_save_photo">Save photo</string>
-    <string name="id_save_sheet">Save 4×6 print (%1$d photos)</string>
+    <plurals name="id_save_sheet">
+        <item quantity="one">Save 4×6 print (%1$d photo)</item>
+        <item quantity="other">Save 4×6 print (%1$d photos)</item>
+    </plurals>
     <string name="id_sheet_too_big">The photo is too large for a 4×6 sheet</string>
     <string name="id_saved">Saved to Pictures/Lumen</string>
     <string name="id_save_failed">Could not save: %1$s</string>

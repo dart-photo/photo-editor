@@ -29,7 +29,10 @@
     <string name="id_size_adjust">Cỡ đầu</string>
     <string name="id_height_adjust">Dịch lên / xuống</string>
     <string name="id_save_photo">Lưu ảnh</string>
-    <string name="id_save_sheet">Lưu bản in 10×15 (%1$d ảnh)</string>
+    <plurals name="id_save_sheet">
+        <item quantity="one">Lưu bản in 10×15 (%1$d ảnh)</item>
+        <item quantity="other">Lưu bản in 10×15 (%1$d ảnh)</item>
+    </plurals>
     <string name="id_sheet_too_big">Ảnh quá lớn để xếp lên giấy 10×15</string>
     <string name="id_saved">Đã lưu vào Ảnh/Lumen</string>
     <string name="id_save_failed">Không lưu được: %1$s</string>

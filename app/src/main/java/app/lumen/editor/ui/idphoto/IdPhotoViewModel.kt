@@ -5,8 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lumen.editor.R
@@ -65,13 +69,13 @@ class IdPhotoViewModel(
     var status by mutableStateOf("loading"); private set
     var message by mutableStateOf<String?>(null); private set
     var specId by mutableStateOf(IdPhotoSpecs.ALL[1].id); private set
-    var customW by mutableStateOf(30f); private set
-    var customH by mutableStateOf(40f); private set
-    var background by mutableStateOf(IdPhotoSpecs.ALL[1].background); private set
+    var customW by mutableFloatStateOf(30f); private set
+    var customH by mutableFloatStateOf(40f); private set
+    var background by mutableIntStateOf(IdPhotoSpecs.ALL[1].background); private set
     var beauty by mutableStateOf(false); private set
     var male by mutableStateOf(false); private set
-    var sizeAdjust by mutableStateOf(0f); private set
-    var heightAdjust by mutableStateOf(0f); private set
+    var sizeAdjust by mutableFloatStateOf(0f); private set
+    var heightAdjust by mutableFloatStateOf(0f); private set
     var result by mutableStateOf<Bitmap?>(null); private set
     var checks by mutableStateOf<List<IdCheck>>(emptyList()); private set
     var saving by mutableStateOf(false); private set
@@ -245,7 +249,7 @@ class IdPhotoViewModel(
                 view.setState(EditState(face = FaceState(edits = listOf(edit))), false)
                 val out = renderWhenReady(view, bmp)
                 beautyPx = male to withContext(Dispatchers.Default) {
-                    val sized = if (out.width == bmp.width && out.height == bmp.height) out else Bitmap.createScaledBitmap(out, bmp.width, bmp.height, true)
+                    val sized = if (out.width == bmp.width && out.height == bmp.height) out else out.scale(bmp.width, bmp.height)
                     val px = IntArray(bmp.width * bmp.height)
                     sized.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
                     if (sized !== out) sized.recycle()
@@ -309,7 +313,7 @@ class IdPhotoViewModel(
     fun saveSheet(context: Context) = save(context) { photo, s ->
         val layout = IdPrintSheet.layout(photo.width, photo.height, s.dpi)
         check(layout.cells.isNotEmpty()) { Strings.t(R.string.id_sheet_too_big) }
-        val sheet = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+        val sheet = createBitmap(layout.width, layout.height)
         val canvas = Canvas(sheet)
         canvas.drawColor(android.graphics.Color.WHITE)
         for (c in layout.cells) canvas.drawBitmap(photo, c[0].toFloat(), c[1].toFloat(), null)
