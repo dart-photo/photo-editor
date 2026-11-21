@@ -1,8 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Photos are processed on the device: they come in through the system Photo Picker and go out through MediaStore.
+<!-- Photos are processed on the device: they come in through the system Photo Picker or another app's ACTION_GET_CONTENT
+     (Google Photos, which downloads cloud items itself), are copied in at once, and go out through MediaStore.
      INTERNET is used only to download AI model packs the user asks for (data/ModelDownloader, fixed URLs, SHA-256 checked). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Package visibility (not a permission): lets ui/common/PhotoSource check that Google Photos can pick images. -->
+    <queries>
+        <package android:name="com.google.android.apps.photos" />
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <data android:mimeType="image/*" />
+        </intent>
+    </queries>
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- ONNX Runtime's AAR also asks for network state and adds a telemetry start-up provider; neither is needed. -->

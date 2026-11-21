@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="photo_source_title">Pick photos from</string>
+    <string name="photo_source_gallery">Gallery</string>
+    <string name="photo_source_google">Google Photos</string>
+    <string name="photo_source_other">Other apps…</string>
+    <string name="photo_source_too_many">Too many photos picked; using up to %1$d</string>
+    <string name="photo_source_skipped">Skipped files that are not photos</string>
+    <string name="photo_source_unreadable">Could not read the photo. Pick it again, or download it to the device first.</string>
+    <string name="photo_source_no_app">No app can pick photos</string>
+</resources>

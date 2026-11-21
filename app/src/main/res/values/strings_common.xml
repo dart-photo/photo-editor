@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Photo source sheet (ui/common/PhotoSource.kt), shared by every photo pick. -->
+<resources>
+    <string name="photo_source_title">Chọn ảnh từ</string>
+    <string name="photo_source_gallery">Thư viện ảnh</string>
+    <string name="photo_source_google">Google Photos</string>
+    <string name="photo_source_other">Ứng dụng khác…</string>
+    <string name="photo_source_too_many">Bạn chọn quá nhiều ảnh, chỉ lấy tối đa %1$d</string>
+    <string name="photo_source_skipped">Đã bỏ qua tệp không phải ảnh</string>
+    <string name="photo_source_unreadable">Không đọc được ảnh. Hãy chọn lại, hoặc tải ảnh về máy trước.</string>
+    <string name="photo_source_no_app">Không có ứng dụng nào để chọn ảnh</string>
+</resources>
