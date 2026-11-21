@@ -715,8 +715,8 @@ class EditorViewModel(
             val gw = max(1, (photo.width * scale).roundToInt())
             val gh = max(1, (photo.height * scale).roundToInt())
             faceRender = withContext(Dispatchers.Default) {
-                val (a, b) = FaceMasks.bake(list, f.edits, gw, gh)
-                FaceRender(gw, gh, a, b, FaceWarp.primitives(list, f.edits, aspect))
+                val (a, b, c) = FaceMasks.bake(list, f.edits, gw, gh)
+                FaceRender(gw, gh, a, b, c, FaceWarp.primitives(list, f.edits, aspect))
             }
         }
     }
