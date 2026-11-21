@@ -125,4 +125,8 @@
         <item quantity="other">%1$d ảnh</item>
     </plurals>
     <string name="batch_match_first">Theo tông ảnh đầu tiên</string>
+    <string name="batch_cutout">Tách nền</string>
+    <string name="batch_cutout_clear">Trong suốt (PNG)</string>
+    <string name="batch_cutout_white">Nền trắng</string>
+    <string name="batch_cutout_grey">Nền xám</string>
 </resources>

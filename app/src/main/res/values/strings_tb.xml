@@ -234,4 +234,13 @@
     <string name="tb_flash_hint">Làm sáng người như có đèn flash, nền tối dần theo khoảng cách. Cần gói Chân dung và Độ sâu (hoặc đã chạy công cụ Dáng người / Xoá phông).</string>
     <string name="tb_flash_strength">Đèn flash</string>
     <string name="tb_flash_ambient">Nền</string>
+    <string name="tb_layers_behind">Sau chủ thể</string>
+    <string name="tb_layers_behind_busy">Đang tách chủ thể…</string>
+    <string name="tb_layers_sticker_outline">Viền sticker</string>
+    <string name="tb_layers_sticker_outline_color">Màu viền sticker</string>
+    <string name="tb_mosaic_cover">Che</string>
+    <string name="tb_mosaic_rect">Khung</string>
+    <string name="tb_mosaic_auto_faces">Che mặt tự động</string>
+    <string name="tb_mosaic_auto_except">Trừ mặt lớn nhất</string>
+    <string name="tb_mosaic_no_faces">Không thấy khuôn mặt nào</string>
 </resources>

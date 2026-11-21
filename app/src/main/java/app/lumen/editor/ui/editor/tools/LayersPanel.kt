@@ -201,6 +201,20 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                 Row(Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = { step(layer.copy(flipH = !layer.flipH)) }) { Text(stringResource(R.string.tb_layers_flip)) }
                 }
+                // Sticker outline (13 D3) along the image's alpha edge.
+                LabeledSlider(stringResource(R.string.tb_layers_sticker_outline), layer.outlineWidth, 0f..LayerMath.MAX_OUTLINE, { edit(layer.copy(outlineWidth = it)) }, vm::commit, reset = 0f)
+                if (layer.outlineWidth > 0f) {
+                    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.tb_layers_sticker_outline_color), style = MaterialTheme.typography.bodySmall)
+                        TEXT_COLORS.forEach { c ->
+                            Row(
+                                Modifier.size(32.dp).background(Color(c), CircleShape)
+                                    .border(if (layer.outlineColor == c) 3.dp else 1.dp, if (layer.outlineColor == c) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
+                                    .clickable { step(layer.copy(outlineColor = c)) },
+                            ) {}
+                        }
+                    }
+                }
             }
             // Paint layers are never selected here.
             is PaintLayer -> Unit
@@ -247,6 +261,15 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                     is PaintLayer -> layer
                 }
                 LabeledSlider(stringResource(R.string.tb_layers_mask_feather), layer.maskFeather, 0f..0.5f, { edit(withFeather(it)) }, vm::commit, reset = 0f)
+            }
+        }
+
+        // "Sau chủ thể" (13 C4): text, image and shape layers can sit behind the cutout subject.
+        if (layer != null && layer !is PaintLayer) {
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.tb_layers_behind), style = MaterialTheme.typography.bodySmall)
+                Switch(checked = layer.behindSubject, onCheckedChange = { vm.setBehindSubject(layer.id, it) })
+                if (layer.behindSubject && vm.cutoutBusy) Text(stringResource(R.string.tb_layers_behind_busy), style = MaterialTheme.typography.bodySmall)
             }
         }
 

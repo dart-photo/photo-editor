@@ -127,4 +127,8 @@
         <item quantity="other">%1$d photos</item>
     </plurals>
     <string name="batch_match_first">Match the first photo\'s tone</string>
+    <string name="batch_cutout">Remove background</string>
+    <string name="batch_cutout_clear">Transparent (PNG)</string>
+    <string name="batch_cutout_white">White background</string>
+    <string name="batch_cutout_grey">Grey background</string>
 </resources>

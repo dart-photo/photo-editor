@@ -234,4 +234,13 @@
     <string name="tb_flash_hint">Lights the person like a camera flash; the background darkens with distance. Needs the Portrait and Depth packs (or the Body / Bokeh tool run first).</string>
     <string name="tb_flash_strength">Flash</string>
     <string name="tb_flash_ambient">Background</string>
+    <string name="tb_layers_behind">Behind subject</string>
+    <string name="tb_layers_behind_busy">Finding the subject…</string>
+    <string name="tb_layers_sticker_outline">Sticker outline</string>
+    <string name="tb_layers_sticker_outline_color">Outline colour</string>
+    <string name="tb_mosaic_cover">Cover</string>
+    <string name="tb_mosaic_rect">Rectangle</string>
+    <string name="tb_mosaic_auto_faces">Cover faces</string>
+    <string name="tb_mosaic_auto_except">All but the largest</string>
+    <string name="tb_mosaic_no_faces">No faces found</string>
 </resources>

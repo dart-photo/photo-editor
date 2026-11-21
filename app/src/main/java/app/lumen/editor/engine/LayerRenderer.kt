@@ -36,6 +36,32 @@ object LayerRenderer {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 4
     }
 
+    // Tinted sticker outlines by source, width and colour; built once, the preview redraws every frame.
+    private val outlineCache = object : LinkedHashMap<String, Pair<Bitmap, Float>>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Bitmap, Float>>?) = size > 6
+    }
+
+    /** Outline bitmap for [l] drawn from [bmp] and its pad as a fraction of the image width; null when the layer has none. */
+    private fun outline(l: ImageLayer, bmp: Bitmap): Pair<Bitmap, Float>? {
+        if (l.outlineWidth <= 0f) return null
+        val key = "${l.source}|${bmp.width}x${bmp.height}|${l.outlineWidth}|${l.outlineColor}"
+        synchronized(outlineCache) { outlineCache[key]?.let { return it } }
+        val k = StickerOutline.gridScale(bmp.width, bmp.height)
+        val sw = max(1, (bmp.width * k).toInt())
+        val sh = max(1, (bmp.height * k).toInt())
+        val small = if (sw == bmp.width && sh == bmp.height) bmp else Bitmap.createScaledBitmap(bmp, sw, sh, true)
+        val px = IntArray(sw * sh)
+        small.getPixels(px, 0, sw, 0, 0, sw, sh)
+        if (small !== bmp) small.recycle()
+        val o = StickerOutline.alpha(ByteArray(sw * sh) { (px[it] ushr 24).toByte() }, sw, sh, l.outlineWidth) ?: return null
+        val rgb = l.outlineColor.toInt() and 0xFFFFFF
+        val ca = (l.outlineColor ushr 24).toInt() and 255
+        val tinted = IntArray(o.width * o.height) { i -> (((o.alpha[i].toInt() and 255) * ca / 255) shl 24) or rgb }
+        val result = Bitmap.createBitmap(tinted, o.width, o.height, Bitmap.Config.ARGB_8888) to o.pad.toFloat() / sw
+        synchronized(outlineCache) { outlineCache[key] = result }
+        return result
+    }
+
     /** Text block laid out at a given output size, in pixels. */
     private class TextBlock(val layout: StaticLayout, val paint: TextPaint, val textSize: Float, val width: Float, val pad: Float)
 
@@ -254,7 +280,11 @@ object LayerRenderer {
         canvas.restoreToCount(saved)
     }
 
-    fun draw(canvas: Canvas, width: Float, height: Float, layers: List<Layer>, image: (String) -> Bitmap?) {
+    /**
+     * Draws [layers] over an output of [width] × [height]. [subject] is the subject matte over the whole output (alpha =
+     * subject, any size, see SubjectMatte); layers marked behindSubject are cut by it so they look behind the person.
+     */
+    fun draw(canvas: Canvas, width: Float, height: Float, layers: List<Layer>, subject: Bitmap? = null, image: (String) -> Bitmap?) {
         for (raw in layers) {
             val layer = LayerMath.clamp(raw)
             if (layer.opacity <= 0f) continue
@@ -264,7 +294,15 @@ object LayerRenderer {
             } else {
                 -1
             }
+            // Own layer so DST_OUT removes the subject from this layer only, never from the photo or other layers.
+            val cut = if (layer.behindSubject && layer !is PaintLayer) subject else null
+            val cutSaved = if (cut != null) canvas.saveLayer(0f, 0f, width, height, null) else -1
             drawOne(canvas, width, height, layer, image)
+            if (cut != null) {
+                val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
+                canvas.drawBitmap(cut, null, RectF(0f, 0f, width, height), paint)
+                canvas.restoreToCount(cutSaved)
+            }
             if (blendSaved >= 0) canvas.restoreToCount(blendSaved)
         }
     }
@@ -307,7 +345,14 @@ object LayerRenderer {
                     val w = layer.scale * width
                     val h = w * bmp.height / bmp.width
                     if (layer.flipH) canvas.scale(-1f, 1f)
-                    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.alpha = alpha }
+                    val ring = outline(layer, bmp)
+                    if (ring != null) {
+                        // Outline under the image, both in one group so the layer opacity fades them together.
+                        val p = ring.second * w
+                        canvas.saveLayerAlpha(-w / 2f - p, -h / 2f - p, w / 2f + p, h / 2f + p, alpha)
+                        canvas.drawBitmap(ring.first, null, RectF(-w / 2f - p, -h / 2f - p, w / 2f + p, h / 2f + p), Paint(Paint.FILTER_BITMAP_FLAG))
+                    }
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.alpha = if (ring != null) 255 else alpha }
                     canvas.drawBitmap(bmp, null, RectF(-w / 2f, -h / 2f, w / 2f, h / 2f), paint)
                 }
                 is PaintLayer -> Unit // handled above

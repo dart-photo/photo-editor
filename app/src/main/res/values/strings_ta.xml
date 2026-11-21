@@ -281,4 +281,16 @@
     <string name="ta_match_strength">Mức khớp màu</string>
     <string name="ta_match_lut_name">Tông mẫu %1$s</string>
     <string name="ta_match_extracted">Đã lưu “%1$s” vào Của tôi</string>
+    <string name="ta_cutout_product">Sản phẩm / Nhiều nền</string>
+    <string name="ta_cutout_product_title">Ảnh sản phẩm</string>
+    <string name="ta_cutout_product_shadow">Bóng dưới chân</string>
+    <string name="ta_cutout_product_save">Lưu (%1$d)</string>
+    <string name="ta_cutout_product_saved">Đã lưu %1$d ảnh vào thư viện</string>
+    <string name="ta_cutout_product_failed">Không lưu được ảnh sản phẩm</string>
+    <string name="ta_product_bg_white">Trắng</string>
+    <string name="ta_product_bg_grey">Xám</string>
+    <string name="ta_product_bg_studio">Studio</string>
+    <string name="ta_product_bg_warm">Ấm</string>
+    <string name="ta_product_bg_cool">Mát</string>
+    <string name="ta_product_bg_clear">Trong suốt</string>
 </resources>
