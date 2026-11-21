@@ -267,4 +267,9 @@
     <string name="ta_face_shape_natural">Tự nhiên</string>
     <string name="ta_face_male">Chế độ nam</string>
     <string name="ta_face_male_note">Tự động làm mịn ít hơn, giữ râu, không trang điểm; trang điểm chỉ còn nền, tạo khối, lông mày.</string>
+    <string name="ta_denoise">Khử nhiễu</string>
+    <string name="ta_denoise_off">Tắt</string>
+    <string name="ta_denoise_low">Thấp</string>
+    <string name="ta_denoise_mid">Vừa</string>
+    <string name="ta_denoise_high">Cao</string>
 </resources>

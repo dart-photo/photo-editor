@@ -267,4 +267,9 @@
     <string name="ta_face_shape_natural">Natural</string>
     <string name="ta_face_male">Male mode</string>
     <string name="ta_face_male_note">Auto smooths less, keeps the beard and adds no makeup; makeup offers only foundation, contour and brows.</string>
+    <string name="ta_denoise">Denoise</string>
+    <string name="ta_denoise_off">Off</string>
+    <string name="ta_denoise_low">Low</string>
+    <string name="ta_denoise_mid">Medium</string>
+    <string name="ta_denoise_high">High</string>
 </resources>

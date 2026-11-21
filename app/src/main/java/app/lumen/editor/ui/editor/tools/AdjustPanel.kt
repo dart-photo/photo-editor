@@ -102,6 +102,8 @@ internal fun hslBandRes(b: HslBand): Int = when (b) {
     HslBand.Magenta -> R.string.ta_hsl_magenta
 }
 
+private val DENOISE_CHIPS = listOf(R.string.ta_denoise_off, R.string.ta_denoise_low, R.string.ta_denoise_mid, R.string.ta_denoise_high)
+
 @Composable
 fun AdjustPanel(state: EditState, vm: EditorViewModel) {
     val scope = rememberCoroutineScope()
@@ -127,6 +129,23 @@ fun AdjustPanel(state: EditState, vm: EditorViewModel) {
                     },
                 ) { Text(stringResource(R.string.ta_auto)) }
                 OutlinedButton(onClick = { vm.applyStep { it.copy(adjust = Adjustments()) } }) { Text(stringResource(R.string.ta_reset)) }
+            }
+        }
+        item(key = "denoise") {
+            // 13 A1: a CPU pre-filter of the photo (DenoiseMath), so it is a chip choice, not a live slider.
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.ta_denoise), style = MaterialTheme.typography.labelLarge)
+                DENOISE_CHIPS.forEachIndexed { level, res ->
+                    FilterChip(
+                        selected = state.adjust.denoise == level,
+                        onClick = { vm.applyStep { it.copy(adjust = it.adjust.copy(denoise = level)) } },
+                        label = { Text(stringResource(res)) },
+                    )
+                }
             }
         }
         AdjustGroup.entries.forEach { group ->

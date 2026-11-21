@@ -15,6 +15,7 @@ import app.lumen.editor.data.ExportOptions
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.data.Preset
 import app.lumen.editor.data.PresetStore
+import app.lumen.editor.engine.DenoiseBitmap
 import app.lumen.editor.engine.PreviewView
 import app.lumen.editor.model.EditState
 import kotlinx.coroutines.CancellationException
@@ -77,7 +78,7 @@ class BatchViewModel(
             try {
                 view.setState(state, false)
                 for (index in items.indices) {
-                    process(appContext, view, options, index)
+                    process(appContext, view, options, index, state)
                 }
             } finally {
                 running = false
@@ -86,12 +87,16 @@ class BatchViewModel(
         }
     }
 
-    private suspend fun process(context: Context, view: PreviewView, options: ExportOptions, index: Int) {
+    private suspend fun process(context: Context, view: PreviewView, options: ExportOptions, index: Int, state: EditState) {
         var full: Bitmap? = null
         var out: Bitmap? = null
         try {
             val side = minOf(DECODE_MAX_SIDE, view.renderer.maxTextureSize)
             full = ImageIO.decode(items[index].path, side)
+            // Denoise is a CPU pre-filter at the decoded resolution, like the editor's export (DenoiseBitmap).
+            val decoded = full
+            full = withContext(Dispatchers.Default) { DenoiseBitmap.apply(decoded, state.adjust.denoise) }
+            if (full !== decoded) decoded.recycle()
             out = renderWhenReady(view, full, options.maxSide)
             ImageIO.saveToGallery(context, out, "lumen_batch_${System.currentTimeMillis()}_$index", options.format, options.quality)
             mark(index, "done")

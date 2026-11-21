@@ -392,7 +392,7 @@ class EditorViewModel(
                 val current = history.current
                 val found = withContext(Dispatchers.Default) {
                     val others = current.removal.patches.filter { it.kind != kind }
-                    val photo = ObjectRemoval.applyPatches(ClonePatch.apply(base, current.clone), others) { store.load(it) }
+                    val photo = ObjectRemoval.applyPatches(ClonePatch.apply(denoisedBase(base, current.adjust.denoise), current.clone), others) { store.load(it) }
                     // getPixels fails on hardware bitmaps; copy those.
                     val src = if (photo.config == Bitmap.Config.HARDWARE) photo.copy(Bitmap.Config.ARGB_8888, false) else photo
                     val w = src.width
@@ -455,7 +455,7 @@ class EditorViewModel(
                 val base = original ?: return@launch
                 val current = history.current
                 val photo = withContext(Dispatchers.Default) {
-                    ObjectRemoval.applyPatches(ClonePatch.apply(base, current.clone), current.removal.patches) { patchStore?.load(it) }
+                    ObjectRemoval.applyPatches(ClonePatch.apply(denoisedBase(base, current.adjust.denoise), current.clone), current.removal.patches) { patchStore?.load(it) }
                 }
                 val found = faces ?: detector.detect(photo)
                 val results = app.lumen.editor.engine.ai.FaceRestorer.restore(runner, photo, found)
@@ -1169,7 +1169,10 @@ class EditorViewModel(
 
     /** Full-resolution source with committed clone strokes applied. */
     suspend fun loadFullRes(maxSide: Int): Bitmap {
-        val full = ImageIO.decode(draft!!.sources.first(), maxSide)
+        val decoded = ImageIO.decode(draft!!.sources.first(), maxSide)
+        // Denoise runs here at export resolution (same relative radii as the preview), never as a stretched preview patch.
+        val full = withContext(Dispatchers.Default) { app.lumen.editor.engine.DenoiseBitmap.apply(decoded, history.current.adjust.denoise) }
+        if (full !== decoded) decoded.recycle()
         val clone = history.current.clone
         val removal = history.current.removal
         val restore = history.current.restore
@@ -1210,19 +1213,21 @@ class EditorViewModel(
         val clone = history.current.clone
         val removal = history.current.removal
         val restore = history.current.restore
-        if (clone == patchedFor && removal == removalFor && restore == restoreFor) return
+        val denoise = history.current.adjust.denoise
+        if (clone == patchedFor && removal == removalFor && restore == restoreFor && denoise == denoiseFor) return
         patchedFor = clone
         removalFor = removal
         restoreFor = restore
+        denoiseFor = denoise
         patchJob?.cancel()
-        if (clone.strokes.isEmpty() && removal.patches.isEmpty() && restore.patches.isEmpty()) {
+        if (clone.strokes.isEmpty() && removal.patches.isEmpty() && restore.patches.isEmpty() && app.lumen.editor.engine.DenoiseMath.level(denoise) == null) {
             preview = base
             previewBeforeRestore = null
             return
         }
         patchJob = viewModelScope.launch {
             val (removed, patched) = withContext(Dispatchers.Default) {
-                val removed = ObjectRemoval.applyPatches(ClonePatch.apply(base, clone), removal.patches) { patchStore?.load(it) }
+                val removed = ObjectRemoval.applyPatches(ClonePatch.apply(denoisedBase(base, denoise), clone), removal.patches) { patchStore?.load(it) }
                 removed to ObjectRemoval.applyPatches(removed, restore.patches, restore.strength) { patchStore?.load(it) }
             }
             previewBeforeRestore = if (patched !== removed) removed else null
@@ -1231,6 +1236,19 @@ class EditorViewModel(
     }
 
     private var removalFor: app.lumen.editor.model.RemovalState? = null
+    private var denoiseFor = 0
+
+    // The denoised preview decode for one level; the base every patch and retouch is computed on.
+    private var denoiseCache: Triple<Bitmap, Int, Bitmap>? = null
+
+    /** [base] denoised at [level] (DenoiseBitmap at preview resolution), cached; [base] itself when denoise is off. Off the main thread. */
+    private fun denoisedBase(base: Bitmap, level: Int): Bitmap {
+        if (app.lumen.editor.engine.DenoiseMath.level(level) == null) return base
+        synchronized(this) { denoiseCache?.takeIf { it.first === base && it.second == level }?.let { return it.third } }
+        val out = app.lumen.editor.engine.DenoiseBitmap.apply(base, level)
+        synchronized(this) { denoiseCache = Triple(base, level, out) }
+        return out
+    }
     private var restoreFor: app.lumen.editor.model.RestoreState? = null
 
     companion object {
