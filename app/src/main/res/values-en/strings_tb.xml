@@ -250,4 +250,18 @@
     <string name="tb_pattern_sparkle">Sparkle</string>
     <string name="tb_pattern_bubble">Bubble</string>
     <string name="tb_pattern_ribbon">Ribbon</string>
+    <string name="tb_text_bubble">Speech bubble</string>
+    <string name="tb_bubble_round">Rounded</string>
+    <string name="tb_bubble_oval">Oval</string>
+    <string name="tb_bubble_rect">Square</string>
+    <string name="tb_bubble_cloud">Cloud</string>
+    <string name="tb_bubble_shout">Shout</string>
+    <string name="tb_bubble_thought">Thought</string>
+    <string name="tb_bubble_callout">Callout</string>
+    <string name="tb_text_bubble_color">Frame colour</string>
+    <string name="tb_text_tail_x">Tail across</string>
+    <string name="tb_text_tail_y">Tail up / down</string>
+    <string name="tb_text_arc">Arc</string>
+    <string name="tb_text_glow">Glow</string>
+    <string name="tb_text_glow_color">Glow colour</string>
 </resources>

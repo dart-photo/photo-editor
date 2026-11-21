@@ -250,4 +250,18 @@
     <string name="tb_pattern_sparkle">Chấm sáng</string>
     <string name="tb_pattern_bubble">Bong bóng</string>
     <string name="tb_pattern_ribbon">Ruy băng</string>
+    <string name="tb_text_bubble">Bong bóng thoại</string>
+    <string name="tb_bubble_round">Bo tròn</string>
+    <string name="tb_bubble_oval">Bầu dục</string>
+    <string name="tb_bubble_rect">Vuông</string>
+    <string name="tb_bubble_cloud">Mây</string>
+    <string name="tb_bubble_shout">Hét</string>
+    <string name="tb_bubble_thought">Suy nghĩ</string>
+    <string name="tb_bubble_callout">Chú thích</string>
+    <string name="tb_text_bubble_color">Màu khung</string>
+    <string name="tb_text_tail_x">Đuôi ngang</string>
+    <string name="tb_text_tail_y">Đuôi dọc</string>
+    <string name="tb_text_arc">Cong</string>
+    <string name="tb_text_glow">Phát sáng</string>
+    <string name="tb_text_glow_color">Màu phát sáng</string>
 </resources>

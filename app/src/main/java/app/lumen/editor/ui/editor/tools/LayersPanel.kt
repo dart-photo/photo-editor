@@ -82,6 +82,11 @@ private val MASK_NAMES = listOf(
     "none" to R.string.tb_none, "circle" to R.string.tb_circle, "rect" to R.string.tb_rect, "heart" to R.string.tb_heart, "star" to R.string.tb_star,
 )
 
+private val BUBBLE_NAMES = listOf(
+    "none" to R.string.tb_none, "round" to R.string.tb_bubble_round, "oval" to R.string.tb_bubble_oval, "rect" to R.string.tb_bubble_rect,
+    "cloud" to R.string.tb_bubble_cloud, "shout" to R.string.tb_bubble_shout, "thought" to R.string.tb_bubble_thought, "callout" to R.string.tb_bubble_callout,
+)
+
 private val TEXT_COLORS =listOf(
     0xFFFFFFFFL, 0xFF000000L, 0xFFE53935L, 0xFFFB8C00L, 0xFFFDD835L, 0xFF43A047L, 0xFF1E88E5L, 0xFFD81B60L,
 )
@@ -381,6 +386,22 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
     LabeledSlider(stringResource(R.string.tb_outline), layer.strokeWidth, 0f..0.2f, { edit(layer.copy(strokeWidth = it)) }, vm::commit)
     LabeledSlider(stringResource(R.string.tb_layers_shadow), layer.shadow, 0f..1f, { edit(layer.copy(shadow = it)) }, vm::commit)
     LabeledSlider(stringResource(R.string.tb_opacity), layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
+    // 13 D2: arc, outer glow and speech-bubble frame.
+    LabeledSlider(stringResource(R.string.tb_text_arc), layer.arc, -1f..1f, { edit(layer.copy(arc = it)) }, vm::commit, reset = 0f)
+    LabeledSlider(stringResource(R.string.tb_text_glow), layer.glow, 0f..1f, { edit(layer.copy(glow = it)) }, vm::commit, reset = 0f)
+    if (layer.glow > 0f) ColorRow(stringResource(R.string.tb_text_glow_color), layer.glowColor) { step(layer.copy(glowColor = it)) }
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.tb_text_bubble), style = MaterialTheme.typography.bodySmall)
+        BUBBLE_NAMES.forEach { (id, name) ->
+            FilterChip(selected = layer.bubble == id, onClick = { step(layer.copy(bubble = id)) }, label = { Text(stringResource(name)) })
+        }
+    }
+    if (layer.bubble != "none") {
+        ColorRow(stringResource(R.string.tb_text_bubble_color), layer.bubbleColor) { step(layer.copy(bubbleColor = it)) }
+        ColorRow(stringResource(R.string.tb_layers_outline_color), layer.bubbleStroke, allowNone = true) { step(layer.copy(bubbleStroke = it)) }
+        LabeledSlider(stringResource(R.string.tb_text_tail_x), layer.tailX, -3f..3f, { edit(layer.copy(tailX = it)) }, vm::commit, reset = -0.5f)
+        LabeledSlider(stringResource(R.string.tb_text_tail_y), layer.tailY, -3f..3f, { edit(layer.copy(tailY = it)) }, vm::commit, reset = 1.6f)
+    }
     Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.tb_layers_tile), style = MaterialTheme.typography.bodySmall)
         Switch(checked = layer.tile, onCheckedChange = { step(layer.copy(tile = it)) })
@@ -390,6 +411,22 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
         Text(stringResource(R.string.tb_layers_text_bg), style = MaterialTheme.typography.bodySmall)
         listOf(0L to stringResource(R.string.tb_none), 0x99000000L to stringResource(R.string.tb_layers_black60), 0x99FFFFFFL to stringResource(R.string.tb_layers_white60)).forEach { (c, name) ->
             FilterChip(selected = layer.background == c, onClick = { step(layer.copy(background = c)) }, label = { Text(name) })
+        }
+    }
+}
+
+/** Label plus colour swatches; [allowNone] adds a "none" chip that picks 0. */
+@Composable
+private fun ColorRow(label: String, selected: Long, allowNone: Boolean = false, onPick: (Long) -> Unit) {
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodySmall)
+        if (allowNone) FilterChip(selected = selected == 0L, onClick = { onPick(0L) }, label = { Text(stringResource(R.string.tb_none)) })
+        TEXT_COLORS.forEach { c ->
+            Row(
+                Modifier.size(32.dp).background(Color(c), CircleShape)
+                    .border(if (selected == c) 3.dp else 1.dp, if (selected == c) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
+                    .clickable { onPick(c) },
+            ) {}
         }
     }
 }

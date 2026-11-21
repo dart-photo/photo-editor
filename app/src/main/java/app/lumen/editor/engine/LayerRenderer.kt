@@ -63,8 +63,26 @@ object LayerRenderer {
         return result
     }
 
-    /** Text block laid out at a given output size, in pixels. */
-    private class TextBlock(val layout: StaticLayout, val paint: TextPaint, val textSize: Float, val width: Float, val pad: Float)
+    /**
+     * Text block laid out at a given output size, in pixels. The content box is [width] × [height] from (0, 0); [arc] bends a
+     * single [line] of text; a speech bubble's body has half size [bubbleHw] × [bubbleHh] around the box centre (0 = none).
+     */
+    private class TextBlock(
+        val layout: StaticLayout,
+        val paint: TextPaint,
+        val textSize: Float,
+        val width: Float,
+        val height: Float,
+        val pad: Float,
+        val arc: ArcMath.Arc?,
+        val line: String,
+        val bubbleHw: Float,
+        val bubbleHh: Float,
+    ) {
+        /** Half size of the box that hit tests, masks and the selection frame use. */
+        val halfW: Float get() = max(width / 2f + pad, bubbleHw)
+        val halfH: Float get() = max(height / 2f + pad, bubbleHh)
+    }
 
     private fun typeface(l: TextLayer): Typeface {
         val base = when (l.font) {
@@ -99,23 +117,93 @@ object LayerRenderer {
         }
         val layout = StaticLayout.Builder.obtain(l.text, 0, l.text.length, paint, w).setAlignment(align).build()
         val pad = if (l.background != 0L) 0.25f * size else 0f
-        return TextBlock(layout, paint, size, w.toFloat(), pad)
+        // Arc text is one line: a bent paragraph would need one circle per line and reads badly.
+        val line = l.text.replace('\n', ' ')
+        val arc = if (l.arc != 0f) ArcMath.geometry(Layout.getDesiredWidth(line, paint), size, l.arc) else null
+        val bw = arc?.boxW ?: w.toFloat()
+        val bh = arc?.boxH ?: layout.height.toFloat()
+        val bubble = if (l.bubble != "none") BubbleMath.body(l.bubble, bw / 2f + pad, bh / 2f + pad, size) else (0f to 0f)
+        return TextBlock(layout, paint, size, bw, bh, pad, arc, line, bubble.first, bubble.second)
+    }
+
+    /** Area the text group layer must cover: glyphs, bubble with its tail, outline and glow, so nothing hits a hard edge. */
+    private fun textBounds(l: TextLayer, b: TextBlock): RectF {
+        val m = b.pad + b.textSize
+        val r = RectF(-m, -m, b.width + m, b.height + m)
+        if (b.bubbleHw > 0f) {
+            val bb = BubbleMath.bounds(l.bubble, b.bubbleHw, b.bubbleHh, l.tailX, l.tailY)
+            val e = 0.1f * b.textSize
+            r.union(b.width / 2f + bb[0] - e, b.height / 2f + bb[1] - e, b.width / 2f + bb[2] + e, b.height / 2f + bb[3] + e)
+        }
+        return r
+    }
+
+    private fun drawContent(canvas: Canvas, b: TextBlock, paint: TextPaint) {
+        val arc = b.arc
+        if (arc == null) {
+            b.layout.draw(canvas)
+            return
+        }
+        val sc = canvas.save()
+        canvas.translate(-arc.minX, -arc.minY)
+        val path = Path().apply { addArc(RectF(-arc.radius, -arc.radius, arc.radius, arc.radius), arc.startDeg, arc.signedSweepDeg) }
+        canvas.drawTextOnPath(b.line, path, 0f, 0f, paint)
+        canvas.restoreToCount(sc)
+    }
+
+    /** Speech bubble (13 D2) behind the text: body with tail, thought dots or callout arrow, filled then outlined. */
+    private fun drawBubble(canvas: Canvas, l: TextLayer, b: TextBlock) {
+        val sc = canvas.save()
+        canvas.translate(b.width / 2f, b.height / 2f)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = l.bubbleColor.toInt() }
+        val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = 0.06f * b.textSize
+            color = (if (l.bubbleStroke != 0L) l.bubbleStroke else l.bubbleColor).toInt()
+        }
+        val o = BubbleMath.outline(l.bubble, b.bubbleHw, b.bubbleHh, l.tailX, l.tailY)
+        val path = Path()
+        for (i in 0 until o.size / 2) if (i == 0) path.moveTo(o[0], o[1]) else path.lineTo(o[i * 2], o[i * 2 + 1])
+        path.close()
+        BubbleMath.arrow(l.bubble, b.bubbleHw, b.bubbleHh, l.tailX, l.tailY)?.let { a ->
+            canvas.drawLine(a[0], a[1], a[2], a[3], line)
+            val head = Path().apply { moveTo(a[4], a[5]); lineTo(a[6], a[7]); lineTo(a[8], a[9]); close() }
+            canvas.drawPath(head, Paint(line).apply { style = Paint.Style.FILL_AND_STROKE })
+        }
+        for (d in BubbleMath.dots(l.bubble, b.bubbleHw, b.bubbleHh, l.tailX, l.tailY)) {
+            canvas.drawCircle(d[0], d[1], d[2], fill)
+            if (l.bubbleStroke != 0L) canvas.drawCircle(d[0], d[1], d[2], line)
+        }
+        canvas.drawPath(path, fill)
+        if (l.bubbleStroke != 0L) canvas.drawPath(path, line)
+        canvas.restoreToCount(sc)
     }
 
     private fun drawText(canvas: Canvas, l: TextLayer, b: TextBlock) {
-        val h = b.layout.height.toFloat()
+        val h = b.height
+        if (b.bubbleHw > 0f) drawBubble(canvas, l, b)
         if (l.background != 0L) {
-            val lineH = h / b.layout.lineCount
+            val lineH = if (b.arc != null) b.textSize else h / b.layout.lineCount
             val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = l.background.toInt() }
             canvas.drawRoundRect(RectF(-b.pad, -b.pad, b.width + b.pad, h + b.pad), 0.2f * lineH, 0.2f * lineH, bg)
         }
         val p = b.paint
+        if (l.glow > 0f) {
+            // Outer glow (13 D2): an unshifted blurred copy in the glow colour; its radius stays well inside the group bounds.
+            p.style = Paint.Style.FILL
+            p.color = l.color.toInt()
+            p.setShadowLayer(l.glow * 0.45f * b.textSize, 0f, 0f, l.glowColor.toInt())
+            drawContent(canvas, b, p)
+            p.clearShadowLayer()
+        }
         if (l.shadow > 0f) {
             val r = l.shadow * 0.15f * b.textSize
             p.style = Paint.Style.FILL
             p.color = l.color.toInt()
             p.setShadowLayer(r, r, r, 0xB0000000.toInt())
-            b.layout.draw(canvas)
+            drawContent(canvas, b, p)
             p.clearShadowLayer()
         }
         if (l.strokeWidth > 0f) {
@@ -123,11 +211,11 @@ object LayerRenderer {
             p.strokeJoin = Paint.Join.ROUND
             p.strokeWidth = l.strokeWidth * b.textSize
             p.color = l.strokeColor.toInt()
-            b.layout.draw(canvas)
+            drawContent(canvas, b, p)
         }
         p.style = Paint.Style.FILL
         p.color = l.color.toInt()
-        b.layout.draw(canvas)
+        drawContent(canvas, b, p)
     }
 
     private fun strokePath(s: Stroke, w: Float, h: Float): Path {
@@ -308,7 +396,7 @@ object LayerRenderer {
     /** Watermark mode: one group layer so overlapping repeats fade together instead of stacking. */
     private fun drawTiledText(canvas: Canvas, l: TextLayer, width: Float, height: Float) {
         val b = block(l, width, height) ?: return
-        val h = b.layout.height.toFloat()
+        val h = b.height
         val short = min(width, height)
         // Pitch = block size + gap, so repeats do not collide at the default spacing.
         val gap = l.tileGap + max(b.width, h) / short
@@ -378,11 +466,9 @@ object LayerRenderer {
             val inner = canvas.save()
             when (layer) {
                 is TextLayer -> block(layer, width, height)?.let { b ->
-                    val h = b.layout.height.toFloat()
-                    canvas.translate(-b.width / 2f, -h / 2f)
-                    // Group alpha so overlapping shadow/stroke/fill fade together.
-                    val extra = b.pad + b.textSize
-                    canvas.saveLayerAlpha(-extra, -extra, b.width + extra, h + extra, alpha)
+                    canvas.translate(-b.width / 2f, -b.height / 2f)
+                    // Group alpha so overlapping bubble/glow/shadow/stroke/fill fade together.
+                    canvas.saveLayerAlpha(textBounds(layer, b), alpha)
                     drawText(canvas, layer, b)
                 }
                 is ImageLayer -> image(layer.source)?.let { bmp ->
@@ -414,7 +500,7 @@ object LayerRenderer {
 
     /** Half size (px) of the layer's own box in its rotated frame; null when a mask does not apply. */
     private fun maskHalfExtent(layer: Layer, width: Float, height: Float, image: (String) -> Bitmap?): Pair<Float, Float>? = when (layer) {
-        is TextLayer -> if (layer.tile) null else block(layer, width, height)?.let { (it.width / 2f + it.pad) to (it.layout.height / 2f + it.pad) }
+        is TextLayer -> if (layer.tile) null else block(layer, width, height)?.let { it.halfW to it.halfH }
         is ImageLayer -> image(layer.source)?.let { bmp ->
             val w = layer.scale * width
             (w / 2f) to (w * bmp.height / bmp.width / 2f)
@@ -469,7 +555,7 @@ object LayerRenderer {
         val fallback = LayerMath.Extent(l.scale * 0.5f, l.scale * 0.5f * width / height)
         return when (l) {
             is TextLayer -> block(l, width, height)?.let { b ->
-                LayerMath.Extent((b.width / 2f + b.pad) / width, (b.layout.height / 2f + b.pad) / height)
+                LayerMath.Extent(b.halfW / width, b.halfH / height)
             } ?: fallback
             is ImageLayer -> image(l.source)?.let { bmp ->
                 val w = l.scale * width
