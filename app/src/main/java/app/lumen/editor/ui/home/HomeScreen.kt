@@ -196,7 +196,7 @@ fun HomeScreen(
             columns = GridCells.Fixed(4),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.heightIn(max = 140.dp).padding(vertical = 8.dp),
+            modifier = Modifier.heightIn(max = 208.dp).padding(vertical = 8.dp),
         ) {
             items(HOME_TOOLS, key = { it.first }) { (tool, labelRes) ->
                 val label = stringResource(labelRes)
@@ -336,6 +336,8 @@ fun HomeScreen(
 private fun formatMb(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576.0)
 
 private val HOME_TOOLS: List<Pair<String, Int>> = listOf(
+    // Portrait tools first: face retouch, makeup, hair and body are the main features.
+    "Face" to R.string.home_tool_face, "Makeup" to R.string.home_tool_makeup, "Hair" to R.string.home_tool_hair, "Body" to R.string.home_tool_body,
     "Crop" to R.string.home_tool_crop, "Adjust" to R.string.home_tool_adjust, "Filter" to R.string.home_tool_filter, "Color" to R.string.home_tool_color,
     "Local" to R.string.home_tool_local, "Layers" to R.string.home_tool_layers, "Paint" to R.string.home_tool_paint, "Curves" to R.string.home_tool_curves,
 )

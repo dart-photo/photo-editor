@@ -6,6 +6,10 @@
     <string name="home_collage">Collage</string>
     <string name="home_batch">Batch edit</string>
     <string name="home_tools">Tools</string>
+    <string name="home_tool_face">Face</string>
+    <string name="home_tool_makeup">Makeup</string>
+    <string name="home_tool_hair">Hair</string>
+    <string name="home_tool_body">Body</string>
     <string name="home_tool_crop">Crop</string>
     <string name="home_tool_adjust">Adjust</string>
     <string name="home_tool_filter">Filters</string>

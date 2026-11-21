@@ -96,7 +96,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent {
             MaterialTheme(colorScheme = if (dark) DarkColors else LightColors) {
-                AppRoot(store)
+                // Text and icons without an explicit colour take onBackground, not Compose's default black (unreadable on dark).
+                androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+                    AppRoot(store)
+                }
             }
         }
     }

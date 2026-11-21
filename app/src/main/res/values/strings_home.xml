@@ -6,6 +6,10 @@
     <string name="home_collage">Ghép ảnh</string>
     <string name="home_batch">Sửa hàng loạt</string>
     <string name="home_tools">Công cụ</string>
+    <string name="home_tool_face">Khuôn mặt</string>
+    <string name="home_tool_makeup">Trang điểm</string>
+    <string name="home_tool_hair">Tóc</string>
+    <string name="home_tool_body">Dáng người</string>
     <string name="home_tool_crop">Cắt</string>
     <string name="home_tool_adjust">Chỉnh</string>
     <string name="home_tool_filter">Bộ lọc</string>

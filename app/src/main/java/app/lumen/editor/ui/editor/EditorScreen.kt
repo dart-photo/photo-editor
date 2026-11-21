@@ -116,9 +116,14 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 
 private enum class Tool(@StringRes val labelRes: Int) {
-    Crop(R.string.core_tool_crop), Adjust(R.string.core_tool_adjust), Curves(R.string.core_tool_curves), Color(R.string.core_tool_color), Selective(R.string.core_tool_selective),
-    Local(R.string.core_tool_local), Filter(R.string.core_tool_filter), Layers(R.string.core_tool_layers), Paint(R.string.core_tool_paint), Mosaic(R.string.core_tool_mosaic), Effect(R.string.core_tool_effect), Frame(R.string.core_tool_frame), Liquify(R.string.core_tool_liquify), Reshape(R.string.core_tool_reshape), Clone(R.string.core_tool_clone), Remove(R.string.rm_tool), FaceRestore(R.string.fr_tool),
-    LightFx(R.string.core_tool_lightfx), Lens(R.string.core_tool_lens), Stretch(R.string.core_tool_stretch), Region(R.string.core_tool_region), Cutout(R.string.core_tool_cutout), Bokeh(R.string.core_tool_bokeh), Face(R.string.core_tool_face), Makeup(R.string.core_tool_makeup), Hair(R.string.core_tool_hair), Body(R.string.core_tool_body),
+    // Portrait tools come right after the basics: they are the app's main features (Xingtu-style "Chân dung").
+    Crop(R.string.core_tool_crop), Adjust(R.string.core_tool_adjust), Filter(R.string.core_tool_filter),
+    Face(R.string.core_tool_face), Makeup(R.string.core_tool_makeup), Hair(R.string.core_tool_hair), Body(R.string.core_tool_body), FaceRestore(R.string.fr_tool),
+    Cutout(R.string.core_tool_cutout), Bokeh(R.string.core_tool_bokeh), Remove(R.string.rm_tool),
+    Curves(R.string.core_tool_curves), Color(R.string.core_tool_color), Selective(R.string.core_tool_selective), Local(R.string.core_tool_local),
+    Layers(R.string.core_tool_layers), Paint(R.string.core_tool_paint), Mosaic(R.string.core_tool_mosaic), Effect(R.string.core_tool_effect), Frame(R.string.core_tool_frame),
+    Liquify(R.string.core_tool_liquify), Reshape(R.string.core_tool_reshape), Clone(R.string.core_tool_clone),
+    LightFx(R.string.core_tool_lightfx), Lens(R.string.core_tool_lens), Stretch(R.string.core_tool_stretch), Region(R.string.core_tool_region),
 }
 
 private const val THUMB_SIDE = 360

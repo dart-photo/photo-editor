@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +77,10 @@ fun MakeupPanel(
 ) {
     val faces = vm.faces
     val busy = vm.faceBusy
+    // Opening the tool finds the faces right away (on the device); the button stays for a retry.
+    // Keyed on the photo: the tool can open before the photo has loaded (straight from Home).
+    val photoReady = vm.preview != null
+    LaunchedEffect(photoReady) { if (photoReady && state.face.dataId == null && vm.faces == null && !vm.faceBusy) vm.detectFaces() }
 
     Column(
         // Fixed height: the content changes with the group and the photo must not move under the finger.
@@ -131,7 +136,7 @@ fun MakeupPanel(
             }
         }
 
-        // Group picker.
+        // Group picker: 16 groups would fill the panel if wrapped, so this row scrolls sideways.
         ChipRow {
             MakeupGroup.entries.forEach { g ->
                 FilterChip(

@@ -4,6 +4,9 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import app.lumen.editor.R
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,6 +74,7 @@ private val SHAPE = listOf(
 )
 
 /** Face panel: detection, face picker, auto beauty, skin, eyes & teeth, reshape, cover faces. [selected] = face index. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (Int) -> Unit) {
     val faces = vm.faces
@@ -78,6 +82,10 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
     var group by rememberSaveable { mutableIntStateOf(0) }
     val findingDesc = stringResource(R.string.ta_face_searching)
     val spotsDesc = stringResource(R.string.ta_face_finding_spots)
+    // Opening the tool finds the faces right away (on the device); the button stays for a retry.
+    // Keyed on the photo: the tool can open before the photo has loaded (straight from Home).
+    val photoReady = vm.preview != null
+    LaunchedEffect(photoReady) { if (photoReady && state.face.dataId == null && vm.faces == null && !vm.faceBusy) vm.detectFaces() }
 
     Column(
         // Fixed height: the content changes with the detection state and the photo must not move under the finger.
@@ -131,9 +139,9 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
             }
         }
 
-        // Group picker.
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        // Group picker: wraps so every group is visible without scrolling sideways.
+        FlowRow(
+            Modifier.padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             GROUPS.forEachIndexed { i, label -> FilterChip(selected = group == i, onClick = { group = i }, label = { Text(stringResource(label)) }) }
