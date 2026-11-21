@@ -38,6 +38,26 @@ class ModelRunner(context: Context, private val store: ModelStore) {
         }
 
     /**
+     * Runs [model] on one float tensor fed to its FIRST input and returns its FIRST output flattened plus that output's shape.
+     * For exports whose tensor names are generated (PaddleOCR, DDColor); fp16 outputs come back as float.
+     */
+    suspend fun runFirst(model: String, input: FloatArray, shape: LongArray): Pair<FloatArray, LongArray> =
+        withContext(Dispatchers.Default) {
+            lock.withLock {
+                val s = sessionFor(model)
+                val inName = s.inputNames.first()
+                val outName = s.outputNames.first()
+                OnnxTensor.createTensor(env, FloatBuffer.wrap(input), shape).use { tensor ->
+                    s.run(mapOf(inName to tensor), setOf(outName)).use { result ->
+                        val out = result.get(outName).orElseThrow { IllegalStateException("no output $outName") } as OnnxTensor
+                        val buf = out.floatBuffer ?: throw IllegalStateException("output $outName is not float")
+                        FloatArray(buf.remaining()).also { buf.get(it) } to (out.info as ai.onnxruntime.TensorInfo).shape
+                    }
+                }
+            }
+        }
+
+    /**
      * Runs [model] with several float inputs (name -> data + shape) and returns the requested outputs flattened, row-major.
      * Used by MobileSAM, whose prompt decoder takes six tensors.
      */

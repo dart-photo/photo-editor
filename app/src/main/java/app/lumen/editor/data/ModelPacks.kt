@@ -71,7 +71,29 @@ object ModelPacks {
         "Apache-2.0 + NC (GFPGAN LICENSE)",
     )
 
-    val ALL = listOf(PORTRAIT, DEPTH, HAIR, POSE, SAM, INPAINT, FACE)
+    // PP-OCRv5 (PaddleOCR, Apache-2.0): text detection for "Xoá chữ" and Latin recognition for "Trích / Sửa chữ" (13 C3).
+    val TEXT = ModelPack(
+        "text",
+        listOf(ModelFile("ppocrv5_mobile_det.onnx", "a431985659dc921974177a95adcfbb90fd9e51989a5e04d70d0b75f597b6e61d", 4_826_518)),
+        "https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx/resolve/e6f4fa85f00e168c862bc462aebca69eef9b3d3d/inference.onnx",
+        "Apache-2.0",
+    )
+    val TEXT_READ = ModelPack(
+        "textread",
+        listOf(ModelFile("latin_ppocrv5_mobile_rec.onnx", "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498", 8_042_023)),
+        "https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx/resolve/89d3a50e2c27e2e7cceeab0e944c25c807d5db4f/inference.onnx",
+        "Apache-2.0",
+    )
+
+    // DDColor tiny (Kang et al., ICCV 2023, Apache-2.0), fp16 weights with float32 input / output (13 A5).
+    val COLOR = ModelPack(
+        "color",
+        listOf(ModelFile("ddcolor_tiny_fp16.onnx", "2653da00dc15e54a45e5200b61dbf82ee9ceaf56b02bb9b9657569ac775e82e6", 135_444_402)),
+        "https://huggingface.co/edgetools/ddcolor/resolve/4755ae9f1f7a35a9e7693b96c2a88f3432cb6ab0/ddcolor-tiny-fp16.onnx",
+        "Apache-2.0",
+    )
+
+    val ALL = listOf(PORTRAIT, DEPTH, HAIR, POSE, SAM, INPAINT, FACE, TEXT, TEXT_READ, COLOR)
 
     fun byId(id: String): ModelPack? = ALL.firstOrNull { it.id == id }
 

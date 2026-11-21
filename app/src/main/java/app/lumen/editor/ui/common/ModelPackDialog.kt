@@ -27,6 +27,9 @@ fun packNameRes(id: String): Int = when (id) {
     "pose" -> R.string.pack_name_pose
     "sam" -> R.string.pack_name_sam
     "face" -> R.string.pack_name_face
+    "text" -> R.string.pack_name_text
+    "textread" -> R.string.pack_name_textread
+    "color" -> R.string.pack_name_color
     else -> R.string.pack_name_inpaint
 }
 
@@ -38,6 +41,9 @@ fun packPurposeRes(id: String): Int = when (id) {
     "pose" -> R.string.pack_for_pose
     "sam" -> R.string.pack_for_sam
     "face" -> R.string.pack_for_face
+    "text" -> R.string.pack_for_text
+    "textread" -> R.string.pack_for_textread
+    "color" -> R.string.pack_for_color
     else -> R.string.pack_for_inpaint
 }
 

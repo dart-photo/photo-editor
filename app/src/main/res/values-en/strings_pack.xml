@@ -45,4 +45,10 @@
     <string name="pack_group_collapse">Hide models</string>
     <string name="pack_download_short">Download</string>
     <string name="pack_cancel_short">Cancel</string>
+    <string name="pack_name_text">Text finder (PP-OCRv5)</string>
+    <string name="pack_name_textread">Latin text reader (PP-OCRv5)</string>
+    <string name="pack_name_color">Colourise (DDColor)</string>
+    <string name="pack_for_text">Finds text lines and watermarks in the photo so they can be removed.</string>
+    <string name="pack_for_textread">Reads text so you can copy or replace it. Latin script only: Vietnamese tone marks (ạ, ả, ế…) are not recognised.</string>
+    <string name="pack_for_color">Natural colours for black-and-white photos. Large file, takes a few seconds.</string>
 </resources>

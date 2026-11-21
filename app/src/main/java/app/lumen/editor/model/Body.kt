@@ -24,4 +24,6 @@ data class BodyState(
     val legsLong: Float = 0f,
     val height: Float = 0f,
     val protect: Boolean = true,
+    /** Chân thẳng (13 B13), 0..1: knees pulled toward the hip–ankle line. */
+    val legsStraight: Float = 0f,
 )

@@ -45,4 +45,10 @@
     <string name="pack_group_collapse">Thu gọn danh sách model</string>
     <string name="pack_download_short">Tải về</string>
     <string name="pack_cancel_short">Huỷ</string>
+    <string name="pack_name_text">Tìm chữ (PP-OCRv5)</string>
+    <string name="pack_name_textread">Đọc chữ Latin (PP-OCRv5)</string>
+    <string name="pack_name_color">Tô màu ảnh (DDColor)</string>
+    <string name="pack_for_text">Tìm các dòng chữ, watermark trong ảnh để xoá.</string>
+    <string name="pack_for_textread">Đọc chữ để trích hoặc sửa chữ. Chỉ chữ Latin: chữ tiếng Việt có dấu thanh (ạ, ả, ế…) đọc sai.</string>
+    <string name="pack_for_color">Tô màu tự nhiên cho ảnh đen trắng. File lớn, chạy vài giây.</string>
 </resources>

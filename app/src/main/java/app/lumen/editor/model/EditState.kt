@@ -37,10 +37,20 @@ data class EditState(
     val restore: RestoreState = RestoreState(),
     /** AI flash (13 A3); off until the person / depth masks exist. */
     val flash: FlashState = FlashState(),
+    /** Colourised black-and-white photo (13 A5); off until DDColor has run. */
+    val colorize: ColorizeState = ColorizeState(),
 ) {
     /** Same geometry, no colour work: used for "hold to compare". */
     fun original(): EditState = EditState(crop = crop)
 }
+
+/**
+ * Colourise (13 A5): [mapId] = PatchStore id of the 512 × 512 ab map DDColor predicted (R = a + 128, G = b + 128, OpenCV
+ * float Lab), recombined with every pixel's own L at preview and export resolution; [strength] 0..1 blends from the
+ * photo's own colour to the predicted colour.
+ */
+@Serializable
+data class ColorizeState(val mapId: String? = null, val strength: Float = 1f)
 
 /**
  * Geometry. The crop rectangle is normalised (0..1) in the *rotated canvas*:
