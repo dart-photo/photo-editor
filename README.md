@@ -1,128 +1,182 @@
-# Lumen: app chỉnh và ghép ảnh offline (MVP)
+# Lumen
 
-Kotlin + Jetpack Compose, engine OpenGL ES 3.0. App chỉ xin một quyền `INTERNET`, dùng **duy nhất** để tải gói model AI khi bạn cần (link cố định, kiểm SHA-256). Ảnh được xử lý trên máy: vào qua Photo Picker của hệ thống, ra qua MediaStore, không gửi đi đâu.
+App chỉnh ảnh, làm đẹp chân dung và ghép ảnh cho Android. Phiên bản **0.1.1** (versionCode 2).
 
-Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research.md). Toàn bộ code, shader, bộ lọc và layout đều viết mới.
+- **Xử lý ngay trên máy:** ảnh vào qua Photo Picker của hệ thống, ra qua MediaStore, không gửi đi đâu.
+- **Quyền mạng:** app chỉ xin quyền `INTERNET`, và chỉ dùng để tải gói model AI khi bạn cần (link cố định, kiểm SHA-256 trước khi cài). Không quảng cáo, không thu thập dữ liệu, không giới hạn hay trả phí.
+- **Viết mới hoàn toàn:** thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research.md); toàn bộ code, shader, bộ lọc, model và layout đều viết mới hoặc lấy từ nguồn mở có giấy phép rõ ràng (xem [Giấy phép](#giấy-phép-và-nguồn)).
 
-## Tính năng MVP
-- **Chỉnh ảnh**
-  - Cắt ảnh: tỉ lệ tự do, Gốc, 1:1, 4:5, 3:4, 9:16, 16:9.
-  - Xoay 90°, lật ngang, lật dọc, chỉnh thẳng ±45° (tự cắt bỏ phần viền đen).
-  - 20 thanh chỉnh chia 4 nhóm:
-    - Ánh sáng: phơi sáng, độ sáng, ánh sáng, tương phản, vùng sáng, vùng tối, trắng, đen.
-    - Màu: nhiệt độ, sắc thái, độ rực, bão hoà.
-    - Chi tiết: kết cấu, rõ nét, cấu trúc, làm nét, khử sương.
-    - Hiệu ứng: phai màu, hạt, viền tối.
-  - Đường cong màu RGB/R/G/B: chạm để thêm điểm, giữ lâu hoặc chạm đúp để xoá.
-  - HSL theo 8 dải màu; tách tông (màu riêng cho vùng tối và vùng sáng, có cân bằng).
-  - 9 bộ lọc tự định nghĩa, mỗi bộ được nướng thành 3D LUT 33³, có thanh cường độ.
-  - Bộ lọc: nhóm Tất cả / Yêu thích (giữ lâu để đánh dấu ★) / Của tôi (nhập LUT `.cube`, tối đa 65³ và 20 MB) / Công thức (lưu tổ hợp chỉnh hiện tại thành preset, chạm để áp lại).
-  - Màu chọn lọc: ống hút chọn một màu trên ảnh, rồi dịch màu / bão hoà / độ sáng chỉ cho dải màu đó.
-  - Chỉnh cục bộ: tối đa 8 điểm trên ảnh, mỗi điểm có bán kính và phơi sáng / tương phản / bão hoà / nhiệt độ riêng; điểm bám theo ảnh khi cắt hoặc xoay.
-  - Chữ & ảnh: thêm layer chữ (font, đậm/nghiêng, căn lề, màu, viền, bóng, nền, độ trong) và layer ảnh; kéo để dời, chụm hai ngón để phóng/xoay; lên trên / xuống dưới / nhân bản / xoá. Layer được vẽ lên ảnh xuất.
-  - Giữ tay trên ảnh để so sánh với ảnh gốc.
-- **Thêm từ đợt 2–3:** màu chọn lọc, chỉnh cục bộ theo điểm, nhập LUT `.cube`, bộ lọc yêu thích và công thức, layer chữ/ảnh, cọ vẽ (nét, neon, nét đứt, tẩy), phối cảnh, viền tối có hình dạng, nút "Tự động", ghép dài và ghép tự do, quản lý nháp, màn Cài đặt, lưới công cụ ở trang chủ. Chi tiết và phần đã thử: `../spec/STATUS.md`.
-- **Thêm từ đợt 4–6:** hình khối và 12 sticker vector, chế độ hoà trộn và mask cho layer, watermark lặp, cọ che (ô vuông / mờ), chép / dán chỉnh sửa, 7 hiệu ứng nghệ thuật, khung cho ảnh đơn, kiểu chữ mẫu, mẫu bố cục ghép của người dùng, hoá lỏng, chỉnh dáng theo vùng elip, sao chép / vá, sửa hàng loạt nhiều ảnh.
-- **Thêm từ đợt 7:** hiệu ứng sáng (tia sáng, ánh sáng không khí, điểm sáng, rò sáng), sửa méo ống kính, kéo dài một dải, khung "Gương" / "Kéo biên" và cỡ canvas mẫu, histogram, gợi ý lần đầu, ô ghép đa giác.
-- **Thêm từ đợt 8 (hết P1):** mask cục bộ (vùng tròn, tuyến tính, cọ với 8 thanh chỉnh riêng), bánh xe màu ba vùng, nhãn trợ năng và vùng chạm 48 dp.
-- **Thêm từ đợt 9 (P2):** tách nền trên máy (U²-Netp cho chủ thể, MODNet cho chân dung, qua ONNX Runtime), tinh chỉnh mask, thay nền (trong suốt / màu / chuyển màu / làm mờ), viền và bóng chủ thể, xuất PNG trong suốt, "Thành sticker". Model và giấy phép: `app/src/main/assets/models/MODELS.md`. App vẫn không yêu cầu quyền nào (đã gỡ quyền mạng và telemetry mà ONNX Runtime tự thêm). Chỉ build cho `arm64-v8a`.
-- **Thêm từ đợt 10 (P2):** xoá phông trên máy: DSLR (độ sâu Depth Anything V2 Small, Apache-2.0, fp16, + mask chủ thể) hoặc cổ điển (chỉ mask), chạm để đổi điểm nét, vùng nét, mềm viền, 7 kiểu đốm sáng (điểm sáng nhỏ được vẽ thành đốm có hình), lấp nền sau chủ thể để không có quầng, cọ giữ nét / làm mờ. APK release ~120 MB.
-- **Thêm từ đợt 11 (P2):** pipeline khuôn mặt (MediaPipe Tasks Vision 1.2.2 + Face Landmarker, Apache-2.0): làm đẹp tự động, làm mịn / đều màu / tông da, sáng mắt, quầng thâm, trắng răng, chỉnh dáng mặt (8 thanh), chọn mặt, áp cho tất cả, che mặt. Thống kê sử dụng mà MediaPipe định gửi qua Google Datatransport đã bị vô hiệu hoá trong manifest. APK release ~142 MB.
-- **Thêm từ đợt 12 (P2):** trang điểm theo từng mặt: 6 bộ trang điểm, nền, son (lì / bóng / nhũ / ombré), má hồng, tạo khối, bắt sáng, lông mày, phấn mắt, kẻ mắt, mi, mí đôi, bọng mắt cười, đèn mắt, lens, nốt ruồi / tàn nhang; cọ trang điểm (màu, bắt sáng, tạo khối, tẩy, hạt nhũ). Không cần tải thêm model.
-- **Thêm từ đợt 13 (P2):** tóc: tách tóc trên máy (MediaPipe Multiclass Selfie Segmentation, Apache-2.0, 16,4 MB), đổi màu tóc (một màu / chuyển màu chân → ngọn / cầu vồng), bóng tóc, cọ thêm / bớt tóc, thanh "Chân tóc".
-- **Thêm từ đợt 14 (P2):** dáng người tự động (MediaPipe Pose Landmarker full, Apache-2.0, 9,4 MB): thon người, eo, chân, tay, ngực, hông, vai, cổ cao, đầu nhỏ theo khung xương, bảo vệ nền theo mask người; chân dài / cao lên qua dải kéo dài. APK release ~168 MB.
-- **Thêm từ đợt 15 (P2, không cần model):** xoá mụn / nốt ruồi tự động (thành nét vá, hoàn tác được), rãnh cười, nếp quanh miệng, nếp nhăn, kết cấu da, 6 preset da, cọ che khuyết điểm.
-- **Thêm từ đợt 16:** tách nền "Tự động" theo khuôn mặt, cọ nhanh, làm mượt biên, tinh chỉnh tóc, 6 kiểu viền + viền thứ hai, bóng lệch / mềm / đổi màu, "Thêm ảnh tách nền".
-- **Thêm từ đợt 17:** xếp chồng tối đa 5 bộ lọc, cọ gỡ bộ lọc, giữ ảnh gốc cho chủ thể / nền, thanh bộ lọc trong từng vùng.
-- **Thêm từ đợt 18:** giao diện tiếng Anh (theo hệ thống hoặc chọn trong Cài đặt) và giao diện sáng.
-- **Thêm từ đợt 19 (P2):** chạm chọn vật trong công cụ Tách nền (MobileSAM, Apache-2.0, ~45 MB): chạm để chọn, chạm "Bớt" để bỏ bớt.
-- **Thêm từ đợt 20:** model lớn thành gói nhập ngoài (APK release ~67 MB; app vẫn không có quyền mạng — tải trong trình duyệt rồi chọn file, app kiểm SHA-256), xoá vật thể bằng MI-GAN (MIT, 28 MB).
-- **Thêm từ đợt 21:** siêu nét AI ×2 / ×4 khi lưu ảnh (Real-ESRGAN General x4v3, BSD-3-Clause, 5 MB, đóng gói sẵn).
-- **Thêm từ đợt 22:** công cụ "Nét mặt AI" phục hồi khuôn mặt mờ (GFPGAN v1.4, gói nhập 325 MB), có thanh mức độ.
-- **Nhóm công cụ và preset:** thanh công cụ hai tầng (Preset · Chân dung · Chỉnh · Bộ lọc · Tách & xoá · Chữ & vẽ · Biến dạng). Công cụ Preset: "Tự động" chọn và tinh chỉnh preset hợp với ảnh (có mặt, ảnh tối, phong cảnh…), 8 preset có sẵn, lưu preset từ ảnh đang sửa (màu, bộ lọc, hiệu ứng, làm đẹp + trang điểm khuôn mặt), chia sẻ file `.lumenpreset` qua Zalo / Drive… và nhận lại bằng cách mở file. Tab "Công thức" cũ trong Bộ lọc gộp vào đây.
-- **Ghép tách nền và icon:** trang chủ có "Ghép tách nền" (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền, kéo / phóng / xoay ở Chữ & ảnh); "Ghép ảnh" cũ đổi tên thành "Bố cục". Trong Tách nền: Nền → **Ảnh** (thay nền bằng ảnh khác, phóng 1–4×, dịch ngang / dọc; ảnh nền nằm trong nháp), nút "Thêm ảnh tách nền" luôn hiện. Icon cho nhóm, công cụ và ô trang chủ: Material Icons (`material-icons-extended` 1.7.8, Apache-2.0, có sẵn trong app, không tải lúc chạy).
-- **Ảnh demo và clipboard:** bộ lọc, hiệu ứng và preset có ảnh demo: app tự dựng bằng chính engine trên một ảnh vẹt CC0 gói kèm (`res/drawable-nodpi/demo_macaw.jpg`, 256 px, 26 KB; "Ara ararauna portrait Rhodes" của Jebulon, Wikimedia Commons, CC0), nên demo luôn đúng với hiệu ứng thật. Tách nền: nhấn giữ lên ảnh để copy chủ thể (PNG nền trong suốt) vào clipboard; nút "Dán từ clipboard" tách nền ảnh đã copy và ghép vào ảnh đang sửa.
-- **Tự tải model:** gói model tự tải từ link chính thức đã ghim phiên bản (có thanh tiến độ, huỷ, kiểm SHA-256), thay cho tải bằng trình duyệt rồi nhập file. CI hằng tuần (`.github/workflows/model-packs.yml`) kiểm tra link còn đúng file và báo khi có model mới (mở issue).
-- **Giao diện theo logo:** màu tím / cyan / hồng của logo cho cả chế độ sáng và tối (`ui/theme/LumenTheme.kt`); logo trong app đổi theo chế độ (`logo-light.png` khi sáng, `logo.png` khi tối); icon launcher cố định là bản tối.
-- **Ghép ảnh** 2–9 ảnh
-  - Khoảng 35 layout dạng cây chia ô; kéo chấm tròn để đổi kích thước ô.
-  - Kéo/chụm để chỉnh ảnh trong ô.
-  - Đổi tỉ lệ khung, khoảng cách, bo góc, màu nền.
-  - Thay ảnh; giữ lâu một ô rồi kéo sang ô khác để đổi chỗ; xoay 90° và lật từng ô.
-  - "Gợi ý" sắp lại danh sách bố cục theo tỉ lệ các ảnh đã chọn.
-  - Chế độ nối dọc / nối ngang: ghép ảnh thành dải dài, mỗi ảnh giữ nguyên tỉ lệ; cạnh ngang tối đa 4000 px, cạnh dài tối đa 30.000 px.
-- **Không phá huỷ ảnh gốc**
-  - Mọi chỉnh sửa là dữ liệu JSON (`EditState` / `CollageState`).
-  - Undo/redo; tự lưu nháp sau mỗi bước.
-  - Màn hình chính có danh sách nháp, tổng dung lượng và nút "Dọn bộ nhớ" (xoá ảnh nguồn không còn nháp nào dùng).
-  - Giữ lâu để chọn nhiều nháp: nhân bản (khi chọn 1) hoặc xoá.
-  - Nháp hỏng không bị xoá mà được đổi tên thành `.json.bad` và báo trên màn hình chính.
-- **Xuất ảnh**
-  - Hộp thoại lưu: định dạng JPEG / PNG / WebP, chất lượng 70–100, kích thước cạnh dài (ảnh chỉnh: gốc / 4096 / 2048 / 1080; ảnh ghép: 2000 / 3000 / 4000 / 6000). Lưu vào `Ảnh/Lumen`.
-  - Ảnh chỉnh: render lại ở độ phân giải gốc, tối đa `GL_MAX_TEXTURE_SIZE` và không quá 8192 px.
+Kotlin + Jetpack Compose (Material 3), engine OpenGL ES 3.0, ONNX Runtime và MediaPipe cho AI. minSdk 29, chỉ build `arm64-v8a`.
 
-## Cấu trúc
+## Tính năng
+
+### Trang chủ
+- **Chỉnh ảnh**, **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Bố cục** (ghép nhiều ảnh), **Sửa hàng loạt** (áp một preset cho nhiều ảnh).
+- Lưới lối tắt có icon: Khuôn mặt, Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong.
+- **Bản nháp:**
+  - Mọi chỉnh sửa tự lưu.
+  - Giữ lâu để chọn nhiều: nhân bản, xoá.
+  - "Dọn bộ nhớ" xoá các ảnh nguồn không còn nháp nào dùng.
+  - Nháp hỏng được giữ lại dưới tên `.json.bad` và báo trên trang chủ.
+
+### Màn sửa ảnh
+Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các **công cụ** của nhóm đang chọn, đều có icon. Giữ tay trên ảnh để so với ảnh gốc. Có undo/redo, chép / dán chỉnh sửa sang ảnh khác, histogram.
+
+**Preset**
+- **Tự động:** phân tích ảnh trên máy (có mặt không, sáng hay tối, có phải phong cảnh), chọn preset hợp rồi chỉnh thêm độ sáng cho đúng ảnh.
+- **8 preset có sẵn:** Chân dung tự nhiên, Da sáng, Trong trẻo, Phong cảnh, Đêm, Phim, Cổ điển, Đen trắng.
+- **Lưu preset:** lưu màu, đường cong, bộ lọc, hiệu ứng, cùng phần làm đẹp và trang điểm khuôn mặt. Phần mặt sẽ áp cho mọi khuôn mặt ở ảnh sau.
+- **Chia sẻ:** giữ lâu một preset để gửi file `.lumenpreset` qua Zalo, Messenger, Drive…; người nhận mở file là Lumen hỏi "Thêm preset?". Có cả nút "Nhập từ file".
+- Mỗi preset có ảnh demo.
+
+**Chân dung**
+- **Khuôn mặt:** mở công cụ là app tự nhận diện mặt; nhiều mặt thì chọn từng mặt hoặc "Áp cho tất cả".
+  - Tự động: một thanh làm đẹp.
+  - Da: làm mịn, đều màu, tông da, kết cấu, 6 preset da.
+  - Mụn & nếp: xoá mụn / nốt ruồi tự động, rãnh cười, nếp quanh miệng, nếp nhăn, cọ che khuyết điểm.
+  - Mắt & răng: sáng mắt, quầng thâm, trắng răng.
+  - Dáng mặt: thon mặt, xương hàm, cằm, trán, mắt to, khoảng cách mắt, mũi, miệng, chân tóc.
+  - Che mặt.
+- **Trang điểm** theo từng mặt:
+  - 6 bộ trang điểm có sẵn.
+  - Từng món: nền, son (lì / bóng / nhũ / ombré), má hồng, tạo khối, bắt sáng, lông mày, phấn mắt, kẻ mắt, mi, mí đôi, bọng mắt cười, đèn mắt, lens, nốt ruồi / tàn nhang.
+  - Cọ trang điểm.
+- **Tóc:** tách tóc tự động; đổi màu (một màu / chuyển màu chân → ngọn / cầu vồng), bóng tóc, cọ thêm / bớt tóc.
+- **Dáng người:** nhận diện khung xương; thon người, eo, chân, tay, ngực, hông, vai, cổ, đầu nhỏ, chân dài / cao lên. Nền quanh người được giữ không cong.
+- **Nét mặt AI:** phục hồi khuôn mặt mờ hoặc ảnh cũ (GFPGAN), có thanh mức độ.
+
+**Chỉnh**
+- **Cắt:** tỉ lệ tự do / Gốc / 1:1 / 4:5 / 3:4 / 9:16 / 16:9; xoay 90°, lật, chỉnh thẳng ±45°, phối cảnh ngang / dọc.
+- **Chỉnh:** 20 thanh chia 4 nhóm, có nút "Tự động".
+  - Ánh sáng: phơi sáng, độ sáng, ánh sáng, tương phản, vùng sáng, vùng tối, trắng, đen.
+  - Màu: nhiệt độ, sắc thái, độ rực, bão hoà.
+  - Chi tiết: kết cấu, rõ nét, cấu trúc, làm nét, khử sương.
+  - Hiệu ứng: phai màu, hạt, viền tối có hình dạng.
+- **Đường cong** RGB / R / G / B.
+- **Màu:** HSL 8 dải, tách tông, bánh xe màu ba vùng.
+- **Màu chọn lọc:** ống hút chọn một màu trên ảnh rồi chỉnh riêng dải màu đó.
+- **Cục bộ:** tối đa 8 điểm chỉnh riêng, bám theo ảnh khi cắt hoặc xoay.
+
+**Bộ lọc**
+- **Bộ lọc:** 8 bộ lọc tự viết (mỗi bộ là LUT 33³), nhập LUT `.cube` của bạn, Yêu thích, xếp chồng tối đa 5 bộ lọc, cọ gỡ bộ lọc, giữ ảnh gốc cho chủ thể hoặc nền. Mỗi bộ lọc có ảnh demo.
+- **Hiệu ứng:** 7 hiệu ứng nghệ thuật: hai màu, chấm in, nhiễu sóng, áp phích, phác thảo, điểm ảnh, đối xứng. Mỗi hiệu ứng có ảnh demo.
+- **Hiệu ứng sáng:** tia sáng, ánh sáng không khí, điểm sáng, rò sáng.
+- **Ống kính:** sửa méo.
+- **Khung:** tỉ lệ, lề, bo góc, nền màu / chuyển màu / ảnh mờ, bóng, khung "Gương" / "Kéo biên".
+- **Vùng:** mask cục bộ hình tròn, tuyến tính hoặc cọ, mỗi vùng có 8 thanh chỉnh và bộ lọc riêng.
+
+**Tách & xoá**
+- **Tách nền:**
+  - Cách tách: Tự động (theo khuôn mặt), Chủ thể, Chân dung, Chạm chọn (chạm vào vật để chọn hoặc bỏ bớt).
+  - Tinh chỉnh: cọ thêm / bớt / cọ nhanh, đảo vùng, mềm biên, nở / co, làm mượt biên, tinh chỉnh tóc.
+  - Nền: giữ nguyên / **ảnh khác** (phóng 1–4×, dịch ngang / dọc) / trong suốt / màu / chuyển màu / làm mờ.
+  - Viền (6 kiểu + viền thứ hai) và bóng (lệch, mềm, đổi màu).
+  - "Thành sticker" và "Thêm ảnh tách nền" (tách người từ ảnh khác rồi ghép vào).
+  - **Clipboard:** nhấn giữ lên ảnh để copy chủ thể (PNG nền trong suốt) vào clipboard; nút "Dán từ clipboard" tách nền ảnh vừa copy rồi ghép vào.
+- **Xoá phông:** kiểu DSLR (theo độ sâu ảnh) hoặc cổ điển; chạm để đổi điểm nét, 7 kiểu đốm sáng, cọ giữ nét / làm mờ.
+- **Xoá vật thể:** tô lên vật, AI lấp lại vùng trống cho liền với nền.
+- **Sao chép / vá.**
+
+**Chữ & vẽ**
+- **Chữ & ảnh:**
+  - Layer chữ: font, kiểu chữ mẫu, viền, bóng, nền.
+  - Layer ảnh, hình khối, 12 sticker vector và sticker của bạn.
+  - 7 chế độ hoà trộn, mask cho layer, watermark lặp.
+  - Kéo để dời, chụm để phóng / xoay.
+- **Vẽ:** nét thường, neon, nét đứt, tẩy.
+- **Che:** cọ ô vuông hoặc làm mờ.
+
+**Biến dạng:** hoá lỏng, chỉnh dáng theo vùng elip, kéo dài một dải.
+
+### Bố cục (ghép nhiều ảnh)
+- **Lưới:** 2–9 ảnh, khoảng 35 bố cục dạng cây chia ô cộng ô đa giác. Kéo để đổi cỡ ô, đổi chỗ ảnh, xoay / lật từng ô. Nút "Gợi ý" xếp bố cục theo tỉ lệ các ảnh. Lưu được mẫu bố cục của bạn.
+- **Ghép dài:** nối dọc / nối ngang, kiểu phụ đề phim.
+- **Tự do:** ảnh nghiêng, viền trắng, bóng đổ.
+
+### Lưu ảnh
+- **Định dạng:** JPEG / PNG / WebP, chất lượng 70–100, kích thước cạnh dài (gốc / 4096 / 2048 / 1080). Ảnh lưu vào `Ảnh/Lumen`.
+- **Chất lượng:** ảnh được render lại ở độ phân giải gốc (tối đa 8192 px). Xem trước và ảnh xuất dùng chung một shader, nên giống hệt nhau.
+- **Siêu nét AI ×2 / ×4** khi lưu (Real-ESRGAN, chạy theo ô); ảnh ra tối đa 4096 px cạnh dài.
+- Nền trong suốt được giữ khi lưu PNG / WebP.
+
+### Cài đặt
+- **Ngôn ngữ:** Tiếng Việt / English / theo hệ thống.
+- **Giao diện:** sáng / tối / theo hệ thống. Màu lấy theo logo, logo trong app đổi theo giao diện.
+- **Lưu ảnh:** định dạng, chất lượng và kích thước mặc định.
+- **Bộ nhớ:** dung lượng bản nháp, dọn bộ nhớ.
+- **Model AI:** trạng thái từng gói, Tải về / Huỷ / Xoá, "Xoá tất cả model đã tải".
+
+## Model AI
+Model nhỏ nằm sẵn trong app. Model lớn tự tải **khi bạn dùng tính năng lần đầu** (hoặc bấm Tải về trong Cài đặt): có thanh tiến độ và nút huỷ, chỉ cài khi SHA-256 khớp, sau đó chạy hoàn toàn trên máy. Mỗi gói xoá được để dọn bộ nhớ; dùng lại tính năng thì app hỏi tải lại.
+
+| Model | Dùng cho | Cỡ | Giấy phép | Cách có |
+|---|---|---|---|---|
+| U²-Netp | tách chủ thể | 4,6 MB | Apache-2.0 | có sẵn |
+| MediaPipe Face Landmarker | khuôn mặt, trang điểm | 3,6 MB | Apache-2.0 | có sẵn |
+| Real-ESRGAN General x4v3 | siêu nét khi lưu | 5 MB | BSD-3-Clause | có sẵn |
+| MODNet | tách nền chân dung | 25 MB | Apache-2.0 | tải khi cần |
+| Depth Anything V2 Small | xoá phông DSLR | 47 MB | Apache-2.0 | tải khi cần |
+| MediaPipe Multiclass Selfie | tóc | 16 MB | Apache-2.0 | tải khi cần |
+| MediaPipe Pose Landmarker full | dáng người | 9 MB | Apache-2.0 | tải khi cần |
+| MobileSAM | chạm chọn | 43 MB | Apache-2.0 | tải khi cần |
+| MI-GAN | xoá vật thể | 27 MB | MIT | tải khi cần |
+| GFPGAN v1.4 | nét mặt AI | 325 MB | Apache-2.0 + phần phi thương mại | tải khi cần |
+
+Nguồn, SHA-256 và giấy phép chi tiết của từng file nằm trong [`app/src/main/assets/models/MODELS.md`](app/src/main/assets/models/MODELS.md). Link tải ghim theo commit Hugging Face hoặc thư mục phiên bản MediaPipe (riêng dáng người phải theo `latest`) trong `data/ModelPacks.kt`.
+
+CI hằng tuần ([`.github/workflows/model-packs.yml`](.github/workflows/model-packs.yml), script `scripts/check-model-packs.py`) làm hai việc. Nó kiểm tra từng link còn trả về đúng file; nếu không, lượt chạy báo đỏ. Nó cũng kiểm tra nguồn có model mới hơn không; nếu có, CI mở một issue. Cập nhật model vẫn làm tay: kiểm tra đầu vào / đầu ra, thử trên máy, rồi đổi URL, SHA và cỡ file.
+
+## Cấu trúc mã
 ```
 app/src/main/java/app/lumen/editor/
-  model/     EditState (+ SelectiveColor, LocalPoint), Layers (TextLayer, ImageLayer), CollageState, History
-  data/      DraftStore (nháp, nhân bản, dọn ảnh mồ côi), ImageIO, CubeLut + LutStore (LUT người dùng),
-             PresetStore (công thức + yêu thích)
-  engine/    Shaders (1 pass "develop"), EditRenderer, PreviewView, Curves, Looks, Geometry
-             (+ ánh xạ toạ độ ảnh ra ↔ ảnh nguồn), LocalMath, LayerMath, LayerRenderer (vẽ layer lên ảnh)
-  collage/   CollageLayout, CollageTemplates, CollageRenderer, StitchLayout (nối dọc/ngang), TemplateRanking
-  ui/        home/, editor/ (EditorScreen, CropOverlay, CurveEditor, tools/: một file cho mỗi tab công cụ), collage/
+  model/     EditState và các phần (cắt, chỉnh, bộ lọc, mặt, trang điểm, tóc, dáng, tách nền, xoá vật thể…), Layers, Collage, History
+  data/      DraftStore, ImageIO, PresetStore + Presets (preset có sẵn, tự động), LUT, mask, mặt, patch,
+             ModelPacks + ModelStore + ModelDownloader (gói model), SettingsStore
+  engine/    Shaders (1 pass "develop"), EditRenderer, PreviewView, bộ lọc, mặt, trang điểm, tóc, dáng, xoá phông,
+             tách nền, BackgroundPlate (nền bằng ảnh), layer, khung…
+  engine/ai/ ModelRunner (ONNX Runtime), nhận diện mặt / tóc / dáng, tách nền, MobileSAM, độ sâu, siêu nét, phục hồi mặt
+  collage/   bố cục lưới / đa giác / tự do / nối dài, gợi ý bố cục
+  ui/        home, editor (+ tools/: một file cho mỗi công cụ, ToolIcons, DemoThumbs), collage, batch, settings,
+             common (dialog lưu ảnh, gói model, chia sẻ preset), i18n, theme (màu theo logo, logo sáng / tối)
 ```
 
 Thứ tự xử lý trong shader:
 
-> hình học → khử sương → kết cấu / rõ nét / cấu trúc → làm nét → phơi sáng & cân bằng trắng (không gian tuyến tính) → mức đen/trắng → độ sáng → ánh sáng → tương phản → vùng tối/sáng → chỉnh cục bộ theo điểm → HSL → màu chọn lọc → độ rực/bão hoà → tách tông → đường cong → bộ lọc → phai màu → hạt → viền tối
+> hình học → khử sương → kết cấu / rõ nét / cấu trúc → làm nét → phơi sáng & cân bằng trắng (không gian tuyến tính) → mức đen/trắng → độ sáng → ánh sáng → tương phản → vùng tối/sáng → chỉnh cục bộ → HSL → màu chọn lọc → độ rực/bão hoà → tách tông → đường cong → bộ lọc → phai màu → hạt → viền tối
 
-Layer chữ/ảnh không đi qua shader: chúng được vẽ bằng `android.graphics.Canvas` lên ảnh đã render (xem trước, ảnh bìa và ảnh xuất dùng chung `LayerRenderer`).
-
-Kết cấu, rõ nét, cấu trúc và khử sương cần ảnh đã làm mờ. Shader lấy ảnh mờ từ các mức mipmap của ảnh nguồn, chọn mức theo tỉ lệ cạnh ngắn, nên không cần pass riêng và kết quả xem trước giống khi xuất. Đổi lại, ở mức mạnh có thể thấy quầng quanh biên tương phản cao.
-
-Xem trước và xuất ảnh dùng chung một shader, nên ảnh lưu ra giống hệt những gì thấy trên màn hình.
+Layer chữ / ảnh và ảnh nền thay thế không đi qua shader: chúng được vẽ bằng `android.graphics.Canvas` lên ảnh đã render. Xem trước, ảnh bìa và ảnh xuất dùng chung cách vẽ này.
 
 ## Build
-Yêu cầu: Android Studio (bản hỗ trợ AGP 9.5), JDK 17 trở lên, và Android SDK Platform 37.
-
-1. Mở thư mục `lumen/` bằng Android Studio. Lần đầu nó sẽ tải Gradle 9.9.1 theo `gradle/wrapper/gradle-wrapper.properties` cùng các thư viện; sau bước này app không cần mạng nữa.
-2. Bật USB debugging trên điện thoại, chọn cấu hình `app`, rồi bấm Run.
-3. Bản release cho máy cá nhân được ký bằng debug key: `Build › Generate APK` (release).
-
-### Build và test bằng dòng lệnh
-`scripts/gradle.sh` đã đặt sẵn JDK, SDK và truststore (xem lý do bên dưới):
+Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK Platform 37. Phiên bản thư viện: Gradle 9.9.1 · AGP 9.5.1 · Kotlin 2.4.21 · Compose BOM 2026.09.00 · minSdk 29 · target / compileSdk 37.
 
 ```bash
-scripts/gradle.sh testDebugUnitTest lintDebug assembleDebug assembleRelease
+./gradlew testDebugUnitTest lintDebug assembleRelease
 ```
 
-Unit test (JUnit 4, chạy trên JVM, không cần máy ảo) nằm trong `app/src/test/`.
+- **Bản release** (`app-release.apk`, khoảng 72 MB): ký bằng khoá riêng nếu `~/.gradle/gradle.properties` có `LUMEN_STORE_FILE`, `LUMEN_STORE_PASSWORD`, `LUMEN_KEY_ALIAS`, `LUMEN_KEY_PASSWORD`. Mật khẩu không bao giờ nằm trong repo. Không có khoá thì app ký bằng khoá debug.
+- **Bản debug** (`app.lumen.editor.debug`, tên "Lumen debug"): cài song song với bản release. Bản này tin thêm CA người dùng cài trên máy, để thử tải model sau proxy kiểm tra HTTPS. Bản release chỉ tin CA hệ thống.
+- **Unit test** (JUnit 4, chạy trên JVM) nằm trong `app/src/test/`.
 
-Hoặc gọi Gradle trực tiếp:
-Android SDK nằm ở `~/Library/Android/sdk` (platform `android-37.0`, build-tools 37.0.0, platform-tools), đường dẫn ghi trong `local.properties`.
+**Trên máy dev này:**
+- Android SDK nằm ở `~/Library/Android/sdk`; JDK temurin-25 cài qua asdf.
+- Mạng đi qua Cloudflare Zero Trust của công ty, nên Java cần CA của nó. `~/.gradle/gradle.properties` trỏ `systemProp.javax.net.ssl.trustStore` tới `~/.gradle/certs/cacerts-cloudflare.p12` (CA của JDK cộng với PEM trong `NODE_EXTRA_CA_CERTS` của `~/.zshrc`). `scripts/gradle.sh` vẫn chạy được, dùng `../.certs/truststore.p12`.
+- Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
-```bash
-export JAVA_HOME=~/.asdf/installs/java/temurin-25.0.4+101.0.LTS
-./gradlew assembleDebug -Djavax.net.ssl.trustStore=../.certs/truststore.p12 -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=PKCS12
-```
+## Kiểm thử
+- 686 unit test pass; `lintDebug` không có lỗi.
+- Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
+- Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 
-Kết quả: `app/build/outputs/apk/debug/app-debug.apk` (khoảng 29 MB) và `apk/release/app-release.apk` (khoảng 2 MB sau R8, ký bằng debug key). Cài lên máy bằng `adb install -r <apk>`.
+## Hạn chế đã biết
+- Ảnh xuất render một lần, tối đa `GL_MAX_TEXTURE_SIZE` và 8192 px, không chia tile.
+- Chỉnh thẳng tự đặt lại vùng cắt về khung lớn nhất không có viền đen.
+- Nền bằng ảnh: khi đang kéo thanh trượt, ảnh nền tạm ẩn tới khi thả tay.
+- Kết cấu / rõ nét / khử sương dùng mipmap làm ảnh mờ, nên ở mức mạnh có thể thấy quầng quanh biên.
+- Nét mặt AI: ở ảnh rất mờ có thể thấy chỗ chuyển từ tóc nét sang tóc mờ; tối đa 8 mặt mỗi lần.
+- Dáng người: mỗi ảnh một người.
 
-Chạy trên emulator: AVD `lumen37` (Pixel 7, API 37 arm64) đã tạo sẵn. Bật bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`.
-
-Mạng có kiểm tra HTTPS (Cloudflare Zero Trust của công ty): Gradle cần truststore có CA đó (`systemProp.javax.net.ssl.trustStore` trong `~/.gradle/gradle.properties`). Bản **debug** (`app.lumen.editor.debug`, tên "Lumen debug", cài song song với bản release) tin thêm CA người dùng cài trên máy, để thử tải model trên emulator sau proxy; bản release chỉ tin CA hệ thống.
-
-Ba tham số `-Djavax.net.ssl.*` là bắt buộc trên máy này vì hai lý do:
-- Mạng đi qua Cloudflare Gateway, nên JDK cần thêm CA của Gateway. File `../.certs/truststore.p12` gồm cacerts của JDK cộng với CA đó.
-- `~/.gradle/gradle.properties` đang trỏ tới truststore `Tool/booking/.certs/truststore.jks`, file này không còn tồn tại.
-
-## Phiên bản (chốt ngày 19/11/2026)
-Gradle 9.9.1 · AGP 9.5.1 (Kotlin tích hợp sẵn) · Kotlin/Compose compiler 2.4.21 · Compose BOM 2026.09.00 · minSdk 29 · target/compileSdk 37.
-
-## Chưa làm / bước tiếp theo
-- **Trạng thái kiểm thử** (21/11/2026, sau đợt 22): 665 unit test pass; `lintDebug` không có lỗi; `assembleDebug` và `assembleRelease` không có cảnh báo Kotlin. Đã chạy tay trên emulator Pixel 7 / API 37; chưa thử trên máy thật. Chi tiết từng mục, phần chưa thử và hạn chế: [../spec/STATUS.md](../spec/STATUS.md).
-- **P2 còn lại:** trang điểm (dùng pipeline mặt), chạm chọn vật (cần MobileSAM).
-- **Xuất ảnh** render một lần, tối đa `GL_MAX_TEXTURE_SIZE` và 8192 px; không chia tile.
-- **Chỉnh thẳng** tự đặt lại vùng cắt về khung lớn nhất không có viền đen; chưa giữ được vùng cắt người dùng đã chọn.
-- **AI (P2/P3)**: pipeline mặt, tách nền, xoá phông, làm mịn da, xoá vật thể — xem `../spec/11-ai-models.md`. Cần tải model.
+## Giấy phép và nguồn
+- **Model AI:** xem bảng trên và [`MODELS.md`](app/src/main/assets/models/MODELS.md). GFPGAN có thành phần chỉ cho dùng phi thương mại (StyleGAN2, DFDNet); dùng được vì Lumen miễn phí và phi thương mại. Toàn văn giấy phép nằm trong `model-packs/GFPGAN-ONNX-README.md`.
+- **Icon:** Material Icons (`material-icons-extended` 1.7.8, Apache-2.0), có sẵn trong app.
+- **Ảnh demo:** "Ara ararauna portrait Rhodes" của Jebulon, Wikimedia Commons, CC0. Cắt còn 256 px tại `res/drawable-nodpi/demo_macaw.jpg` (26 KB). App tự dựng ảnh demo cho bộ lọc / hiệu ứng / preset từ ảnh này bằng chính engine của nó.
+- **Logo:** `logo.png` (tối) và `logo-light.png` (sáng) của dự án.
