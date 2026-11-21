@@ -45,9 +45,10 @@ object ModelPacks {
         "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task",
         "Apache-2.0",
     )
-    // Int8-weight copies of MobileSAM, GFPGAN and DDColor live in the project's model repo, pinned to one commit: ~4× smaller
-    // downloads, same inputs and outputs (validated against the originals and on Android; see that repo's README).
-    private const val MODEL_REPO = "https://media.githubusercontent.com/media/thanhngochoang/image-generator-model/8744a795882bce7118dda1d0917497aefa6d9a09/"
+    // Int8-weight copies of MobileSAM, GFPGAN and DDColor: assets of the model repo's release (GitHub Releases, not LFS, so
+    // downloads have no LFS bandwidth quota). ~4× smaller, same inputs and outputs (see that repo's README). A release goes
+    // by tag, so the SHA-256 below is what guards against a replaced file.
+    private const val MODEL_REPO = "https://github.com/thanhngochoang/image-generator-model/releases/download/models-2026.11.21/"
 
     // MobileSAM int8 (weights from vietanhdev/segment-anything-onnx-models): one zip holding encoder + decoder.
     val SAM = ModelPack(
@@ -56,7 +57,7 @@ object ModelPacks {
             ModelFile("mobile_sam_encoder.onnx", "64ede3fbdfc1011cf7463ce6911c5b9de8e8e16c0df8af0d449b61b58a2c976a", 8_397_427),
             ModelFile("mobile_sam_decoder.onnx", "13a8e755cd3a0394d2f5a4d5c6c7943fc809ac233e189de70761dbc67359ffbc", 4_885_592),
         ),
-        MODEL_REPO + "mobile_sam/mobile_sam_int8w.zip",
+        MODEL_REPO + "mobile_sam_int8w.zip",
         "Apache-2.0",
         zipSha256 = "bb8358e614f4d717b49c8ef73a2dcdc990c771ef0d18b4cbe51f2021551264ec",
     )
@@ -73,7 +74,7 @@ object ModelPacks {
         "face",
         // Int8 weights of HowToSD/GFPGAN-ONNX (340 MB → 86 MB); same file name, so an installed fp32 copy keeps working.
         listOf(ModelFile("GFPGANv1.4.onnx", "e482f34e97745f38c680fe8b315d81cce57067b2f700829411a71f7be0cb0665", 85_533_709)),
-        MODEL_REPO + "gfpgan/GFPGANv1.4_int8w.onnx",
+        MODEL_REPO + "GFPGANv1.4_int8w.onnx",
         "Apache-2.0 + NC (GFPGAN LICENSE)",
     )
 
@@ -96,7 +97,7 @@ object ModelPacks {
     val COLOR = ModelPack(
         "color",
         listOf(ModelFile("ddcolor_tiny_int8w.onnx", "1115e67387c7a2134594ce7d786d466c9b9b5fc6d301ae1413651475c0df90c2", 68_810_235)),
-        MODEL_REPO + "ddcolor/ddcolor_tiny_int8w.onnx",
+        MODEL_REPO + "ddcolor_tiny_int8w.onnx",
         "Apache-2.0",
     )
 

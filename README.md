@@ -161,7 +161,7 @@ Model nhỏ nằm sẵn trong app. Model lớn tự tải **khi bạn dùng tín
 | latin PP-OCRv5 mobile rec | đọc chữ Latin (trích / sửa chữ) | 7,7 MB | Apache-2.0 | tải khi cần |
 | DDColor tiny (int8) | tô màu ảnh đen trắng | 66 MB | Apache-2.0 | tải khi cần |
 
-Nguồn, SHA-256 và giấy phép chi tiết của từng file nằm trong [`app/src/main/assets/models/MODELS.md`](app/src/main/assets/models/MODELS.md). Link tải ghim theo commit Hugging Face, commit của repo model [image-generator-model](https://github.com/thanhngochoang/image-generator-model) (bản int8 của MobileSAM, GFPGAN, DDColor: nhẹ hơn khoảng 4 lần, cùng đầu vào / đầu ra) hoặc thư mục phiên bản MediaPipe (riêng dáng người phải theo `latest`) trong `data/ModelPacks.kt`.
+Nguồn, SHA-256 và giấy phép chi tiết của từng file nằm trong [`app/src/main/assets/models/MODELS.md`](app/src/main/assets/models/MODELS.md). Link tải ghim theo commit Hugging Face, release `models-2026.11.21` của repo model [image-generator-model](https://github.com/thanhngochoang/image-generator-model/releases/tag/models-2026.11.21) (bản int8 của MobileSAM, GFPGAN, DDColor: nhẹ hơn khoảng 4 lần, cùng đầu vào / đầu ra) hoặc thư mục phiên bản MediaPipe (riêng dáng người phải theo `latest`) trong `data/ModelPacks.kt`.
 
 CI hằng tuần ([`.github/workflows/model-packs.yml`](.github/workflows/model-packs.yml), script `scripts/check-model-packs.py`) làm hai việc. Nó kiểm tra từng link còn trả về đúng file; nếu không, lượt chạy báo đỏ. Nó cũng kiểm tra nguồn có model mới hơn không; nếu có, CI mở một issue. Cập nhật model vẫn làm tay: kiểm tra đầu vào / đầu ra, thử trên máy, rồi đổi URL, SHA và cỡ file.
 

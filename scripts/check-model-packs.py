@@ -21,7 +21,7 @@ from pathlib import Path
 CATALOG = Path(__file__).resolve().parent.parent / "app/src/main/java/app/lumen/editor/data/ModelPacks.kt"
 UA = {"User-Agent": "lumen-model-check"}
 HF = re.compile(r"^https://huggingface\.co/(?P<repo>[^/]+/[^/]+)/resolve/(?P<rev>[^/]+)/(?P<path>.+)$")
-GH = re.compile(r"^https://media\.githubusercontent\.com/media/(?P<repo>[^/]+/[^/]+)/(?P<rev>[0-9a-f]{40})/(?P<path>.+)$")
+GH = re.compile(r"^https://(media\.githubusercontent\.com/media/(?P<repo>[^/]+/[^/]+)/(?P<rev>[0-9a-f]{40})|github\.com/(?P<rrepo>[^/]+/[^/]+)/releases/download/(?P<tag>[^/]+))/(?P<path>.+)$")
 MP = re.compile(r"^(?P<base>https://storage\.googleapis\.com/mediapipe-models/.+?)/(?P<ver>latest|\d+)/(?P<file>[^/]+)$")
 
 
@@ -118,7 +118,7 @@ def check(pack):
                 if lsha != expected:
                     updates.append(f"`latest` differs from the pinned folder: sha256 {lsha}, {lsize} bytes")
     elif m := GH.match(url):
-        # Our own model repo, pinned to a commit: a commit never changes, so only check the file is still served.
+        # Our own model repo (pinned commit or release asset): only check the file is still served with the same SHA-256.
         sha, size = sha256_of(url)
         if sha != expected or (expected_size and size != expected_size):
             broken.append(f"pinned file changed or missing: sha256 {sha} ({size} bytes), expected {expected}")

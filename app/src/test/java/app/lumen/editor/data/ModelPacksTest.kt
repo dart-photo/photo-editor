@@ -9,6 +9,8 @@ class ModelPacksTest {
     private val pinned = listOf(
         Regex("^https://huggingface\\.co/[^/]+/[^/]+/resolve/[0-9a-f]{40}/.+"),
         Regex("^https://media\\.githubusercontent\\.com/media/[^/]+/[^/]+/[0-9a-f]{40}/.+"),
+        // GitHub release assets go by tag; the app's SHA-256 check rejects a replaced file.
+        Regex("^https://github\\.com/[^/]+/[^/]+/releases/download/[^/]+/[^/]+$"),
     )
 
     private fun isPinned(url: String) = pinned.any { it.matches(url) }
@@ -33,19 +35,19 @@ class ModelPacksTest {
         for (p in ModelPacks.ALL) assertTrue(p.id + ": " + p.sourceUrl, isPinned(p.sourceUrl) || p.id == "hair" || p.id == "pose")
     }
 
-    @Test fun int8PacksComeFromTheModelRepo() {
-        val repo = "https://media.githubusercontent.com/media/thanhngochoang/image-generator-model/8744a795882bce7118dda1d0917497aefa6d9a09/"
+    @Test fun int8PacksComeFromTheModelRelease() {
+        val repo = "https://github.com/thanhngochoang/image-generator-model/releases/download/models-2026.11.21/"
         val face = ModelPacks.byId("face")!!
-        assertEquals(repo + "gfpgan/GFPGANv1.4_int8w.onnx", face.sourceUrl)
+        assertEquals(repo + "GFPGANv1.4_int8w.onnx", face.sourceUrl)
         assertEquals(ModelFile("GFPGANv1.4.onnx", "e482f34e97745f38c680fe8b315d81cce57067b2f700829411a71f7be0cb0665", 85_533_709), face.files.single())
 
         // New file name: an installed fp16 copy (over-saturated on Android) must not count as this pack.
         val color = ModelPacks.byId("color")!!
-        assertEquals(repo + "ddcolor/ddcolor_tiny_int8w.onnx", color.sourceUrl)
+        assertEquals(repo + "ddcolor_tiny_int8w.onnx", color.sourceUrl)
         assertEquals(ModelFile("ddcolor_tiny_int8w.onnx", "1115e67387c7a2134594ce7d786d466c9b9b5fc6d301ae1413651475c0df90c2", 68_810_235), color.files.single())
 
         val sam = ModelPacks.byId("sam")!!
-        assertEquals(repo + "mobile_sam/mobile_sam_int8w.zip", sam.sourceUrl)
+        assertEquals(repo + "mobile_sam_int8w.zip", sam.sourceUrl)
         assertEquals("bb8358e614f4d717b49c8ef73a2dcdc990c771ef0d18b4cbe51f2021551264ec", sam.zipSha256)
         assertEquals(
             listOf(
