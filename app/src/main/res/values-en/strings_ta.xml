@@ -272,4 +272,5 @@
     <string name="ta_denoise_low">Low</string>
     <string name="ta_denoise_mid">Medium</string>
     <string name="ta_denoise_high">High</string>
+    <string name="ta_lowlight">Low light / HDR</string>
 </resources>

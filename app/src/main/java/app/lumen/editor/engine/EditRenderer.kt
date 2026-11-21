@@ -285,6 +285,8 @@ class EditRenderer {
         GLES30.glUniform1f(loc("uGrain"), a.grain)
         GLES30.glUniform1f(loc("uVigRound"), a.vignetteRoundness)
         GLES30.glUniform1f(loc("uVigFeather"), a.vignetteFeather)
+        // A draft from a newer build may hold NaN; the shader treats <= 0 as off.
+        GLES30.glUniform1f(loc("uLocalTone"), if (a.localTone.isNaN()) 0f else a.localTone.coerceIn(0f, 1f))
 
         val t = s.splitTone
         GLES30.glUniform1i(loc("uUseSplit"), if (t.isIdentity) 0 else 1)

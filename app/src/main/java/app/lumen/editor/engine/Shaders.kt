@@ -1128,6 +1128,36 @@ vec3 lightFx(vec3 c, vec2 o, vec2 uv) {
 }
 // <<< light block
 
+// >>> local tone block (batch 25, 13 A2): uLocalTone and localTone only. Mirrors LocalTone (keep in sync).
+uniform float uLocalTone;
+
+float ltLuma(vec2 uv, float lod) {
+    return dot(tone(textureLod(uSrc, clamp(uv, vec2(0.0), vec2(1.0)), lod).rgb), LUMA);
+}
+
+vec3 localTone(vec3 c, vec2 uv) {
+    // Edge-aware base: 3x3 coarse taps weighted by their likeness to a fine centre, so edges do not halo.
+    float centre = ltLuma(uv, lodFor(0.006));
+    float lod = lodFor(0.03);
+    vec2 st = vec2(0.04 * uShort) / uSrcSize;
+    float sum = 0.0;
+    float wsum = 0.0;
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            float l = ltLuma(uv + vec2(float(i), float(j)) * st, lod);
+            float d = l - centre;
+            float w = exp(-d * d / (2.0 * 0.1 * 0.1));
+            sum += w * l;
+            wsum += w;
+        }
+    }
+    float b = clamp(sum / max(wsum, 1e-6), 1e-3, 1.0);
+    float k = 12.0 * uLocalTone;
+    float g = clamp((log(1.0 + k * b) / log(1.0 + k)) / b, 1.0, 1.0 + 3.0 * uLocalTone);
+    return clamp(c * g, 0.0, 1.0);
+}
+// <<< local tone block
+
 void main() {
     // o: output coordinate, origin top-left.
     vec2 o = stretchOut(vec2(vUv.x, uOffscreen ? vUv.y : 1.0 - vUv.y));
@@ -1194,6 +1224,7 @@ void main() {
     if (uLight > 0.0) c = 1.0 - pow(1.0 - c, vec3(1.0 + 1.5 * uLight));
     else if (uLight < 0.0) c = pow(c, vec3(1.0 - uLight));
     c = clamp((c - 0.5) * (1.0 + uContrast) + 0.5, 0.0, 1.0);
+    if (uLocalTone > 0.0) c = localTone(c, uv);
 
     float L = dot(c, LUMA);
     if (uShadows != 0.0 || uHighlights != 0.0) {

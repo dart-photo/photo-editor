@@ -272,4 +272,5 @@
     <string name="ta_denoise_low">Thấp</string>
     <string name="ta_denoise_mid">Vừa</string>
     <string name="ta_denoise_high">Cao</string>
+    <string name="ta_lowlight">Sửa thiếu sáng / HDR</string>
 </resources>

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import app.lumen.editor.engine.AutoEnhance
 import app.lumen.editor.engine.Geometry
 import app.lumen.editor.engine.Looks
+import app.lumen.editor.engine.LowLight
 import app.lumen.editor.model.AdjustGroup
 import app.lumen.editor.model.AdjustKey
 import app.lumen.editor.model.CurveChannel
@@ -110,7 +111,7 @@ fun AdjustPanel(state: EditState, vm: EditorViewModel) {
     var analysing by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxWidth().height(260.dp)) {
         item(key = "auto-actions") {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     enabled = !analysing && vm.preview != null,
                     onClick = {
@@ -128,6 +129,24 @@ fun AdjustPanel(state: EditState, vm: EditorViewModel) {
                         }
                     },
                 ) { Text(stringResource(R.string.ta_auto)) }
+                // 13 A2: one tap for under-exposed, night or backlit photos; writes local tone, shadows, highlights, denoise.
+                OutlinedButton(
+                    enabled = !analysing && vm.preview != null,
+                    onClick = {
+                        val bmp = vm.preview ?: return@OutlinedButton
+                        analysing = true
+                        scope.launch {
+                            val fix = withContext(Dispatchers.Default) {
+                                val w = bmp.width; val h = bmp.height
+                                val px = IntArray(w * h)
+                                bmp.getPixels(px, 0, w, 0, 0, w, h)
+                                LowLight.suggest(px, w, h)
+                            }
+                            vm.applyStep { it.copy(adjust = LowLight.merge(it.adjust, fix)) }
+                            analysing = false
+                        }
+                    },
+                ) { Text(stringResource(R.string.ta_lowlight)) }
                 OutlinedButton(onClick = { vm.applyStep { it.copy(adjust = Adjustments()) } }) { Text(stringResource(R.string.ta_reset)) }
             }
         }
