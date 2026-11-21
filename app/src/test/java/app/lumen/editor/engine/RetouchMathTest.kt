@@ -1,0 +1,108 @@
+package app.lumen.editor.engine
+
+import app.lumen.editor.engine.ai.Face
+import app.lumen.editor.engine.ai.FaceMath
+import app.lumen.editor.model.RemovalPatch
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RetouchMathTest {
+    private fun argb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    private fun red(p: Int) = (p shr 16) and 0xFF
+
+    @Test fun redEyeFixesRedPupil() {
+        val w = 21
+        val px = IntArray(w * w) { argb(200, 40, 40) }
+        val n = RetouchMath.fixRedEye(px, w, w, 10f, 10f, 8f)
+        assertTrue(n > 0)
+        assertEquals(40f, red(px[10 * w + 10]).toFloat(), 2f) // centre: R → (G+B)/2
+        assertEquals(200, red(px[0])) // corner outside the circle untouched
+    }
+
+    @Test fun redEyeLeavesBrownIris() {
+        val w = 21
+        for (c in intArrayOf(argb(90, 60, 40), argb(200, 150, 120), argb(30, 30, 30))) { // brown iris, skin, black pupil
+            val px = IntArray(w * w) { c }
+            assertEquals(0, RetouchMath.fixRedEye(px, w, w, 10f, 10f, 8f))
+        }
+    }
+
+    @Test fun redEyeHandlesCircleOffPhoto() {
+        val px = IntArray(16) { argb(200, 40, 40) }
+        assertEquals(0, RetouchMath.fixRedEye(px, 4, 4, -10f, -10f, 3f)) // nothing inside
+        assertEquals(0, RetouchMath.fixRedEye(px, 4, 4, 2f, 2f, 0f)) // zero radius
+    }
+
+    @Test fun irisCircleUsesRing() {
+        val p = FloatArray(Face.COUNT * 2)
+        fun put(i: Int, x: Float, y: Float) { p[i * 2] = x; p[i * 2 + 1] = y }
+        put(468, 0.5f, 0.5f); put(469, 0.6f, 0.5f); put(470, 0.5f, 0.4f); put(471, 0.4f, 0.5f); put(472, 0.5f, 0.6f)
+        val c = RetouchMath.irisCircle(Face(p, 0f, 0f, 1f, 1f), right = false, w = 100, h = 100)
+        assertEquals(50f, c[0], 1e-3f)
+        assertEquals(50f, c[1], 1e-3f)
+        assertEquals(11.5f, c[2], 1e-3f)
+    }
+
+    @Test fun irisCircleRightEyeUses473() {
+        val f = SynthFaces.face()
+        val c = RetouchMath.irisCircle(f, right = true, w = 1000, h = 1000)
+        assertEquals(f.x(473) * 1000, c[0], 1e-2f)
+        assertEquals(0.012f * 1000 * 1.15f, c[2], 1e-2f)
+    }
+
+    @Test fun shineWeightSkipsEyesAndLips() {
+        val f = SynthFaces.face()
+        val w = 400
+        val h = 400
+        val rect = RetouchMath.faceRect(f, w, h)
+        val wt = RetouchMath.shineWeight(f, rect, w, h)
+        assertEquals((rect[2] - rect[0]) * (rect[3] - rect[1]), wt.size)
+        fun at(u: Float, v: Float) = wt[((v * h).toInt() - rect[1]) * (rect[2] - rect[0]) + ((u * w).toInt() - rect[0])]
+        fun centroid(idx: IntArray) = idx.map { f.x(it) }.average().toFloat() to idx.map { f.y(it) }.average().toFloat()
+        val (ex, ey) = centroid(FaceMath.EYE_L)
+        assertEquals(0f, at(ex, ey), 0f)
+        val (lx, ly) = centroid(FaceMath.LIPS_OUTER)
+        assertEquals(0f, at(lx, ly), 0f)
+        val (cx, cy) = centroid(FaceMath.OVAL)
+        assertEquals(1f, at(cx, cy), 0f) // middle of the face (nose): skin
+    }
+
+    @Test fun faceRectStaysInsidePhoto() {
+        val r = RetouchMath.faceRect(SynthFaces.face(0.1f, 0.1f), 200, 100)
+        assertEquals(0, r[0]); assertEquals(0, r[1])
+        assertTrue(r[2] in 1..200 && r[3] in 1..100 && r[2] > r[0] && r[3] > r[1])
+    }
+
+    @Test fun reduceShinePullsHotspotOnly() {
+        val n = 9
+        val px = IntArray(n) { argb(180, 140, 120) }.also { it[4] = argb(250, 245, 240) } // one shiny pixel
+        val blur = IntArray(n) { argb(185, 150, 130) }
+        val changed = RetouchMath.reduceShine(px, blur, FloatArray(n) { 1f }, 1f)
+        assertEquals(1, changed)
+        assertTrue(red(px[4]) < 250)
+        assertEquals(180, red(px[0]))
+        assertEquals(0, RetouchMath.reduceShine(px.copyOf(), blur, FloatArray(n), 1f)) // zero weight: nothing
+    }
+
+    @Test fun boxBlurAveragesAndKeepsFlat() {
+        val flat = IntArray(25) { argb(100, 100, 100) }
+        assertTrue(RetouchMath.boxBlur(flat, 5, 5, 2).all { it == argb(100, 100, 100) })
+        val dot = IntArray(9).also { it[4] = argb(90, 90, 90) }.map { if (it == 0) argb(0, 0, 0) else it }.toIntArray()
+        assertEquals(10, red(RetouchMath.boxBlur(dot, 3, 3, 1)[4]))
+    }
+
+    @Test fun replaceKindSwapsOnlyThatKind() {
+        val a = RemovalPatch("a", 0f, 0f, 1f, 1f) // kind "remove"
+        val b = RemovalPatch("b", 0f, 0f, 1f, 1f, kind = "shine")
+        val c = RemovalPatch("c", 0f, 0f, 1f, 1f, kind = "shine")
+        assertEquals(listOf(a, c), RetouchMath.replaceKind(listOf(a, b), "shine", listOf(c)))
+        assertEquals(listOf(a), RetouchMath.replaceKind(listOf(a, b), "shine", emptyList()))
+    }
+
+    @Test fun oldPatchJsonDefaultsToRemove() {
+        val p = Json.decodeFromString<RemovalPatch>("""{"id":"x","left":0,"top":0,"right":1,"bottom":1}""")
+        assertEquals("remove", p.kind)
+    }
+}
