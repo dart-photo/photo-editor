@@ -21,6 +21,8 @@ import app.lumen.editor.collage.ScreenshotStitch
 import app.lumen.editor.collage.MemeLayouts
 import app.lumen.editor.R
 import app.lumen.editor.model.MemeCaption
+import app.lumen.editor.model.PosterTemplate
+import app.lumen.editor.collage.PosterTemplates
 import app.lumen.editor.ui.i18n.Strings
 import app.lumen.editor.collage.PolyLayouts
 import app.lumen.editor.collage.TemplateRanking
@@ -148,7 +150,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
     fun transformSlot(slot: Int, panX: Float, panY: Float, zoom: Float, cellW: Float, cellH: Float) {
         val bmp = bitmaps.getOrNull(slot) ?: return
         update { s ->
-            if (s.mode != CollageMode.Grid && s.mode != CollageMode.Meme) return@update s     // stitch/free cells show the whole photo, nothing to pan
+            if (s.mode != CollageMode.Grid && s.mode != CollageMode.Meme && s.mode != CollageMode.Poster) return@update s     // stitch/free cells show the whole photo, nothing to pan
             val img = s.images[slot]
             val moved = img.copy(zoom = img.zoom * zoom, offsetX = img.offsetX + panX / cellW, offsetY = img.offsetY + panY / cellH)
             val (ow, oh) = CollageRenderer.orientedSize(bmp, img)
@@ -164,6 +166,11 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
             mode == CollageMode.Free && untouched -> s.copy(mode = mode, images = FreeLayout.arrange(s.images, s.aspect))
             // Fill any missing captions with this template's localised defaults; typed ones are kept.
             mode == CollageMode.Meme -> s.copy(mode = mode, memeCaptions = MemeLayouts.captionsFor(s.memeCaptions, memeDefaults(s.memeTemplate)))
+            // First visit to Poster starts on the first template; its ratio becomes the canvas ratio.
+            mode == CollageMode.Poster -> {
+                val t = s.poster ?: PosterTemplates.BUILT_IN.first()
+                s.copy(mode = mode, poster = t, aspectW = t.aspectW, aspectH = t.aspectH, posterCaptions = MemeLayouts.captionsFor(s.posterCaptions, posterDefaults(t)))
+            }
             else -> s.copy(mode = mode)
         }
     }
@@ -181,6 +188,22 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         if (index !in caps.indices) return@update s
         s.copy(memeCaptions = caps.toMutableList().also { it[index] = transform(it[index]) })
     }
+
+    /** Switches poster template (built-in or saved); texts restart from its defaults, undo brings the old ones back. */
+    fun setPosterTemplate(t: PosterTemplate) = applyStep {
+        if (it.poster?.id == t.id && it.posterCaptions.isNotEmpty()) return@applyStep it
+        it.copy(poster = t, aspectW = t.aspectW, aspectH = t.aspectH, posterCaptions = posterDefaults(t).map { d -> MemeCaption(d) })
+    }
+
+    /** Live poster text edit; call [commit] when the edit is finished. */
+    fun updatePosterCaption(index: Int, transform: (MemeCaption) -> MemeCaption) = update { s ->
+        val t = s.poster ?: return@update s
+        val caps = MemeLayouts.captionsFor(s.posterCaptions, posterDefaults(t))
+        if (index !in caps.indices) return@update s
+        s.copy(posterCaptions = caps.toMutableList().also { it[index] = transform(it[index]) })
+    }
+
+    private fun posterDefaults(t: PosterTemplate): List<String> = PosterTemplates.defaults(t) { key -> POSTER_LABELS[key]?.let { Strings.t(it) } ?: "" }
 
     private fun memeDefaults(id: String): List<String> = (MEME_DEFAULTS[id] ?: MEME_DEFAULTS.getValue("meme_classic")).map { Strings.t(it) }
 
@@ -305,7 +328,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
             s.images.mapIndexed { slot, img ->
                 async {
                     val r = rects[slot] ?: return@async null
-                    val zoom = if (s.mode == CollageMode.Grid || s.mode == CollageMode.Meme) img.zoom * 1.25f else 1f
+                    val zoom = if (s.mode == CollageMode.Grid || s.mode == CollageMode.Meme || s.mode == CollageMode.Poster) img.zoom * 1.25f else 1f
                     val need = ceil(max(r.width(), r.height()) * zoom).toInt().coerceIn(256, 6000)
                     runCatching { ImageIO.decode(img.source, need) }.getOrNull()
                 }
@@ -349,6 +372,19 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
         private const val SHOT_ANALYSIS_SIDE = 2400
         private const val SHOT_WIDTH = 540
         private const val SHOT_COLUMNS = 96
+
+        /** Localised default text per poster text key (PosterText.key). */
+        val POSTER_LABELS: Map<String, Int> = mapOf(
+            "title" to R.string.poster_def_title, "subtitle" to R.string.poster_def_subtitle, "date" to R.string.poster_def_date,
+            "birthday" to R.string.poster_def_birthday, "name" to R.string.poster_def_name, "sale_badge" to R.string.poster_def_sale_badge,
+            "sale" to R.string.poster_def_sale, "sale_sub" to R.string.poster_def_sale_sub, "quote" to R.string.poster_def_quote,
+            "author" to R.string.poster_def_author, "couple" to R.string.poster_def_couple, "save_date" to R.string.poster_def_save_date,
+            "story" to R.string.poster_def_story, "event_tag" to R.string.poster_def_event_tag, "event" to R.string.poster_def_event,
+            "place" to R.string.poster_def_place, "time" to R.string.poster_def_time, "headline" to R.string.poster_def_headline,
+            "body" to R.string.poster_def_body, "dish" to R.string.poster_def_dish, "price" to R.string.poster_def_price,
+            "shop" to R.string.poster_def_shop, "mag" to R.string.poster_def_mag, "cover" to R.string.poster_def_cover,
+            "issue" to R.string.poster_def_issue,
+        )
 
         /** Default caption text per meme template box, in box order. */
         val MEME_DEFAULTS: Map<String, List<Int>> = mapOf(

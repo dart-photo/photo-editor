@@ -46,7 +46,7 @@ data class CellImage(
 )
 
 @Serializable
-enum class CollageMode { Grid, StitchVertical, StitchHorizontal, Free, Meme }
+enum class CollageMode { Grid, StitchVertical, StitchHorizontal, Free, Meme, Poster }
 
 @Serializable
 data class CollageState(
@@ -84,6 +84,10 @@ data class CollageState(
     val shotTrim: Boolean = false,
     /** Per photo visible part found for [shotTrim]; empty or stale (size differs) means not computed yet. */
     val shotCrops: List<ShotCrop> = emptyList(),
+    /** Poster mode template (13 E1), embedded so a draft keeps it even if a saved template is deleted. */
+    val poster: PosterTemplate? = null,
+    /** Poster mode texts, in the template's text-box order. */
+    val posterCaptions: List<MemeCaption> = emptyList(),
 ) {
     val aspect get() = aspectW.toFloat() / aspectH
 }

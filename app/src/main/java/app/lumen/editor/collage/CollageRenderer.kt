@@ -14,6 +14,9 @@ import app.lumen.editor.model.CellImage
 import app.lumen.editor.model.CollageMode
 import app.lumen.editor.model.CollageState
 import app.lumen.editor.model.MemeCaption
+import app.lumen.editor.model.PosterCell
+import app.lumen.editor.model.PosterRect
+import app.lumen.editor.model.PosterShape
 import kotlin.math.max
 import kotlin.math.min
 
@@ -188,6 +191,7 @@ object CollageRenderer {
         }
         if (state.mode == CollageMode.Free) return state.images.indices.map { i -> i to freeRect(state, i, aspectOf(state, bitmaps, i), width, height) }
         if (state.mode == CollageMode.Meme) return memeCells(state, width, height)
+        if (state.mode == CollageMode.Poster) return posterCells(state, width, height)
         val vertical = state.mode == CollageMode.StitchVertical
         val r = stitchLayout(state, slotSizes(state, bitmaps), (if (vertical) width else height).toInt().coerceAtLeast(1))
         if (r.width <= 0 || r.height <= 0) return emptyList()
@@ -203,6 +207,11 @@ object CollageRenderer {
         canvas.clipRect(0f, 0f, width, height)
         if (state.mode == CollageMode.Meme) {
             drawMeme(canvas, width, height, state, bitmaps, selected)
+            canvas.restoreToCount(outer)
+            return
+        }
+        if (state.mode == CollageMode.Poster) {
+            drawPoster(canvas, width, height, state, bitmaps, selected)
             canvas.restoreToCount(outer)
             return
         }
@@ -350,6 +359,104 @@ object CollageRenderer {
         }
     }
 
+    private fun px(r: PosterRect, width: Float, height: Float) = RectF(r.l * width, r.t * height, r.r * width, r.b * height)
+
+    /** Poster photo cells in canvas pixels with the slot each shows (cells reuse photos when there are fewer). */
+    fun posterCells(state: CollageState, width: Float, height: Float): List<Pair<Int, RectF>> {
+        val n = state.images.size
+        val poster = state.poster ?: return emptyList()
+        if (n == 0) return emptyList()
+        return poster.cells.mapIndexed { i, c -> MemeLayouts.slotFor(i, n) to px(c.rect, width, height) }
+    }
+
+    /** Poster text boxes in canvas pixels, in caption order. */
+    fun posterBoxes(state: CollageState, width: Float, height: Float): List<RectF> =
+        state.poster?.texts?.map { px(it.rect, width, height) }.orEmpty()
+
+    /** Clip outline of a poster cell; the arch is a rectangle with a half-circle top. */
+    private fun cellPath(cell: PosterCell, r: RectF, side: Float): Path = Path().apply {
+        when (cell.mask) {
+            "round" -> addRoundRect(r, cell.corner * side, cell.corner * side, Path.Direction.CW)
+            "ellipse" -> addOval(r, Path.Direction.CW)
+            "arch" -> {
+                val radius = min(r.width() / 2f, r.height())
+                moveTo(r.left, r.bottom)
+                lineTo(r.left, r.top + radius)
+                arcTo(RectF(r.left, r.top, r.right, r.top + radius * 2f), 180f, 180f, false)
+                lineTo(r.right, r.bottom)
+                close()
+            }
+            else -> addRect(r, Path.Direction.CW)
+        }
+    }
+
+    private fun drawShape(canvas: Canvas, paint: Paint, shape: PosterShape, width: Float, height: Float, side: Float) {
+        val r = px(shape.rect, width, height)
+        val corner = shape.corner * side
+        for (stroke in listOf(false, true)) {
+            val color = if (stroke) shape.stroke else shape.fill
+            if (color == 0L || (stroke && shape.strokeWidth <= 0f)) continue
+            if (shape.kind == "line" && !stroke) continue
+            paint.style = if (stroke) Paint.Style.STROKE else Paint.Style.FILL
+            paint.strokeWidth = shape.strokeWidth * side
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.color = color.toInt()
+            when (shape.kind) {
+                "ellipse" -> canvas.drawOval(r, paint)
+                "line" -> canvas.drawLine(r.left, r.top, r.right, r.bottom, paint)
+                else -> canvas.drawRoundRect(r, corner, corner, paint)
+            }
+        }
+    }
+
+    private fun drawPoster(canvas: Canvas, width: Float, height: Float, state: CollageState, bitmaps: List<Bitmap?>, selected: Int?) {
+        val poster = state.poster ?: run { canvas.drawColor(0xFF2A2A2E.toInt()); return }
+        val side = min(width, height)
+        // Fresh paints: export runs on a background thread while the preview may be drawing.
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        if (poster.background2 != 0L) {
+            paint.shader = LinearGradient(0f, 0f, 0f, height, poster.background.toInt(), poster.background2.toInt(), Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, width, height, paint)
+            paint.shader = null
+        } else {
+            canvas.drawColor(poster.background.toInt())
+        }
+        poster.shapes.forEach { drawShape(canvas, paint, it, width, height, side) }
+        val n = state.images.size
+        poster.cells.forEachIndexed { i, cell ->
+            val rect = px(cell.rect, width, height)
+            if (rect.width() <= 0f || rect.height() <= 0f) return@forEachIndexed
+            val slot = if (n > 0) MemeLayouts.slotFor(i, n) else -1
+            val bitmap = bitmaps.getOrNull(slot)
+            val image = state.images.getOrNull(slot)
+            val path = cellPath(cell, rect, side)
+            canvas.withClip(path) {
+                if (bitmap != null && image != null) {
+                    val (ow, oh) = orientedSize(bitmap, image)
+                    drawOriented(this, bitmap, imageRect(rect, ow, oh, image), image)
+                } else {
+                    drawColor(0xFF2A2A2E.toInt())
+                }
+            }
+            if (cell.stroke != 0L && cell.strokeWidth > 0f) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = cell.strokeWidth * side
+                paint.color = cell.stroke.toInt()
+                canvas.drawPath(path, paint)
+            }
+            if (slot == selected) {
+                selectPaint.color = 0xFFF4B860.toInt()
+                selectPaint.strokeWidth = max(3f, side * 0.006f)
+                canvas.drawPath(path, selectPaint)
+            }
+        }
+        poster.overShapes.forEach { drawShape(canvas, paint, it, width, height, side) }
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+        poster.texts.forEachIndexed { i, t ->
+            drawCaption(canvas, textPaint, px(t.rect, width, height), state.posterCaptions.getOrNull(i) ?: MemeCaption(t.text), PosterTemplates.style(t), side)
+        }
+    }
+
     private const val OUTLINE = 0.16f    // outline width / font size
 
     /** Auto-fits and draws one caption: outline stroke first, fill on top, so the outline never covers the letters. */
@@ -357,7 +464,11 @@ object CollageRenderer {
         val text = MemeLayouts.displayText(caption.text, style)
         if (text.isBlank() || box.width() <= 0f || box.height() <= 0f) return
         val look = MemeLayouts.resolve(caption, style)
-        paint.typeface = if (style.bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        paint.typeface = when {
+            style.serif -> Typeface.create(Typeface.SERIF, if (style.bold) Typeface.BOLD else Typeface.NORMAL)
+            style.bold -> Typeface.DEFAULT_BOLD
+            else -> Typeface.DEFAULT
+        }
         paint.textAlign = Paint.Align.LEFT
         paint.style = Paint.Style.FILL
         val outline = if (look.outline) OUTLINE else 0f

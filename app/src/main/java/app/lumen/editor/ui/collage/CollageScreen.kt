@@ -100,6 +100,10 @@ import app.lumen.editor.collage.MemeAlign
 import app.lumen.editor.collage.MemeLayout
 import app.lumen.editor.collage.MemeLayouts
 import app.lumen.editor.model.MemeCaption
+import app.lumen.editor.collage.MemeStyle
+import app.lumen.editor.collage.PosterTemplates
+import app.lumen.editor.model.PosterShape
+import app.lumen.editor.model.PosterTemplate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -109,7 +113,7 @@ import kotlin.math.hypot
 
 private enum class CollageTool(val label: Int) { Layout(R.string.collage_tool_layout), Ratio(R.string.collage_tool_ratio), Border(R.string.collage_tool_border), Photo(R.string.collage_tool_photo) }
 
-private val MODES = listOf(CollageMode.Grid to R.string.collage_mode_grid, CollageMode.StitchVertical to R.string.collage_mode_stitch_v, CollageMode.StitchHorizontal to R.string.collage_mode_stitch_h, CollageMode.Free to R.string.collage_mode_free, CollageMode.Meme to R.string.meme_mode)
+private val MODES = listOf(CollageMode.Grid to R.string.collage_mode_grid, CollageMode.StitchVertical to R.string.collage_mode_stitch_v, CollageMode.StitchHorizontal to R.string.collage_mode_stitch_h, CollageMode.Free to R.string.collage_mode_free, CollageMode.Meme to R.string.meme_mode, CollageMode.Poster to R.string.poster_mode)
 private val RATIOS = listOf(1 to 1, 4 to 5, 3 to 4, 9 to 16, 16 to 9, 3 to 2)
 private val EXPORT_SIZES = listOf(SizeOption("2000", 2000), SizeOption("3000", 3000), SizeOption("4000", 4000), SizeOption("6000", 6000))
 private val BACKGROUND_KINDS = listOf("color" to R.string.collage_bg_color, "gradient" to R.string.collage_bg_gradient, "blur" to R.string.collage_bg_blur)
@@ -129,10 +133,11 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
     val stitch = state != null && (state.mode == CollageMode.StitchVertical || state.mode == CollageMode.StitchHorizontal)
     val free = state != null && state.mode == CollageMode.Free
     val meme = state != null && state.mode == CollageMode.Meme
+    val poster = state != null && state.mode == CollageMode.Poster
     var editCaption by remember { mutableStateOf<Int?>(null) }
-    // Meme templates set their own gaps and colours, so the border tab does not apply there.
-    val hiddenTool = when { stitch -> CollageTool.Ratio; meme -> CollageTool.Border; else -> null }
-    val activeTool = if (tool == hiddenTool) CollageTool.Layout else tool
+    // Meme and poster templates set their own gaps and colours (posters their ratio too), so those tabs do not apply.
+    val hiddenTools = when { stitch -> setOf(CollageTool.Ratio); meme -> setOf(CollageTool.Border); poster -> setOf(CollageTool.Ratio, CollageTool.Border); else -> emptySet() }
+    val activeTool = if (tool in hiddenTools) CollageTool.Layout else tool
 
     val replacePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         val slot = vm.selected
@@ -178,7 +183,14 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
     }
 
     editCaption?.let { i ->
-        if (state != null && meme && i in CollageRenderer.memeLayout(state, state.aspect, 1f).boxes.indices) MemeCaptionDialog(i, state, vm) { editCaption = null }
+        if (state != null && meme && i in CollageRenderer.memeLayout(state, state.aspect, 1f).boxes.indices) {
+            val style = CollageRenderer.memeLayout(state, state.aspect, 1f).boxes[i].style
+            CaptionDialog(stringResource(R.string.meme_edit_title), state.memeCaptions.getOrNull(i) ?: MemeCaption(), style, { f -> vm.updateCaption(i, f) }) { vm.commit(); editCaption = null }
+        }
+        val p = state?.poster
+        if (state != null && poster && p != null && i in p.texts.indices) {
+            CaptionDialog(stringResource(R.string.poster_edit_title), state.posterCaptions.getOrNull(i) ?: MemeCaption(p.texts[i].text), PosterTemplates.style(p.texts[i]), { f -> vm.updatePosterCaption(i, f) }) { vm.commit(); editCaption = null }
+        }
     }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
@@ -195,7 +207,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                 CircularProgressIndicator()
             } else {
                 when (state.mode) {
-                    CollageMode.Grid, CollageMode.Free, CollageMode.Meme -> CollageCanvas(state, vm, dragTarget, Modifier.aspectRatio(state.aspect)) { box -> vm.selected = null; editCaption = box }
+                    CollageMode.Grid, CollageMode.Free, CollageMode.Meme, CollageMode.Poster -> CollageCanvas(state, vm, dragTarget, Modifier.aspectRatio(state.aspect)) { box -> vm.selected = null; editCaption = box }
                     // The strip is as long as it needs to be; the preview scrolls along it.
                     CollageMode.StitchVertical -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         CollageCanvas(state, vm, dragTarget, Modifier.fillMaxWidth().aspectRatio(CollageRenderer.stitchAspect(state, vm.bitmaps)))
@@ -236,7 +248,14 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                                 Switch(checked = state.shotTrim, enabled = !vm.analysing, onCheckedChange = vm::setShotTrim)
                             }
                         }
-                        if (mine) {
+                        if (poster) {
+                            Spacer(Modifier.size(8.dp))
+                            PosterPicker(state, vm, mine)
+                            Text(
+                                stringResource(R.string.poster_hint), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f), modifier = Modifier.padding(16.dp, 8.dp),
+                            )
+                        } else if (mine) {
                             MyTemplates(state, vm)
                         } else if (state.mode == CollageMode.Grid) {
                             Spacer(Modifier.size(8.dp))
@@ -349,7 +368,7 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
 
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
             // The ratio is decided by the photos in stitch modes, so that tab goes away (and borders in meme mode).
-            CollageTool.entries.filter { it != hiddenTool }.forEach { t ->
+            CollageTool.entries.filter { it !in hiddenTools }.forEach { t ->
                 Text(
                     stringResource(t.label),
                     color = if (t == activeTool) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
@@ -407,8 +426,9 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
                     if (moved) vm.commit()
                     return@awaitEachGesture
                 }
-                if (s.mode == CollageMode.Meme) {
-                    val box = MemeLayouts.boxAt(CollageRenderer.memeLayout(s, w, h), down.position.x / w, down.position.y / h)
+                if (s.mode == CollageMode.Meme || s.mode == CollageMode.Poster) {
+                    val box = if (s.mode == CollageMode.Meme) MemeLayouts.boxAt(CollageRenderer.memeLayout(s, w, h), down.position.x / w, down.position.y / h)
+                    else s.poster?.let { PosterTemplates.textAt(it, down.position.x / w, down.position.y / h) }
                     if (box != null) {
                         // Only a tap edits a caption, so a stray drag over the text does nothing.
                         var moved = false
@@ -479,7 +499,7 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
                     return@awaitEachGesture
                 }
                 // Stitched cells show the whole photo; leave other drags to the scrolling preview.
-                if (!grid && s.mode != CollageMode.Meme) return@awaitEachGesture
+                if (!grid && s.mode != CollageMode.Meme && s.mode != CollageMode.Poster) return@awaitEachGesture
                 var moved = false
                 while (true) {
                     val event = awaitPointerEvent()
@@ -498,7 +518,12 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
     ) {
         drawIntoCanvas { CollageRenderer.draw(it.nativeCanvas, size.width, size.height, state, vm.bitmaps, vm.selected) }
         // Preview-only dashed outline, so people can see where the editable captions are.
-        if (state.mode == CollageMode.Meme) CollageRenderer.memeBoxes(state, size.width, size.height).forEach { r ->
+        val boxes = when (state.mode) {
+            CollageMode.Meme -> CollageRenderer.memeBoxes(state, size.width, size.height)
+            CollageMode.Poster -> CollageRenderer.posterBoxes(state, size.width, size.height)
+            else -> emptyList()
+        }
+        boxes.forEach { r ->
             drawRect(
                 accent.copy(alpha = 0.7f), Offset(r.left, r.top), androidx.compose.ui.geometry.Size(r.width(), r.height()),
                 style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
@@ -712,33 +737,30 @@ private fun DrawScope.drawMemeThumb(layout: MemeLayout, photoFill: Color) {
     }
 }
 
-/** Edits one caption live on the preview; the whole edit becomes one undo step when the dialog closes. */
+/** Edits one caption live on the preview; [onDone] commits the whole edit as one undo step. */
 @Composable
-private fun MemeCaptionDialog(index: Int, state: CollageState, vm: CollageViewModel, onClose: () -> Unit) {
-    val style = CollageRenderer.memeLayout(state, state.aspect, 1f).boxes[index].style
-    val caption = state.memeCaptions.getOrNull(index) ?: MemeCaption()
+private fun CaptionDialog(title: String, caption: MemeCaption, style: MemeStyle, onUpdate: ((MemeCaption) -> MemeCaption) -> Unit, onDone: () -> Unit) {
     val look = MemeLayouts.resolve(caption, style)
-    val finish = { vm.commit(); onClose() }
     AlertDialog(
-        onDismissRequest = finish,
-        title = { Text(stringResource(R.string.meme_edit_title)) },
+        onDismissRequest = onDone,
+        title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = caption.text,
-                    onValueChange = { v -> vm.updateCaption(index) { it.copy(text = v.take(MEME_MAX_TEXT)) } },
+                    onValueChange = { v -> onUpdate { it.copy(text = v.take(MEME_MAX_TEXT)) } },
                     label = { Text(stringResource(R.string.meme_text)) },
                     minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.size(8.dp))
                 LabeledSlider(stringResource(R.string.meme_size), caption.scale, 0.4f..1.6f,
-                    onChange = { v -> vm.updateCaption(index) { it.copy(scale = v) } }, onCommit = {}, reset = 1f)
+                    onChange = { v -> onUpdate { it.copy(scale = v) } }, onCommit = {}, reset = 1f)
                 Text(stringResource(R.string.meme_color), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.padding(top = 8.dp))
                 Row(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FilterChip(selected = caption.color == null, onClick = { vm.updateCaption(index) { it.copy(color = null) } }, label = { Text(stringResource(R.string.meme_color_default)) })
+                    FilterChip(selected = caption.color == null, onClick = { onUpdate { it.copy(color = null) } }, label = { Text(stringResource(R.string.meme_color_default)) })
                     MEME_COLORS.forEachIndexed { i, c ->
                         val on = caption.color == c
                         val cd = stringResource(R.string.meme_color_cd, i + 1)
@@ -746,16 +768,132 @@ private fun MemeCaptionDialog(index: Int, state: CollageState, vm: CollageViewMo
                             Modifier.size(28.dp).background(Color(c), CircleShape)
                                 .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
                                 .semantics { contentDescription = cd; role = Role.RadioButton; selected = on }
-                                .clickable { vm.updateCaption(index) { it.copy(color = c) } },
+                                .clickable { onUpdate { it.copy(color = c) } },
                         )
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.meme_outline), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), modifier = Modifier.weight(1f))
-                    Switch(checked = look.outline, onCheckedChange = { on -> vm.updateCaption(index) { it.copy(outline = on) } })
+                    Switch(checked = look.outline, onCheckedChange = { on -> onUpdate { it.copy(outline = on) } })
                 }
             }
         },
-        confirmButton = { TextButton(onClick = finish) { Text(stringResource(R.string.meme_done)) } },
+        confirmButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.meme_done)) } },
     )
+}
+
+/** Poster templates: built-in designs, or "Mẫu của tôi" with a save button; long-press a saved one to delete it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PosterPicker(state: CollageState, vm: CollageViewModel, mine: Boolean) {
+    val context = LocalContext.current
+    val store = remember { (context.applicationContext as LumenApp).posterTemplates }
+    var version by remember { mutableStateOf(0) }
+    var askName by remember { mutableStateOf(false) }
+    var toDelete by remember { mutableStateOf<PosterTemplate?>(null) }
+    val saved = remember(version) { store.list() }
+    val photoFill = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+
+    if (askName) {
+        var name by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { askName = false },
+            title = { Text(stringResource(R.string.poster_save_mine)) },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it.take(40) }, singleLine = true, label = { Text(stringResource(R.string.collage_template_name)) }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askName = false
+                    val ok = runCatching { store.save(name, vm.state ?: state) }.getOrNull() != null
+                    if (ok) version++ else Toast.makeText(context, Strings.t(R.string.collage_template_save_failed), Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(R.string.collage_save_layout_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { askName = false }) { Text(stringResource(R.string.collage_cancel)) } },
+        )
+    }
+    toDelete?.let { t ->
+        AlertDialog(
+            onDismissRequest = { toDelete = null },
+            title = { Text(stringResource(R.string.collage_delete_template, t.name)) },
+            confirmButton = { TextButton(onClick = { store.delete(t.id); toDelete = null; version++ }) { Text(stringResource(R.string.collage_delete)) } },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(stringResource(R.string.collage_cancel)) } },
+        )
+    }
+
+    if (mine) {
+        OutlinedButton(onClick = { askName = true }, modifier = Modifier.padding(horizontal = 16.dp)) { Text(stringResource(R.string.poster_save_mine)) }
+        if (saved.isEmpty()) {
+            Text(stringResource(R.string.poster_no_mine), color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f), modifier = Modifier.padding(16.dp, 8.dp))
+            return
+        }
+    }
+    val list = if (mine) saved else PosterTemplates.BUILT_IN
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        items(list, key = { it.id }) { t ->
+            val on = t.id == state.poster?.id
+            val label = if (mine) t.name.ifBlank { "—" } else stringResource(POSTER_LABELS.getValue(t.id))
+            Column(
+                Modifier.width(80.dp).semantics { role = Role.Button; selected = on }
+                    .combinedClickable(onClick = { vm.setPosterTemplate(t) }, onLongClick = { if (mine) toDelete = t }),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.size(56.dp).border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else Color.Gray),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val a = t.aspectW.toFloat() / t.aspectH
+                    Canvas(Modifier.size((if (a >= 1f) 48f else 48f * a).dp, (if (a >= 1f) 48f / a else 48f).dp)) { drawPosterThumb(t, photoFill) }
+                }
+                Text(
+                    label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 2,
+                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                )
+            }
+        }
+    }
+}
+
+private val POSTER_LABELS = mapOf(
+    "poster_travel" to R.string.poster_tpl_poster_travel, "poster_birthday" to R.string.poster_tpl_poster_birthday,
+    "poster_sale" to R.string.poster_tpl_poster_sale, "poster_quote" to R.string.poster_tpl_poster_quote,
+    "poster_wedding" to R.string.poster_tpl_poster_wedding, "poster_story" to R.string.poster_tpl_poster_story,
+    "poster_event" to R.string.poster_tpl_poster_event, "poster_minimal" to R.string.poster_tpl_poster_minimal,
+    "poster_menu" to R.string.poster_tpl_poster_menu, "poster_magazine" to R.string.poster_tpl_poster_magazine,
+)
+
+/** Poster sketch: real background and shapes, grey photo cells, a bar in each text's colour. */
+private fun DrawScope.drawPosterThumb(t: PosterTemplate, photoFill: Color) {
+    val w = size.width
+    val h = size.height
+    val side = size.minDimension
+    if (t.background2 != 0L) drawRect(Brush.verticalGradient(listOf(Color(t.background), Color(t.background2)))) else drawRect(Color(t.background))
+    fun shape(s: PosterShape) {
+        val tl = Offset(s.rect.l * w, s.rect.t * h)
+        val sz = androidx.compose.ui.geometry.Size((s.rect.r - s.rect.l) * w, (s.rect.b - s.rect.t) * h)
+        when (s.kind) {
+            "ellipse" -> {
+                if (s.fill != 0L) drawOval(Color(s.fill), tl, sz)
+                if (s.stroke != 0L) drawOval(Color(s.stroke), tl, sz, style = Stroke(maxOf(1f, s.strokeWidth * side)))
+            }
+            "line" -> drawLine(Color(s.stroke), tl, Offset(s.rect.r * w, s.rect.b * h), maxOf(1f, s.strokeWidth * side))
+            else -> {
+                if (s.fill != 0L) drawRoundRect(Color(s.fill), tl, sz, CornerRadius(s.corner * side))
+                if (s.stroke != 0L) drawRoundRect(Color(s.stroke), tl, sz, CornerRadius(s.corner * side), style = Stroke(maxOf(1f, s.strokeWidth * side)))
+            }
+        }
+    }
+    t.shapes.forEach(::shape)
+    t.cells.forEach { c ->
+        val tl = Offset(c.rect.l * w, c.rect.t * h)
+        val sz = androidx.compose.ui.geometry.Size((c.rect.r - c.rect.l) * w, (c.rect.b - c.rect.t) * h)
+        if (c.mask == "ellipse") drawOval(photoFill, tl, sz) else drawRoundRect(photoFill, tl, sz, CornerRadius(if (c.mask == "rect") 0f else c.corner * side + if (c.mask == "arch") sz.width / 2f else 0f))
+    }
+    t.overShapes.forEach(::shape)
+    t.texts.forEach { x ->
+        val rh = (x.rect.b - x.rect.t) * h
+        val barH = minOf(rh * 0.45f, x.size * side * 0.8f).coerceAtLeast(1f)
+        val top = x.rect.t * h + (rh - barH) * x.vAlign
+        val barW = (x.rect.r - x.rect.l) * w * 0.7f
+        val left = if (x.align == "left") x.rect.l * w else (x.rect.l + x.rect.r) / 2f * w - barW / 2f
+        drawRect(Color(x.color), Offset(left, top), androidx.compose.ui.geometry.Size(barW, barH))
+    }
 }

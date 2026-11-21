@@ -16,6 +16,16 @@ class CollageCompatTest {
         assertTrue(s.memeCaptions.isEmpty())
         assertEquals(false, s.shotTrim)
         assertTrue(s.shotCrops.isEmpty())
+        assertEquals(null, s.poster)
+        assertTrue(s.posterCaptions.isEmpty())
+    }
+
+    @Test fun posterRoundTrip() {
+        val s = CollageState(
+            templateId = "g1", root = LayoutNode.Leaf(0), images = listOf(CellImage("/a.jpg")), mode = CollageMode.Poster,
+            poster = app.lumen.editor.collage.PosterTemplates.BUILT_IN[3], posterCaptions = listOf(MemeCaption("Xin chào", color = 0xFF112233)),
+        )
+        assertEquals(s, json.decodeFromString(CollageState.serializer(), json.encodeToString(CollageState.serializer(), s)))
     }
 
     @Test fun shotCropsRoundTrip() {

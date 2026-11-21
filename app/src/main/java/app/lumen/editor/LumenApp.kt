@@ -19,6 +19,7 @@ class LumenApp : Application() {
     val settings: SettingsStore by lazy { SettingsStore(File(filesDir, "settings")) }
     val presets: PresetStore by lazy { PresetStore(File(filesDir, "presets")) }
     val collageTemplates: CollageTemplateStore by lazy { CollageTemplateStore(File(filesDir, "collage-templates")) }
+    val posterTemplates: app.lumen.editor.data.PosterTemplateStore by lazy { app.lumen.editor.data.PosterTemplateStore(File(filesDir, "poster-templates")) }
     val masks: MaskStore by lazy { MaskStore(File(filesDir, "masks")) }
     // App-wide so the loaded model survives screen changes; it holds at most one session.
     /** Imported AI model packs (05 / 11: big models are not in the APK, see data/ModelPacks). */

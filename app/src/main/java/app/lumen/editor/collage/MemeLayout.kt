@@ -25,6 +25,8 @@ data class MemeStyle(
     val outlineColor: Long = 0xFF000000,
     /** Where the text block sits in its box: 0 = top, 0.5 = middle, 1 = bottom. */
     val vAlign: Float = 0.5f,
+    /** Serif face (poster titles); memes keep the sans default. */
+    val serif: Boolean = false,
 )
 
 data class MemeBox(val rect: MemeRect, val style: MemeStyle)
