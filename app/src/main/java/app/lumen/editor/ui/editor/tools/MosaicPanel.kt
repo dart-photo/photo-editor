@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +28,7 @@ fun MosaicPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
     val m = MosaicMask.clamp(state.mosaic)
     val hasStrokes = state.mosaic.strokes.isNotEmpty()
     val eraser = brush.brush == "eraser"
+    val rect = brush.brush == MosaicMask.RECT
     Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -37,8 +41,19 @@ fun MosaicPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(selected = !eraser, onClick = { onBrush(brush.copy(brush = "solid")) }, label = { Text("Che") })
+            FilterChip(selected = !eraser && !rect, onClick = { onBrush(brush.copy(brush = "solid")) }, label = { Text(stringResource(R.string.tb_mosaic_cover)) })
+            FilterChip(selected = rect, onClick = { onBrush(brush.copy(brush = MosaicMask.RECT)) }, label = { Text(stringResource(R.string.tb_mosaic_rect)) })
             FilterChip(selected = eraser, onClick = { onBrush(brush.copy(brush = "eraser")) }, label = { Text(stringResource(R.string.tb_eraser)) })
+        }
+        // "Che mặt tự động" (13 C7): every face, or every face but the main person's.
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(enabled = !vm.mosaicBusy, onClick = { vm.autoMosaicFaces(skipLargest = false) }) { Text(stringResource(R.string.tb_mosaic_auto_faces)) }
+            OutlinedButton(enabled = !vm.mosaicBusy, onClick = { vm.autoMosaicFaces(skipLargest = true) }) { Text(stringResource(R.string.tb_mosaic_auto_except)) }
+            if (vm.mosaicBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
         LabeledSlider(stringResource(R.string.tb_brush_size), brush.width, 0.01f..0.15f, { onBrush(brush.copy(width = it)) }, {}, reset = 0.05f)
         LabeledSlider(stringResource(R.string.tb_mosaic_size), m.size, 0.005f..0.1f, { v -> vm.update { it.copy(mosaic = it.mosaic.copy(size = v)) } }, vm::commit, reset = 0.03f)

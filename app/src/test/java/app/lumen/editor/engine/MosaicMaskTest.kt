@@ -85,4 +85,61 @@ class MosaicMaskTest {
         assertEquals(0.05f, s.width, 1e-5f)
         assertEquals(0.5f, s.points[0], 1e-5f)
     }
+
+    private fun rect(x0: Float, y0: Float, x1: Float, y1: Float) = Stroke(brush = "rect", points = listOf(x0, y0, x1, y0, x1, y1, x0, y1))
+
+    @Test fun rectFillsItsQuadOnly() {
+        val m = MosaicMask.rasterize(listOf(rect(0.2f, 0.3f, 0.6f, 0.5f)), 1.5f)
+        assertEquals(255, at(m, 0.21f, 0.31f))
+        assertEquals(255, at(m, 0.59f, 0.49f))
+        assertEquals(0, at(m, 0.19f, 0.4f))
+        assertEquals(0, at(m, 0.4f, 0.52f))
+        // Exactly the area of the quad (within a row / column of pixels).
+        val count = m.count { it.toInt() != 0 }
+        assertTrue(count in (0.4f * 0.2f * n * n * 0.97f).toInt()..(0.4f * 0.2f * n * n * 1.03f).toInt())
+    }
+
+    @Test fun rotatedQuadIsFilled() {
+        val diamond = Stroke(brush = "rect", points = listOf(0.5f, 0.2f, 0.8f, 0.5f, 0.5f, 0.8f, 0.2f, 0.5f))
+        val m = MosaicMask.rasterize(listOf(diamond), 1f)
+        assertEquals(255, at(m, 0.5f, 0.5f))
+        assertEquals(0, at(m, 0.25f, 0.25f))
+    }
+
+    @Test fun eraserAfterRectClears() {
+        val erase = Stroke(brush = "eraser", width = 0.1f, points = listOf(0.4f, 0.4f))
+        val m = MosaicMask.rasterize(listOf(rect(0.2f, 0.2f, 0.6f, 0.6f), erase), 1f)
+        assertEquals(0, at(m, 0.4f, 0.4f))
+        assertEquals(255, at(m, 0.25f, 0.25f))
+    }
+
+    @Test fun rectStrokeMapsCornersToSource() {
+        val s = MosaicMask.rectStroke(0.6f, 0.2f, 0.1f, 0.4f, 400, 300, CropState())!!
+        assertEquals("rect", s.brush)
+        val expected = listOf(0.1f, 0.2f, 0.6f, 0.2f, 0.6f, 0.4f, 0.1f, 0.4f)
+        for (k in expected.indices) assertEquals(expected[k], s.points[k], 1e-4f)
+        // Through a quarter turn the output top-left lands on the source bottom-left.
+        val q = MosaicMask.rectStroke(0f, 0f, 0.5f, 0.5f, 400, 400, CropState(quarterTurns = 1))!!
+        assertEquals(0f, q.points[0], 1e-4f)
+        assertEquals(1f, q.points[1], 1e-4f)
+    }
+
+    @Test fun tinyRectIsIgnored() {
+        assertEquals(null, MosaicMask.rectStroke(0.5f, 0.5f, 0.501f, 0.7f, 400, 300, CropState()))
+    }
+
+    @Test fun faceStrokesPadAndSkipTheLargest() {
+        val small = floatArrayOf(0.1f, 0.1f, 0.2f, 0.2f)
+        val big = floatArrayOf(0.5f, 0.5f, 0.8f, 0.8f)
+        val all = MosaicMask.faceStrokes(listOf(small, big), skipLargest = false)
+        assertEquals(2, all.size)
+        // 20 % of the box size added on every side.
+        assertEquals(0.08f, all[0].points[0], 1e-5f)
+        assertEquals(0.22f, all[0].points[4], 1e-5f)
+        val rest = MosaicMask.faceStrokes(listOf(small, big), skipLargest = true)
+        assertEquals(1, rest.size)
+        assertEquals(0.08f, rest[0].points[0], 1e-5f)
+        assertTrue(MosaicMask.faceStrokes(emptyList(), skipLargest = true).isEmpty())
+        assertTrue(MosaicMask.faceStrokes(listOf(big), skipLargest = true).isEmpty())
+    }
 }

@@ -511,6 +511,41 @@ class EditorViewModel(
         }
     }
 
+    var mosaicBusy by mutableStateOf(false); private set
+
+    /**
+     * "Che mặt tự động" (13 C7): one cover rectangle per face, or per face but the largest when [skipLargest], added to the
+     * mosaic as one step. Uses the faces the face tool found, else a fresh detection that is not recorded in state.face.
+     */
+    fun autoMosaicFaces(skipLargest: Boolean) {
+        val detector = faceDetector
+        val photo = preview
+        val known = faces
+        if (photo == null || (known == null && detector == null)) {
+            error = Strings.t(R.string.core_err_face_unavailable)
+            return
+        }
+        if (mosaicBusy) return
+        mosaicBusy = true
+        viewModelScope.launch {
+            try {
+                val found = known ?: detector?.detect(photo).orEmpty()
+                if (found.isEmpty()) {
+                    error = Strings.t(R.string.tb_mosaic_no_faces)
+                    return@launch
+                }
+                val added = app.lumen.editor.engine.MosaicMask.faceStrokes(found.map { floatArrayOf(it.left, it.top, it.right, it.bottom) }, skipLargest)
+                if (added.isNotEmpty()) applyStep { it.copy(mosaic = it.mosaic.copy(strokes = it.mosaic.strokes + added)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.core_err_face_unavailable)
+            } finally {
+                mosaicBusy = false
+            }
+        }
+    }
+
     // MobileSAM embedding of the current preview (the encoder is the slow part; every tap reuses it).
     private var samCache: Pair<Bitmap, app.lumen.editor.engine.ai.SamEmbedding>? = null
 
