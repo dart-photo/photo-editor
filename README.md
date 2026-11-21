@@ -14,7 +14,7 @@ Kotlin + Jetpack Compose (Material 3), engine OpenGL ES 3.0, ONNX Runtime và Me
 Gọn trong một màn hình, chạy theo giao diện sáng / tối và tiếng Việt / tiếng Anh:
 - **Thanh trên:** logo, chữ Lumen, nút Cài đặt (icon).
 - **Ba thẻ lớn:** **Chỉnh ảnh**, **Làm đẹp** (chọn ảnh rồi mở thẳng công cụ Khuôn mặt), **Bố cục** (ghép 2–9 ảnh).
-- **Công cụ:** hàng icon tròn vuốt ngang: **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Ảnh thẻ**, **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, tách nền cả lô: PNG trong suốt hoặc nền trắng / xám, và đóng watermark đã lưu lên mọi ảnh), Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong, Xoá vật thể, Tách nền, Meme (chọn 1–9 ảnh, mở thẳng màn ghép ở chế độ Meme với mẫu chữ trên – dưới). Công cụ sửa ảnh: chọn ảnh rồi mở thẳng công cụ đó.
+- **Công cụ:** hàng icon tròn vuốt ngang: **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Ảnh thẻ**, **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, tách nền cả lô: PNG trong suốt hoặc nền trắng / xám, và đóng watermark đã lưu lên mọi ảnh), Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong, Xoá vật thể, Tách nền, Meme (chọn 1–9 ảnh, mở thẳng màn ghép ở chế độ Meme với mẫu chữ trên – dưới), **Ghép ảnh chụp màn hình** (chọn 2–9 ảnh chụp màn hình, mở ghép dọc đã tự cắt phần trùng), **Trình chiếu** (2–20 ảnh thành video MP4 hoặc GIF). Công cụ sửa ảnh: chọn ảnh rồi mở thẳng công cụ đó.
 - **Ảnh thẻ:** chọn một ảnh chân dung và quy cách (2×3, 3×4, 4×6 cm, hộ chiếu VN 4×6, visa Mỹ 2×2 in, Schengen 3,5×4,5, Trung Quốc 33×48, Nhật 45×45, hoặc tự nhập mm; 300 DPI). App tách người, đổi nền (trắng / xanh / đỏ / xám và vài màu khác), tự căn: đầu chiếm đúng tỉ lệ chiều cao, mắt nằm trên đường mắt, xoay cho hai mắt ngang; chỉnh cỡ đầu và dịch lên / xuống. Làm đẹp nhẹ (chỉ da, có kiểu nam). Kiểm tra: một khuôn mặt, nhìn thẳng, đầu thẳng, hai mắt mở, đủ sáng, đầu nằm trọn khung. Lưu ảnh đơn (JPEG ghi sẵn DPI) hoặc bản in 10×15 (4×6 in) xếp nhiều ảnh có đường cắt. Quy cách là gợi ý; cần kiểm tra yêu cầu chính thức.
 - **Nháp gần đây:** hàng ảnh nhỏ (8 nháp mới nhất), chạm để mở tiếp. **Xem tất cả** mở màn **Bản nháp**:
   - Mọi chỉnh sửa tự lưu.
@@ -107,13 +107,20 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 
 ### Bố cục (ghép nhiều ảnh)
 - **Lưới:** 2–9 ảnh, khoảng 35 bố cục dạng cây chia ô cộng ô đa giác. Kéo để đổi cỡ ô, đổi chỗ ảnh, xoay / lật từng ô. Nút "Gợi ý" xếp bố cục theo tỉ lệ các ảnh. Lưu được mẫu bố cục của bạn.
-- **Ghép dài:** nối dọc / nối ngang, kiểu phụ đề phim.
+- **Ghép dài:** nối dọc / nối ngang, kiểu phụ đề phim. **Tự cắt phần trùng (ảnh chụp màn hình):** bỏ thanh trạng thái / điều hướng giống nhau ở mọi ảnh và đoạn lặp giữa hai ảnh liền nhau (so khớp hàng), nối thành một ảnh dài liền mạch.
 - **Tự do:** ảnh nghiêng, viền trắng, bóng đổ.
 - **Meme:** 7 mẫu chế meme (chữ trên – dưới, chú thích nền trắng, khung đen + tiêu đề, hai lựa chọn, kỳ vọng – thực tế, bốn ô phản ứng, hai nút khó chọn); chạm vào chữ để sửa nội dung, cỡ, màu, viền; chữ tự co cho vừa ô.
+- **Poster:** 10 mẫu poster tự thiết kế (du lịch, sinh nhật, giảm giá, trích dẫn, đám cưới, kỷ niệm, sự kiện, tối giản, món ăn, bìa tạp chí) gồm ô ảnh (chữ nhật, bo góc, tròn, vòm), chữ và hình trang trí; chạm vào chữ để sửa, thay ảnh ở thẻ Ảnh; "Lưu thành mẫu của tôi" giữ cả chữ đã sửa.
+
+### Trình chiếu
+- Ghép 2–20 ảnh thành **video MP4** (H.264, 720p / 1080p, 30 hình/giây) hoặc **GIF động** (320 / 480 px, 10 hình/giây, bộ mã hoá GIF tự viết, khuếch tán màu tuỳ chọn).
+- Chuyển cảnh mờ dần, trượt hoặc zoom Ken Burns; 1–6 giây mỗi ảnh; tỉ lệ 16:9, 9:16, 1:1, 4:5; đổi thứ tự, bỏ ảnh; xem trước chạy lặp.
+- Video lưu vào `Phim/Lumen`, GIF vào `Ảnh/Lumen`.
 
 ### Lưu ảnh
 - **Định dạng:** JPEG / PNG / WebP, chất lượng 70–100, kích thước cạnh dài (gốc / 4096 / 2048 / 1080). Ảnh lưu vào `Ảnh/Lumen`.
 - **Chất lượng:** ảnh được render lại ở độ phân giải gốc (tối đa 8192 px). Xem trước và ảnh xuất dùng chung một shader, nên giống hệt nhau.
+- **Kích thước tuỳ chỉnh (màn sửa ảnh):** rộng × cao theo px, mm hoặc cm với DPI, khoá tỉ lệ; ô "Dung lượng tối đa (KB)" tự hạ chất lượng JPEG / WebP (tìm kiếm nhị phân) cho vừa; JPEG ghi sẵn DPI.
 - **Siêu nét AI ×2 / ×4** khi lưu (Real-ESRGAN, chạy theo ô); ảnh ra tối đa 4096 px cạnh dài.
 - Nền trong suốt được giữ khi lưu PNG / WebP.
 

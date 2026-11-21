@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.core.graphics.createBitmap
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -37,7 +39,7 @@ class SlideshowViewModel(paths: List<String>) : ViewModel() {
     var seconds by mutableFloatStateOf(2.5f)
     var ratio by mutableStateOf(RATIOS[0])
     /** Index into [VIDEO_SIDES] or [GIF_SIDES], depending on [format]. */
-    var sizeIndex by mutableStateOf(0)
+    var sizeIndex by mutableIntStateOf(0)
     var dither by mutableStateOf(true)
     /** Export progress 0..1, null when not exporting. */
     var progress by mutableStateOf<Float?>(null); private set
@@ -93,7 +95,7 @@ class SlideshowViewModel(paths: List<String>) : ViewModel() {
             val need = ceil(max(pv.width, pv.height) * max(w.toFloat() / pv.width, h.toFloat() / pv.height) * SlideshowTiming.KEN_BURNS_ZOOM).toInt().coerceIn(256, 4096)
             runCatching { runBlocking { ImageIO.decode(path, need) } }.getOrNull() ?: pv
         }
-        val frame = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val frame = createBitmap(w, h)
         val canvas = Canvas(frame)
         val render = { f: Int, out: IntArray ->
             SlideshowFrame.draw(canvas, w.toFloat(), h.toFloat(), timing.layersAt(f), ::photo)

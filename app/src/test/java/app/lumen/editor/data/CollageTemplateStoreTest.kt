@@ -92,6 +92,16 @@ class CollageTemplateStoreTest {
         assertEquals(listOf(15f, -10f), out.images.map { it.rotation })
     }
 
+    @Test fun screenshotCropsAreNotSaved() {
+        val store = CollageTemplateStore(tmp.newFolder())
+        val src = state("/a.jpg", "/b.jpg", mode = CollageMode.StitchVertical).copy(
+            shotTrim = true, shotCrops = listOf(app.lumen.editor.model.ShotCrop(0f, 0.8f), app.lumen.editor.model.ShotCrop(0.3f, 1f)),
+        )
+        val t = store.save("Shots", src)
+        assertTrue(t.style.shotTrim)
+        assertTrue(t.style.shotCrops.isEmpty())
+    }
+
     @Test fun deleteRemovesFromList() {
         val store = CollageTemplateStore(tmp.newFolder())
         val a = store.save("A", state("/a.jpg", "/b.jpg"))

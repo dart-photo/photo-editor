@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.graphics.createBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -86,7 +87,7 @@ object ImageIO {
     fun encode(bitmap: Bitmap, format: ExportFormat, quality: Int): ByteArray {
         val out = java.io.ByteArrayOutputStream()
         val toWrite = if (format == ExportFormat.Jpeg && bitmap.hasAlpha()) {
-            Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).also {
+            createBitmap(bitmap.width, bitmap.height).also {
                 Canvas(it).apply { drawColor(Color.WHITE); drawBitmap(bitmap, 0f, 0f, null) }
             }
         } else bitmap

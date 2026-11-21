@@ -115,6 +115,7 @@ import app.lumen.editor.ui.common.SizeOption
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.core.graphics.scale
 import kotlinx.coroutines.launch
 import app.lumen.editor.R
 import app.lumen.editor.ui.i18n.Strings
@@ -280,7 +281,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 val name = "lumen_${System.currentTimeMillis()}"
                 if (options.width > 0 && options.height > 0) {
                     // Exact size (13 E3): stretch only when the ratio was unlocked; quality search and DPI happen while encoding.
-                    val sized = if (out.width == options.width && out.height == options.height) out else Bitmap.createScaledBitmap(out, options.width, options.height, true)
+                    val sized = if (out.width == options.width && out.height == options.height) out else out.scale(options.width, options.height)
                     val bytes = withContext(Dispatchers.Default) { ImageIO.encodeForExport(sized, options) }
                     ImageIO.saveBytesToGallery(context, bytes, name, options.format.mime, options.format.extension)
                     Toast.makeText(context, Strings.t(R.string.size_saved, sized.width, sized.height, (bytes.size + 1023) / 1024), Toast.LENGTH_SHORT).show()

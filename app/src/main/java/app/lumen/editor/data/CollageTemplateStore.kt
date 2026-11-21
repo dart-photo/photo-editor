@@ -34,7 +34,8 @@ class CollageTemplateStore(private val dir: File) {
         val safe = clean.replace(Regex("[^A-Za-z0-9_-]"), "").take(40).ifEmpty { "collage" }
         val id = "$safe-${UUID.randomUUID().toString().take(6)}"
         // Photo paths are the user's; the template keeps only layout and per-slot pose.
-        val style = from.copy(images = from.images.map { it.copy(source = "") })
+        // Screenshot crops belong to those exact photos, so they are measured again after the template is applied.
+        val style = from.copy(images = from.images.map { it.copy(source = "") }, shotCrops = emptyList())
         val t = CollageTemplate(id, clean, from.images.size, style)
         writeAtomic(File(dir, "$id.json"), json.encodeToString(CollageTemplate.serializer(), t))
         return t

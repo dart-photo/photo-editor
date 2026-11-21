@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import app.lumen.editor.collage.CollageBackground
 import app.lumen.editor.collage.CollageLayout
 import android.graphics.RectF
+import androidx.core.graphics.scale
 import app.lumen.editor.collage.CollageRenderer
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.collage.Divider
@@ -65,8 +66,14 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
             state = s
             bitmaps = loadPreviews(s)
             // A Home screenshot stitch arrives with trimming on but nothing computed yet.
-            if (s.shotTrim && s.shotCrops.size != s.images.size) refreshShotCrops()
+            ensureShotCrops()
         }
+    }
+
+    /** Measures the screenshot crops when trimming is on but none match the photos (Home stitch, applied template). */
+    fun ensureShotCrops() {
+        val s = state ?: return
+        if (s.shotTrim && s.shotCrops.size != s.images.size) refreshShotCrops()
     }
 
     var analysing by mutableStateOf(false); private set
@@ -98,7 +105,7 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
             Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, m, true)
         }
         val h = (oriented.height * SHOT_WIDTH.toFloat() / oriented.width).toInt().coerceAtLeast(1)
-        val scaled = Bitmap.createScaledBitmap(oriented, SHOT_WIDTH, h, true)
+        val scaled = oriented.scale(SHOT_WIDTH, h)
         val row = IntArray(SHOT_WIDTH)
         val data = IntArray(SHOT_COLUMNS * h)
         for (y in 0 until h) {

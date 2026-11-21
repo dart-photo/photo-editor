@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -650,7 +651,7 @@ private fun MyTemplates(state: CollageState, vm: CollageViewModel) {
                 items(templates, key = { it.id }) { t ->
                     Column(
                         Modifier.combinedClickable(
-                            onClick = { vm.applyStep { cur -> store.apply(t, cur) } },
+                            onClick = { vm.applyStep { cur -> store.apply(t, cur) }; vm.ensureShotCrops() },
                             onLongClick = { toDelete = t },
                         ).width(72.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -788,7 +789,7 @@ private fun CaptionDialog(title: String, caption: MemeCaption, style: MemeStyle,
 private fun PosterPicker(state: CollageState, vm: CollageViewModel, mine: Boolean) {
     val context = LocalContext.current
     val store = remember { (context.applicationContext as LumenApp).posterTemplates }
-    var version by remember { mutableStateOf(0) }
+    var version by remember { mutableIntStateOf(0) }
     var askName by remember { mutableStateOf(false) }
     var toDelete by remember { mutableStateOf<PosterTemplate?>(null) }
     val saved = remember(version) { store.list() }
