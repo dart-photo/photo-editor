@@ -84,6 +84,10 @@ data class CollageState(
     val aspect get() = aspectW.toFloat() / aspectH
 }
 
+/** Visible part of a stitched photo, as fractions of its height (13 E2 screenshot trimming). */
+@Serializable
+data class ShotCrop(val top: Float = 0f, val bottom: Float = 1f)
+
 /** Polygon cell layout: [points] are x0,y0,x1,y1... on the canvas (0..1); cell i lists point indices and shows image slot i. */
 @Serializable
 data class PolyLayout(
