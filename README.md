@@ -37,7 +37,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - Tự động: một thanh làm đẹp; công tắc chế độ nam (làm mịn ít hơn, giữ râu, trang điểm chỉ còn nền, tạo khối, lông mày).
   - Da: làm mịn, đều màu, tông da, kết cấu, 6 preset da, giảm bóng dầu một chạm.
   - Mụn & nếp: xoá mụn / nốt ruồi tự động, rãnh cười, nếp quanh miệng, nếp nhăn, nếp cổ, cọ che khuyết điểm.
-  - Mắt & răng: sáng mắt, quầng thâm, bọng mắt, rãnh lệ, trắng răng, sửa mắt đỏ một chạm.
+  - Mắt & răng: sáng mắt, quầng thâm, bọng mắt, rãnh lệ, trắng răng, sửa mắt đỏ một chạm, **bỏ loá kính** một chạm (vùng tròng kính ước lượng từ mắt và lông mày; chỗ loá trắng được lấp bằng MI-GAN, mắt giữ nguyên).
   - Dáng mặt: 5 dáng mặt mẫu (Trái xoan, V, Tròn nhỏ, Thanh tú, Tự nhiên); thon mặt, xương hàm, cằm, trán, mắt to, khoảng cách mắt, mũi, miệng, chân tóc, cân đối.
   - Làm đầy & nâng: làm đầy, nâng mặt, má táo, đầy trán, nọng cằm.
   - Che mặt.
@@ -50,7 +50,9 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - Kiểu tóc không sinh ảnh: xoăn (sóng dọc tóc kèm bóng sáng theo sóng), phồng, duỗi (làm phẳng viền), có thanh mức; mặt và nền xa tóc đứng yên.
   - Làm mượt tóc theo hướng sợi; xoá tóc con quanh viền tóc (MI-GAN, gói Xoá vật thể).
   - Cọ mọc tóc: tô lên chỗ thưa, app vẽ sợi cùng màu và hướng với tóc gần đó.
-- **Dáng người:** nhận diện khung xương; thon người, eo, chân, tay, ngực, hông, vai, cổ, đầu nhỏ, chân dài / cao lên. Nền quanh người được giữ không cong.
+- **Dáng người:** nhận diện khung xương; thon người, eo, chân, **chân thẳng** (kéo gối về đường hông – mắt cá), tay, ngực, hông, vai, cổ, đầu nhỏ, chân dài / cao lên. Nền quanh người được giữ không cong.
+  - **Mịn da thân:** làm mịn da tay, chân, cổ (lớp "da thân" của Multiclass Selfie, gói Tóc) và vá đốm tối trên da; mặt không bị đụng.
+  - **Cọ xoá xăm:** tô lên hình xăm rồi xoá (MI-GAN).
 - **Nét mặt AI:** phục hồi khuôn mặt mờ hoặc ảnh cũ (GFPGAN), có thanh mức độ.
 
 **Chỉnh**
@@ -65,6 +67,9 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 - **Màu:** HSL 8 dải, tách tông, bánh xe màu ba vùng.
 - **Màu chọn lọc:** ống hút chọn một màu trên ảnh rồi chỉnh riêng dải màu đó.
 - **Cục bộ:** tối đa 8 điểm chỉnh riêng, bám theo ảnh khi cắt hoặc xoay.
+- **Ảnh cũ:**
+  - **Tô màu** ảnh đen trắng bằng DDColor (gói Tô màu ảnh, 135 MB), có thanh độ đậm màu; ảnh xem trước và ảnh lưu dùng cùng một bản đồ màu ghép với độ sáng ở đúng độ phân giải. Giữ tay trên ảnh để xem bản chưa tô.
+  - **Xoá bụi, vết xước:** tìm đốm bụi và vết xước sáng trên toàn ảnh; đốm nhỏ được vá, vết xước dài được lấp bằng MI-GAN. Đường tối dài (tóc, dây điện) được giữ, đốm sáng trong mắt cũng vậy.
 
 **Bộ lọc**
 - **Bộ lọc:** 8 bộ lọc tự viết (mỗi bộ là LUT 33³), nhập LUT `.cube` của bạn, Yêu thích, xếp chồng tối đa 5 bộ lọc, cọ gỡ bộ lọc, giữ ảnh gốc cho chủ thể hoặc nền. Mỗi bộ lọc có ảnh demo.
@@ -86,6 +91,11 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - **Clipboard:** nhấn giữ lên ảnh để copy chủ thể (PNG nền trong suốt) vào clipboard; nút "Dán từ clipboard" tách nền ảnh vừa copy rồi ghép vào.
 - **Xoá phông:** kiểu DSLR (theo độ sâu ảnh) hoặc cổ điển; chạm để đổi điểm nét, 7 kiểu đốm sáng, cọ giữ nét / làm mờ.
 - **Xoá vật thể:** tô lên vật, hoặc chạm để chọn cả vật (MobileSAM), hoặc "Tìm người phía sau" để tự chọn người qua đường; AI lấp lại vùng trống cho liền với nền.
+- **Chữ** (PP-OCRv5):
+  - **Xoá mọi chữ:** tìm mọi dòng chữ, watermark rồi lấp bằng MI-GAN; chạy lại thì thay lần xoá trước.
+  - **Trích chữ:** đọc chữ trong ảnh, hiện để chọn và chép vào clipboard.
+  - **Sửa chữ:** chạm một dòng chữ, sửa nội dung; app xoá dòng cũ và đặt layer chữ mới cùng chỗ, cùng cỡ, cùng màu.
+  - **Chỉ đọc đúng chữ Latin:** bộ nhận dạng thiếu 90 chữ tiếng Việt có dấu thanh (ạ, ả, ế, ộ…), nên trích / sửa chữ tiếng Việt có dấu sẽ ra sai. Xoá chữ thì dùng được với mọi chữ.
 - **Sao chép / vá.**
 
 **Chữ & vẽ**
@@ -146,6 +156,9 @@ Model nhỏ nằm sẵn trong app. Model lớn tự tải **khi bạn dùng tín
 | MobileSAM | chạm chọn | 43 MB | Apache-2.0 | tải khi cần |
 | MI-GAN | xoá vật thể | 27 MB | MIT | tải khi cần |
 | GFPGAN v1.4 | nét mặt AI | 325 MB | Apache-2.0 + phần phi thương mại | tải khi cần |
+| PP-OCRv5 mobile det | tìm chữ (xoá / trích / sửa chữ) | 4,6 MB | Apache-2.0 | tải khi cần |
+| latin PP-OCRv5 mobile rec | đọc chữ Latin (trích / sửa chữ) | 7,7 MB | Apache-2.0 | tải khi cần |
+| DDColor tiny (fp16) | tô màu ảnh đen trắng | 129 MB | Apache-2.0 | tải khi cần |
 
 Nguồn, SHA-256 và giấy phép chi tiết của từng file nằm trong [`app/src/main/assets/models/MODELS.md`](app/src/main/assets/models/MODELS.md). Link tải ghim theo commit Hugging Face hoặc thư mục phiên bản MediaPipe (riêng dáng người phải theo `latest`) trong `data/ModelPacks.kt`.
 
@@ -199,6 +212,8 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Kết cấu / rõ nét / khử sương dùng mipmap làm ảnh mờ, nên ở mức mạnh có thể thấy quầng quanh biên.
 - Nét mặt AI: ở ảnh rất mờ có thể thấy chỗ chuyển từ tóc nét sang tóc mờ; tối đa 8 mặt mỗi lần.
 - Dáng người: mỗi ảnh một người.
+- Trích / sửa chữ chỉ đọc đúng chữ Latin; chữ tiếng Việt có dấu thanh bị đọc sai (bộ nhận dạng không có các chữ đó).
+- Tô màu: màu là màu AI đoán; đồ vật không có gợi ý màu (quần áo, xe) có thể ra màu nhạt hoặc khác thật.
 
 ## Giấy phép và nguồn
 - **Model AI:** xem bảng trên và [`MODELS.md`](app/src/main/assets/models/MODELS.md). GFPGAN có thành phần chỉ cho dùng phi thương mại (StyleGAN2, DFDNet); dùng được vì Lumen miễn phí và phi thương mại. Toàn văn giấy phép nằm trong `model-packs/GFPGAN-ONNX-README.md`.
