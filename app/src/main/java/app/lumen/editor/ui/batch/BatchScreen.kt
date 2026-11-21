@@ -111,6 +111,24 @@ fun BatchScreen(vm: BatchViewModel, onClose: () -> Unit) {
                 label = { Text(stringResource(R.string.batch_match_first)) },
             )
         }
+        // "Tách nền" (13 C5): cut every photo out, transparent PNG or on a plain colour.
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.batch_cutout), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+            BatchPlan.CUTOUT_CHOICES.forEach { choice ->
+                FilterChip(
+                    selected = vm.cutout == choice,
+                    enabled = !vm.running && !vm.finished,
+                    onClick = { vm.chooseCutout(choice) },
+                    label = {
+                        Text(stringResource(when (choice) {
+                            "white" -> R.string.batch_cutout_white
+                            "grey" -> R.string.batch_cutout_grey
+                            else -> R.string.batch_cutout_clear
+                        }))
+                    },
+                )
+            }
+        }
         if (!EditClipboard.hasContent && vm.presetList.isEmpty()) {
             Text(stringResource(R.string.batch_no_recipe), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }

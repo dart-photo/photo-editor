@@ -91,4 +91,14 @@ class BatchPlanTest {
         assertEquals(0.5f, s.adjust.localTone)
         assertEquals(2, s.adjust.denoise)
     }
+
+    @Test fun cutoutChoices() {
+        assertEquals(null, BatchPlan.cutoutBackground(BatchPlan.CUTOUT_OFF))
+        assertEquals(0L, BatchPlan.cutoutBackground("clear"))
+        assertEquals(0xFFFFFFFF, BatchPlan.cutoutBackground("white"))
+        assertEquals(null, BatchPlan.cutoutBackground("bogus"))
+        assertEquals(ExportFormat.Png, BatchPlan.cutoutFormat("clear", ExportFormat.Jpeg))
+        assertEquals(ExportFormat.Jpeg, BatchPlan.cutoutFormat("white", ExportFormat.Jpeg))
+        assertEquals(ExportFormat.WebP, BatchPlan.cutoutFormat(BatchPlan.CUTOUT_OFF, ExportFormat.WebP))
+    }
 }

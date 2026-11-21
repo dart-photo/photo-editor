@@ -30,6 +30,21 @@ object BatchPlan {
         return state.copy(filter = state.filter.copy(match = match))
     }
 
+    /** "Tách nền" (13 C5) choices: off, transparent PNG, or a plain background colour. */
+    const val CUTOUT_OFF = "off"
+    val CUTOUT_CHOICES = listOf("clear", "white", "grey")
+
+    /** Background for a cutout choice: null = no cutout, 0 = transparent, else an opaque ARGB colour. */
+    fun cutoutBackground(choice: String): Long? = when (choice) {
+        "clear" -> 0L
+        "white" -> 0xFFFFFFFF
+        "grey" -> 0xFFEDEDED
+        else -> null
+    }
+
+    /** A transparent cutout must be PNG (JPEG has no alpha, lossy WebP would fringe it); otherwise the user's format. */
+    fun cutoutFormat(choice: String, chosen: ExportFormat): ExportFormat = if (choice == "clear") ExportFormat.Png else chosen
+
     /** Returns (done, failed, pending). */
     fun summary(items: List<BatchItem>): Triple<Int, Int, Int> {
         val done = items.count { it.status == "done" }

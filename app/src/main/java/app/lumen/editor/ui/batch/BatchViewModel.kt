@@ -31,6 +31,8 @@ class BatchViewModel(
     @Suppress("unused") private val store: DraftStore,
     private val presets: PresetStore,
     paths: List<String>,
+    /** Runs the subject model for "Tách nền" (13 C5); null = the option does nothing. */
+    private val models: app.lumen.editor.engine.ai.ModelRunner? = null,
 ) : ViewModel() {
 
     var items by mutableStateOf(paths.take(BatchPlan.MAX_PHOTOS).map { BatchItem(it) }); private set
@@ -41,6 +43,8 @@ class BatchViewModel(
     var finished by mutableStateOf(false); private set
     /** "Theo tông ảnh đầu" (13 A4): every photo is colour-matched to the first one; works with or without a recipe. */
     var matchFirst by mutableStateOf(false); private set
+    /** "Tách nền" (13 C5): BatchPlan.CUTOUT_OFF or one of BatchPlan.CUTOUT_CHOICES. */
+    var cutout by mutableStateOf(BatchPlan.CUTOUT_OFF); private set
 
     private var job: Job? = null
 
@@ -48,7 +52,13 @@ class BatchViewModel(
         viewModelScope.launch { presetList = withContext(Dispatchers.IO) { presets.list() } }
     }
 
-    val canStart: Boolean get() = !running && !finished && (recipe() != null || matchFirst)
+    val canStart: Boolean get() = !running && !finished && (recipe() != null || matchFirst || cutout != BatchPlan.CUTOUT_OFF)
+
+    /** Picks a cutout background; picking the current one again turns the cutout off. */
+    fun chooseCutout(choice: String) {
+        if (running) return
+        cutout = if (cutout == choice) BatchPlan.CUTOUT_OFF else choice
+    }
 
     fun toggleMatchFirst() {
         if (running) return
@@ -79,7 +89,8 @@ class BatchViewModel(
 
     fun start(context: Context, view: PreviewView, options: ExportOptions) {
         if (running || finished) return
-        val state = BatchPlan.stateFor(recipe() ?: (if (matchFirst) EditState() else return))
+        val state = BatchPlan.stateFor(recipe() ?: (if (matchFirst || cutout != BatchPlan.CUTOUT_OFF) EditState() else return))
+        val cut = cutout
         val appContext = context.applicationContext
         val match = matchFirst
         running = true
@@ -92,7 +103,7 @@ class BatchViewModel(
                     val own = if (first == null) null else if (index == 0) first else labStats(items[index].path)
                     val photoState = if (first != null && own != null) BatchPlan.matchToFirst(state, index, own, first) else state
                     view.setState(photoState, false)
-                    process(appContext, view, options, index, photoState)
+                    process(appContext, view, options, index, photoState, cut)
                 }
             } finally {
                 running = false
@@ -101,7 +112,7 @@ class BatchViewModel(
         }
     }
 
-    private suspend fun process(context: Context, view: PreviewView, options: ExportOptions, index: Int, state: EditState) {
+    private suspend fun process(context: Context, view: PreviewView, options: ExportOptions, index: Int, state: EditState, cut: String) {
         var full: Bitmap? = null
         var out: Bitmap? = null
         try {
@@ -112,7 +123,24 @@ class BatchViewModel(
             full = withContext(Dispatchers.Default) { DenoiseBitmap.apply(decoded, state.adjust.denoise) }
             if (full !== decoded) decoded.recycle()
             out = renderWhenReady(view, full, options.maxSide)
-            ImageIO.saveToGallery(context, out, "lumen_batch_${System.currentTimeMillis()}_$index", options.format, options.quality)
+            val background = BatchPlan.cutoutBackground(cut)
+            if (background != null) {
+                // The subject model runs on the finished render, so the mask fits exactly what is saved.
+                val runner = models ?: error("cutout unavailable")
+                val rendered = out
+                val mask = app.lumen.editor.engine.ai.Segmenter.segment(runner, rendered, "subject")
+                check(app.lumen.editor.engine.ai.SegmenterMath.coverage(mask.alpha) >= MIN_SUBJECT_COVERAGE) { "no subject" }
+                out = withContext(Dispatchers.Default) {
+                    val w = rendered.width
+                    val h = rendered.height
+                    val px = IntArray(w * h)
+                    rendered.getPixels(px, 0, w, 0, 0, w, h)
+                    val cutPx = app.lumen.editor.engine.BatchCutout.apply(px, w, h, mask, background)
+                    Bitmap.createBitmap(cutPx, w, h, Bitmap.Config.ARGB_8888)
+                }
+                rendered.recycle()
+            }
+            ImageIO.saveToGallery(context, out, "lumen_batch_${System.currentTimeMillis()}_$index", BatchPlan.cutoutFormat(cut, options.format), options.quality)
             mark(index, "done")
         } catch (e: CancellationException) {
             throw e
@@ -159,5 +187,7 @@ class BatchViewModel(
         const val STATS_SIDE = 256
         const val READY_POLL_MS = 100L
         const val READY_TIMEOUT_MS = 5_000L
+        // Like the editor's cutout: under 0.5 % of pixels is "no subject", counted as a failed photo.
+        const val MIN_SUBJECT_COVERAGE = 0.005f
     }
 }

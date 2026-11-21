@@ -187,7 +187,7 @@ private fun AppRoot(store: DraftStore) {
         }
         is Screen.Batch -> ScreenScope(s) {
             val app = LocalContext.current.applicationContext as LumenApp
-            val vm = viewModel { BatchViewModel(store, app.presets, s.paths) }
+            val vm = viewModel { BatchViewModel(store, app.presets, s.paths, app.models) }
             BatchScreen(vm, onClose = { screen = Screen.Home })
         }
         is Screen.Collage -> ScreenScope(s) {
