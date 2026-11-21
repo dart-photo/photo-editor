@@ -103,6 +103,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 - **Lưới:** 2–9 ảnh, khoảng 35 bố cục dạng cây chia ô cộng ô đa giác. Kéo để đổi cỡ ô, đổi chỗ ảnh, xoay / lật từng ô. Nút "Gợi ý" xếp bố cục theo tỉ lệ các ảnh. Lưu được mẫu bố cục của bạn.
 - **Ghép dài:** nối dọc / nối ngang, kiểu phụ đề phim.
 - **Tự do:** ảnh nghiêng, viền trắng, bóng đổ.
+- **Meme:** 7 mẫu chế meme (chữ trên – dưới, chú thích nền trắng, khung đen + tiêu đề, hai lựa chọn, kỳ vọng – thực tế, bốn ô phản ứng, hai nút khó chọn); chạm vào chữ để sửa nội dung, cỡ, màu, viền; chữ tự co cho vừa ô.
 
 ### Lưu ảnh
 - **Định dạng:** JPEG / PNG / WebP, chất lượng 70–100, kích thước cạnh dài (gốc / 4096 / 2048 / 1080). Ảnh lưu vào `Ảnh/Lumen`.
