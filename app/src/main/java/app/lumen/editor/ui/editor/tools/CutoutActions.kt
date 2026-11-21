@@ -59,6 +59,48 @@ object CutoutActions {
         }
     }
 
+    /**
+     * Long-press on the cut-out photo: copies the subject (transparent PNG) to the phone clipboard, so it can be pasted
+     * into chats or other apps. Returns a status, or null when Android shows its own "copied" confirmation (13+).
+     */
+    suspend fun copySubject(context: Context, vm: EditorViewModel): String? {
+        val preview = vm.preview ?: return Strings.t(R.string.ta_cutout_no_cutout)
+        val mask = vm.cutoutMask ?: return Strings.t(R.string.ta_cutout_no_cutout)
+        val uri = withContext(Dispatchers.IO) {
+            var out: Bitmap? = null
+            try {
+                val px = IntArray(preview.width * preview.height)
+                preview.getPixels(px, 0, preview.width, 0, 0, preview.width, preview.height)
+                val (pixels, size) = CutoutSticker.cut(px, preview.width, preview.height, mask) ?: return@withContext null
+                out = Bitmap.createBitmap(size[0], size[1], Bitmap.Config.ARGB_8888).apply { setPixels(pixels, 0, size[0], 0, 0, size[0], size[1]) }
+                // Shared through FileProvider (cache/shared); one file, replaced on each copy.
+                val dir = File(context.cacheDir, "shared/clip").apply { mkdirs() }
+                val file = File(dir, "lumen-subject.png")
+                FileOutputStream(file).use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            } catch (e: Exception) {
+                null
+            } catch (e: OutOfMemoryError) {
+                null
+            } finally {
+                out?.recycle()
+            }
+        } ?: return Strings.t(R.string.clip_copy_failed)
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+        clipboard.setPrimaryClip(android.content.ClipData.newUri(context.contentResolver, Strings.t(R.string.clip_label), uri))
+        return if (android.os.Build.VERSION.SDK_INT >= 33) null else Strings.t(R.string.clip_copied)
+    }
+
+    /** "Dán từ clipboard": cuts out an image copied in another app (or in Lumen) and adds it like "Thêm ảnh tách nền". */
+    suspend fun pasteFromClipboard(context: Context, vm: EditorViewModel): String {
+        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+        val clip = clipboard.primaryClip ?: return Strings.t(R.string.clip_no_image)
+        val uri = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+            .firstOrNull { u -> context.contentResolver.getType(u)?.startsWith("image/") == true }
+            ?: return Strings.t(R.string.clip_no_image)
+        return addCutoutPicture(context, vm, uri)
+    }
+
     private const val PICKED_MAX_SIDE = 2048
 
     /** "Thêm ảnh tách nền": cut the subject out of another picture, keep it in the library and insert it as a layer. */

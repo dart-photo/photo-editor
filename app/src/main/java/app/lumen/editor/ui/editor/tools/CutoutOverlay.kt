@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +48,7 @@ internal fun tapInsidePhoto(u: Float, v: Float) = u in 0f..1f && v in 0f..1f
 
 /** Tints what is outside the mask and paints refine strokes with [brush] ("solid" adds, "quick" grows along colour and edges, "eraser" removes). */
 @Composable
-fun CutoutOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: Stroke, modifier: Modifier) {
+fun CutoutOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: Stroke, modifier: Modifier, onLongPress: () -> Unit = {}) {
     // Nothing to refine until the model has run (unless tap mode is picking the first object); the shader tints the outside, so no mask is drawn here.
     if (vm.cutoutMask == null && !isTapBrush(brush.brush)) return
     val current by rememberUpdatedState(state)
@@ -56,6 +57,8 @@ fun CutoutOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush:
     val srcH = preview.height
     // Stroke being dragged, in OUTPUT space; converted to source uv on release.
     var live by remember { mutableStateOf<Stroke?>(null) }
+    val longPress by rememberUpdatedState(onLongPress)
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     Canvas(
         modifier = modifier.pointerInput(srcW, srcH) {
@@ -87,10 +90,29 @@ fun CutoutOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush:
                     }
                     return@awaitEachGesture
                 }
+                // Holding still copies the cut-out subject to the clipboard; moving (or lifting) first paints as before.
+                if (vm.cutoutMask != null) {
+                    val held = awaitLongPressOrCancellation(down.id)
+                    if (held != null) {
+                        held.consume()
+                        haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        longPress()
+                        do { val event = awaitPointerEvent() } while (event.changes.any { it.pressed })
+                        return@awaitEachGesture
+                    }
+                }
                 val base = brushNow.copy(brush = cutoutStrokeBrush(brushNow.brush), points = emptyList())
                 var s = StrokeMath.append(base, nx(down.position.x), ny(down.position.y))
+                currentEvent.changes.firstOrNull { it.id == down.id }?.let { s = StrokeMath.append(s, nx(it.position.x), ny(it.position.y)) }
                 live = s
                 var cancelled = false
+                // The long-press wait may already have seen the finger lift (a tap = a dot).
+                if (currentEvent.changes.none { it.pressed }) {
+                    live = null
+                    val src = MosaicMask.toSource(StrokeMath.simplify(s), srcW, srcH, current.crop)
+                    if (src.points.isNotEmpty()) vm.applyStep { st -> st.copy(cutout = st.cutout.copy(strokes = st.cutout.strokes + src)) }
+                    return@awaitEachGesture
+                }
                 do {
                     val event = awaitPointerEvent()
                     // A second finger means pinch/pan intent, not drawing.

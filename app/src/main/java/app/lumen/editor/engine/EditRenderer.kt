@@ -152,6 +152,41 @@ class EditRenderer {
         }
     }
 
+    /**
+     * Demo thumbnails: renders each of [states] on [source] (a small sample photo), without the edited photo's own masks,
+     * faces, hair or body warp, then puts everything back. Runs on the GL thread like [renderToBitmap].
+     */
+    fun renderDemos(source: Bitmap, states: List<EditState>, maxSide: Int): List<Bitmap> {
+        val keep = listOf<Any?>(state, showFullCanvas, cutoutMask, showCutoutMask, bokehField, showBokehMask, faceRender, makeupRender, hairField, bodyWarp, showHairMask)
+        showFullCanvas = false
+        cutoutMask = null; showCutoutMask = false
+        bokehField = null; showBokehMask = false
+        faceRender = null; makeupRender = null
+        hairField = null; showHairMask = false
+        bodyWarp = null
+        try {
+            return states.map { s ->
+                state = s
+                renderToBitmap(source, maxSide)
+            }
+        } finally {
+            @Suppress("UNCHECKED_CAST")
+            run {
+                state = keep[0] as EditState
+                showFullCanvas = keep[1] as Boolean
+                cutoutMask = keep[2] as Mask?
+                showCutoutMask = keep[3] as Boolean
+                bokehField = keep[4] as BokehField?
+                showBokehMask = keep[5] as Boolean
+                faceRender = keep[6] as FaceRender?
+                makeupRender = keep[7] as MakeupRender?
+                hairField = keep[8] as HairField?
+                bodyWarp = keep[9] as FloatArray?
+                showHairMask = keep[10] as Boolean
+            }
+        }
+    }
+
     /** Uploads the preview bitmap if it changed. Returns false when there is nothing to draw. */
     private fun syncSource(): Boolean {
         if (program == 0) return false

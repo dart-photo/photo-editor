@@ -53,7 +53,9 @@ import app.lumen.editor.data.Presets
 import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.common.readPresetText
 import app.lumen.editor.ui.common.sharePreset
+import app.lumen.editor.ui.editor.DemoTile
 import app.lumen.editor.ui.editor.EditorViewModel
+import app.lumen.editor.ui.editor.RequestDemos
 import app.lumen.editor.ui.i18n.Strings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -108,27 +110,29 @@ fun PresetPanel(state: EditState, vm: EditorViewModel) {
 
     Column(
         // Fixed height so the photo does not move under the finger.
-        Modifier.height(230.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+        Modifier.height(270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.preset_builtin_section), style = MaterialTheme.typography.labelLarge)
             if (busy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = vm.lastPreset == Presets.AUTO_ID,
-                onClick = { vm.autoPreset() },
-                enabled = !busy,
-                label = { Text(stringResource(R.string.preset_auto)) },
-            )
+        // Demo pictures: each preset's colour on the sample photo; "Tự động" shows the sample tuned automatically.
+        val demoSample = remember { android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.demo_macaw) }
+        val autoDemo = remember(demoSample) {
+            val px = IntArray(demoSample.width * demoSample.height)
+            demoSample.getPixels(px, 0, demoSample.width, 0, 0, demoSample.width, demoSample.height)
+            Presets.auto(px, demoSample.width, demoSample.height, hasFaces = false)
+        }
+        RequestDemos(
+            listOf("preset:auto" to Presets.apply(autoDemo, EditState())) +
+                BuiltinPresets.ALL.map { "preset:${it.id}" to Presets.apply(it, EditState()) } +
+                mine.map { "preset:${it.id}" to Presets.apply(it, EditState()) },
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DemoTile("preset:auto", stringResource(R.string.preset_auto), vm.lastPreset == Presets.AUTO_ID, onClick = { vm.autoPreset() }, enabled = !busy)
             BuiltinPresets.ALL.forEach { p ->
-                FilterChip(
-                    selected = vm.lastPreset == p.id,
-                    onClick = { vm.applyPreset(p) },
-                    enabled = !busy,
-                    label = { Text(stringResource(builtinPresetNameRes(p.id))) },
-                )
+                DemoTile("preset:${p.id}", stringResource(builtinPresetNameRes(p.id)), vm.lastPreset == p.id, onClick = { vm.applyPreset(p) }, enabled = !busy)
             }
         }
 
@@ -136,21 +140,13 @@ fun PresetPanel(state: EditState, vm: EditorViewModel) {
         if (mine.isEmpty()) {
             Text(stringResource(R.string.preset_mine_empty), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
         } else {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 mine.forEach { p ->
                     Box {
-                        val selected = vm.lastPreset == p.id
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .heightIn(min = 32.dp)
-                                .semantics { role = Role.Button }
-                                .combinedClickable(enabled = !busy, onClick = { vm.applyPreset(p) }, onLongClick = { menuFor = p }),
-                        ) {
-                            Text(p.name, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
-                        }
+                        DemoTile(
+                            "preset:${p.id}", p.name, vm.lastPreset == p.id,
+                            onClick = { vm.applyPreset(p) }, onLongClick = { menuFor = p }, enabled = !busy,
+                        )
                         DropdownMenu(expanded = menuFor?.id == p.id, onDismissRequest = { menuFor = null }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.preset_share)) }, onClick = {
                                 menuFor = null

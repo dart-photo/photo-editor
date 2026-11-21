@@ -31,16 +31,18 @@ fun EffectPanel(state: EditState, vm: EditorViewModel) {
         Modifier.fillMaxWidth().heightIn(max = 270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        app.lumen.editor.ui.editor.RequestDemos(Effects.all.map { "fx:${it.id}" to EditState(effect = EffectState(it.id)) })
         LazyRow(
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items(Effects.all, key = { it.id }) { e ->
-                FilterChip(
+                app.lumen.editor.ui.editor.DemoTile(
+                    key = "fx:${e.id}",
+                    label = stringResource(e.nameRes),
                     selected = e.id == current.id,
                     // Picking a new effect starts from full strength and a middle amount.
                     onClick = { vm.applyStep { it.copy(effect = EffectState(e.id)) } },
-                    label = { Text(e.name) }, // i18n: core Names (effectNameRes)
                 )
             }
         }

@@ -19,8 +19,8 @@ const val PRESET_EXTENSION = "lumenpreset"
 /** Sends [preset] as a small .lumenpreset file through the Android share sheet (Zalo, Messenger, Drive…). */
 fun sharePreset(context: Context, store: PresetStore, preset: Preset) {
     val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-    // Old shared files are not needed once sent; keep the folder small.
-    dir.listFiles()?.forEach { it.delete() }
+    // Old shared presets are not needed once sent; keep the folder small (the clipboard image lives in shared/clip).
+    dir.listFiles()?.filter { it.isFile && it.name.endsWith(".$PRESET_EXTENSION") }?.forEach { it.delete() }
     val safe = preset.name.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "preset" }.take(40)
     val file = File(dir, "$safe.$PRESET_EXTENSION")
     file.writeText(store.exportJson(preset), Charsets.UTF_8)

@@ -155,6 +155,16 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
     }
     val addPictureButton: @Composable () -> Unit = {
         OutlinedButton(onClick = { picker.launch("image/*") }, enabled = !stickerBusy && !busy && !addBusy) { Text(stringResource(R.string.ta_cutout_add_picture)) }
+        OutlinedButton(onClick = {
+            addBusy = true
+            scope.launch {
+                status = try {
+                    CutoutActions.pasteFromClipboard(context, vm)
+                } finally {
+                    addBusy = false
+                }
+            }
+        }, enabled = !stickerBusy && !busy && !addBusy) { Text(stringResource(R.string.clip_paste)) }
     }
 
     fun edit(transform: (CutoutState) -> CutoutState) = vm.update { s -> s.copy(cutout = transform(s.cutout)) }
@@ -178,7 +188,7 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                 if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             }
             // Pasting a cut-out from another photo does not need this photo to be cut first.
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 addPictureButton()
                 if (addBusy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             }
@@ -216,6 +226,7 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
 
         when (group) {
             CutoutGroup.Cut -> {
+                Text(stringResource(R.string.clip_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -223,18 +223,16 @@ private fun LookRow(
     onClick: (String) -> Unit,
     onLongClick: (String) -> Unit,
 ) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+    // Each look shows the sample photo through it (DemoThumbs).
+    app.lumen.editor.ui.editor.RequestDemos(items.map { "look:${it.id}" to EditState(filter = app.lumen.editor.model.FilterState(it.id, 1f)) })
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp)) {
         items(items) { item ->
-            val selected = item.id == selectedId
-            val bg = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface
-            Text(
-                (if (item.id in favourites) "★ " else "") + item.name,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(bg)
-                    .combinedClickable(onClick = { onClick(item.id) }, onLongClick = { onLongClick(item.id) })
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            app.lumen.editor.ui.editor.DemoTile(
+                key = "look:${item.id}",
+                label = (if (item.id in favourites) "★ " else "") + item.name,
+                selected = item.id == selectedId,
+                onClick = { onClick(item.id) },
+                onLongClick = { onLongClick(item.id) },
             )
         }
     }

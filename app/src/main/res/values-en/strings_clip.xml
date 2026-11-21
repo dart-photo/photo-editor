@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clip_paste">Paste from clipboard</string>
+    <string name="clip_label">Cut-out picture</string>
+    <string name="clip_copied">Subject copied to the clipboard</string>
+    <string name="clip_copy_failed">Could not copy the subject</string>
+    <string name="clip_no_image">The clipboard has no picture. Copy one first.</string>
+    <string name="clip_hint">Press and hold the photo to copy the cut-out subject (transparent background) to the clipboard.</string>
+</resources>

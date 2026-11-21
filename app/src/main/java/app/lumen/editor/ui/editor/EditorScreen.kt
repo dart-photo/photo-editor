@@ -284,6 +284,10 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
 
     BackHandler { close() }
 
+    // Demo pictures for looks, effects and presets, rendered from the bundled sample photo.
+    val demoSource = remember { android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.demo_macaw) }
+    val demoThumbs = remember(previewView, demoSource) { DemoThumbs(previewView, demoSource) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalDemoThumbs provides demoThumbs) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = ::close, modifier = Modifier.semantics { contentDescription = doneLabel }) { Text("‹ $doneLabel") }
@@ -349,7 +353,13 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 if (tool == Tool.Reshape) ReshapeOverlay(state, vm, preview, reshapeSelected, onSelect = { reshapeSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.LightFx) LightOverlay(state, vm, preview, lightTarget, onTarget = { lightTarget = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Stretch) StretchOverlay(state, vm, preview, Modifier.fillMaxSize())
-                if (tool == Tool.Cutout) CutoutOverlay(state, vm, preview, cutoutBrush, Modifier.fillMaxSize())
+                if (tool == Tool.Cutout) CutoutOverlay(state, vm, preview, cutoutBrush, Modifier.fillMaxSize(), onLongPress = {
+                    scope.launch {
+                        app.lumen.editor.ui.editor.tools.CutoutActions.copySubject(context, vm)?.let {
+                            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                })
                 if (tool == Tool.Bokeh) BokehOverlay(state, vm, preview, bokehBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Face) FaceOverlay(state, vm, preview, faceSelected, onSelect = { faceSelected = it }, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Hair) HairOverlay(state, vm, preview, hairBrush, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
@@ -424,6 +434,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 )
             }
         }
+    }
     }
 
     vm.missingPack?.let { pack ->

@@ -89,6 +89,19 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    /** Renders demo thumbnails ([EditRenderer.renderDemos]) on the GL thread. */
+    suspend fun renderDemos(source: Bitmap, states: List<EditState>, maxSide: Int): List<Bitmap> = suspendCancellableCoroutine { cont ->
+        queueEvent {
+            try {
+                cont.resume(renderer.renderDemos(source, states, maxSide))
+            } catch (e: Throwable) {
+                cont.resumeWithException(e)
+            } finally {
+                requestRender()
+            }
+        }
+    }
+
     /** Renders the current state off-screen on the GL thread. */
     suspend fun render(fullRes: Bitmap?, maxSide: Int): Bitmap = suspendCancellableCoroutine { cont ->
         queueEvent {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clip_paste">Dán từ clipboard</string>
+    <string name="clip_label">Ảnh tách nền</string>
+    <string name="clip_copied">Đã copy chủ thể vào clipboard</string>
+    <string name="clip_copy_failed">Không copy được chủ thể</string>
+    <string name="clip_no_image">Clipboard chưa có ảnh. Hãy copy một ảnh trước.</string>
+    <string name="clip_hint">Nhấn giữ lên ảnh để copy chủ thể đã tách (nền trong suốt) vào clipboard.</string>
+</resources>
