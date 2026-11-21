@@ -28,7 +28,7 @@
 ## Review Focus
 1. **Old drafts still open.** Test: Task 1 `legacyCollageWithoutMemeFieldsDecodes`.
 2. **Long Vietnamese captions never overflow their box.** Test: Task 2 `fitShrinksUntilTextFitsBox`, `longWordIsBrokenToFitWidth`.
-3. **Preview == export.** All geometry is in canvas fractions and font sizes are fitted per canvas size. Test: Task 3 `geometryIsResolutionIndependent`, Task 2 `fitScalesWithBox`.
+3. **Preview == export.** All geometry is in canvas fractions and font sizes are fitted per canvas size. Test: Task 2 `fitScalesWithBox`; Task 3 `posterBorderIsEvenInPixels`.
 4. **Fewer photos than cells.** Test: Task 3 `cellsWrapOverPhotos`.
 5. **Compare layout turns with the canvas.** Test: Task 3 `compareIsSideBySideWhenLandscapeAndStackedWhenPortrait`.
 
@@ -53,7 +53,7 @@
 - `MemeLayouts.IDS` (7 ids), `compute(id, aspect): MemeLayout(background, photos: List<Rect>, boxes: List<MemeBox>, shapes: List<MemeShape>)`; unknown id → classic.
 - `MemeBox(rect, style: MemeStyle(color, outline, uppercase, bold, align, maxSize, fill))`; `MemeShape(rect, fill, stroke, strokeWidth, corner)`.
 - `slotFor(cell, photoCount)`, `captionsFor(id, existing, defaults)`, `resolve(caption, style)`.
-- [ ] Tests: `sevenTemplates`, `allRectsInsideCanvas`, `cellAndCaptionCounts`, `classicCaptionsSitOnThePhoto`, `bandCaptionSitsAbovePhoto`, `posterBorderIsEvenInPixels`, `compareIsSideBySideWhenLandscapeAndStackedWhenPortrait`, `cellsWrapOverPhotos`, `captionsArePaddedWithDefaults`, `overridesWinOverStyle`, `geometryIsResolutionIndependent`, `unknownIdFallsBackToClassic`. Fail, implement, pass, commit `feat(collage): meme template geometry`.
+- [ ] Tests: `sevenTemplates`, `allRectsInsideCanvas`, `cellAndCaptionCounts`, `classicCaptionsSitOnThePhoto`, `bandCaptionSitsAbovePhoto`, `posterBorderIsEvenInPixels`, `choiceRowsPairPhotoWithCaption`, `compareIsSideBySideWhenLandscapeAndStackedWhenPortrait`, `fourCellsDoNotOverlapAndEachHasItsCaption`, `buttonsSitInBandAbovePhoto`, `cellsWrapOverPhotos`, `captionsArePaddedWithDefaults`, `overridesWinOverStyle`, `displayTextFollowsUppercaseStyle`, `hitTestPrefersCaptionsOverPhotos`, `unknownIdFallsBackToClassic`. Fail, implement, pass, commit `feat(collage): meme template geometry`.
 
 ### Task 4: Renderer, view model, UI, strings
 **Files:** Modify `SRC/collage/CollageRenderer.kt`, `SRC/ui/collage/CollageViewModel.kt`, `SRC/ui/collage/CollageScreen.kt`; Create `res/values/strings_meme.xml`, `res/values-en/strings_meme.xml`.
