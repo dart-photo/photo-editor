@@ -765,6 +765,7 @@ uniform highp sampler2D uHairField;     // unit 15
 uniform vec4 uHairA;                    // colour rgb, amount
 uniform vec4 uHairB;                    // colour 2 rgb, gloss
 uniform vec4 uHairC;                    // mode (0 solid, 1 gradient, 2 rainbow), mean luma under the hair, show mask (1 = tint green)
+uniform vec4 uHairD;                    // batch 29: curl shading strength, curl waves (HairStyleWarp.WAVES), strand smoothing, 0
 
 // c = colour after beauty, before the detail passes and makeup; uv = source uv.
 vec3 hairSetLum(vec3 col, float l) {
@@ -794,11 +795,43 @@ vec3 hairTarget(vec3 col, vec3 col2, float mode, float t) {
     return col;
 }
 
+float hairL(vec2 p) { return dot(textureLod(uSrc, p, 0.0).rgb, LUMA); }
+
+// Mean of 7 taps along the strand (across the structure-tensor gradient). Mirrors HairLook.soften.
+vec3 hairSoften(vec3 c, vec2 uv) {
+    vec2 px = 1.0 / uSrcSize;
+    float jxx = 0.0;
+    float jxy = 0.0;
+    float jyy = 0.0;
+    for (int i = 0; i < 5; i++) {
+        vec2 o = i == 1 ? vec2(2.0, 0.0) : i == 2 ? vec2(-2.0, 0.0) : i == 3 ? vec2(0.0, 2.0) : i == 4 ? vec2(0.0, -2.0) : vec2(0.0);
+        vec2 p = uv + o * px;
+        float gx = hairL(p + vec2(px.x, 0.0)) - hairL(p - vec2(px.x, 0.0));
+        float gy = hairL(p + vec2(0.0, px.y)) - hairL(p - vec2(0.0, px.y));
+        jxx += gx * gx;
+        jxy += gx * gy;
+        jyy += gy * gy;
+    }
+    if (jxx + jyy < 1e-8) return c;
+    // atan(0, 0) is undefined in GLSL; an isotropic tensor has no direction anyway.
+    float th = (abs(jxy) < 1e-10 && abs(jxx - jyy) < 1e-10) ? 0.0 : 0.5 * atan(2.0 * jxy, jxx - jyy);
+    vec2 d = vec2(-sin(th), cos(th)) * px * 1.5;
+    vec3 sum = vec3(0.0);
+    for (int k = -3; k <= 3; k++) sum += textureLod(uSrc, uv + d * float(k), 0.0).rgb;
+    return sum / 7.0;
+}
+
 vec3 hairFx(vec3 c, vec2 uv) {
     if (!uHairOn) return c;
     vec4 f = texture(uHairField, uv);
     float cov = f.r;
     if (cov < 0.004) return c;
+    if (uHairD.z > 0.0) c = mix(c, hairSoften(c, uv), uHairD.z * cov);
+    if (uHairD.x > 0.0) {
+        // Same phase as the curl warp (G = root -> tip position), so the waves get light and shade. Mirrors HairLook.curlShade.
+        float ph = 6.2831853 * uHairD.y * f.g;
+        c = clamp(c * (1.0 + uHairD.x * cov * smoothstep(0.05, 0.3, f.g) * (0.25 * cos(ph) - 0.05)), 0.0, 1.0);
+    }
     float amount = uHairA.a * cov;
     if (amount > 0.0) {
         vec3 tg = hairTarget(uHairA.rgb, uHairB.rgb, uHairC.x, f.g);

@@ -4,12 +4,79 @@ import app.lumen.editor.model.EditState
 
 /** Kotlin mirror of the hair block of the develop shader (same maths), for tests. */
 object HairLook {
-    /** True when the hair block has anything to do: a mask and a colour amount or gloss above 0. */
+    /** True when the hair block has anything to do: a mask and a colour amount, gloss, curl shading or smoothing above 0. */
     fun isActive(s: EditState): Boolean {
         val h = s.hair
         fun pos(v: Float) = !v.isNaN() && v > 0f
-        return h.maskId != null && (pos(h.amount) || pos(h.gloss))
+        return h.maskId != null && (pos(h.amount) || pos(h.gloss) || pos(h.soften) || pos(curlStrength(h)))
     }
+
+    /** Curl shading strength for the shader: the style amount while "curls" is picked, else 0. */
+    fun curlStrength(h: app.lumen.editor.model.HairState): Float =
+        if (h.style == "curls" && !h.styleAmount.isNaN()) h.styleAmount.coerceIn(0f, 1f) else 0f
+
+    /**
+     * Light and shade that follow the curl wave of [HairStyleWarp] (same phase: 2π × WAVES × [t]); [k] = curl strength × coverage.
+     * Roots stay plain (same ramp as the warp).
+     */
+    fun curlShade(c: FloatArray, t: Float, k: Float): FloatArray {
+        if (k <= 0f) return c.copyOf(3)
+        val ph = 2f * Math.PI.toFloat() * HairStyleWarp.WAVES * t
+        val m = 1f + k * smoothstep(0.05f, 0.3f, t) * (0.25f * kotlin.math.cos(ph) - 0.05f)
+        return FloatArray(3) { (c[it] * m).coerceIn(0f, 1f) }
+    }
+
+    /**
+     * Unit strand direction from the structure tensor (Jxx, Jxy, Jyy) of the luma gradient: across the dominant gradient.
+     * Null when there is no gradient at all.
+     */
+    fun strandDir(jxx: Float, jxy: Float, jyy: Float): FloatArray? {
+        if (jxx + jyy < 1e-8f) return null
+        val th = 0.5f * kotlin.math.atan2(2f * jxy, jxx - jyy)
+        return floatArrayOf(-kotlin.math.sin(th), kotlin.math.cos(th))
+    }
+
+    /** Clamped bilinear read of a w × h grid at pixel coordinates (x, y) (pixel centres at +0.5). */
+    private fun read(l: FloatArray, w: Int, h: Int, x: Float, y: Float): Float {
+        val fx = (x - 0.5f).coerceIn(0f, w - 1f)
+        val fy = (y - 0.5f).coerceIn(0f, h - 1f)
+        val x0 = fx.toInt()
+        val y0 = fy.toInt()
+        val x1 = minOf(w - 1, x0 + 1)
+        val y1 = minOf(h - 1, y0 + 1)
+        val ax = fx - x0
+        val ay = fy - y0
+        val top = l[y0 * w + x0] * (1 - ax) + l[y0 * w + x1] * ax
+        val bot = l[y1 * w + x0] * (1 - ax) + l[y1 * w + x1] * ax
+        return top * (1 - ay) + bot * ay
+    }
+
+    /**
+     * Strand smoothing (13 B11) of pixel ([x], [y]) of a luma grid, same steps as the shader: structure tensor of central
+     * differences at the pixel and 2 px around it, then the mean of 7 taps 1.5 px apart along the strand, mixed by [amount].
+     */
+    fun soften(l: FloatArray, w: Int, h: Int, x: Int, y: Int, amount: Float): Float {
+        val cx = x + 0.5f
+        val cy = y + 0.5f
+        val c = read(l, w, h, cx, cy)
+        if (amount <= 0f) return c
+        var jxx = 0f
+        var jxy = 0f
+        var jyy = 0f
+        for ((ox, oy) in SOFT_TAPS) {
+            val px = cx + ox
+            val py = cy + oy
+            val gx = read(l, w, h, px + 1f, py) - read(l, w, h, px - 1f, py)
+            val gy = read(l, w, h, px, py + 1f) - read(l, w, h, px, py - 1f)
+            jxx += gx * gx; jxy += gx * gy; jyy += gy * gy
+        }
+        val d = strandDir(jxx, jxy, jyy) ?: return c
+        var sum = 0f
+        for (k in -3..3) sum += read(l, w, h, cx + d[0] * 1.5f * k, cy + d[1] * 1.5f * k)
+        return c + (sum / 7f - c) * amount
+    }
+
+    private val SOFT_TAPS = listOf(0f to 0f, 2f to 0f, -2f to 0f, 0f to 2f, 0f to -2f)
 
     /** 0 solid, 1 gradient, 2 rainbow. */
     fun modeCode(mode: String) = when (mode) { "gradient" -> 1; "rainbow" -> 2; else -> 0 }

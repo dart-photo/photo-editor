@@ -33,6 +33,8 @@ class EditRenderer {
     @Volatile var hairField: HairField? = null
     /** Body reshape displacement (BodyWarp layout), added to the liquify field; null = none. */
     @Volatile var bodyWarp: FloatArray? = null
+    /** Hair style displacement (HairStyleWarp layout), added to the liquify field like the body; null = none. */
+    @Volatile var hairWarp: FloatArray? = null
     /** Screen background around the photo (follows the app theme). */
     @Volatile var clearRgb: FloatArray = floatArrayOf(0.07f, 0.07f, 0.08f)
     // On-screen only: tint the hair while the hair brush is in use.
@@ -63,6 +65,7 @@ class EditRenderer {
     private var uploadedWarp: app.lumen.editor.model.WarpState? = null
     private var uploadedWarpAspect = 0f
     private var uploadedBodyWarp: FloatArray? = null
+    private var uploadedHairWarp: FloatArray? = null
 
     fun setBitmap(b: Bitmap) {
         bitmap = b
@@ -81,6 +84,7 @@ class EditRenderer {
         uploadedWarp = null
         uploadedWarpAspect = 0f
         uploadedBodyWarp = null
+        uploadedHairWarp = null
         uploadedMosaic = null
         uploadedMaskAspect = 0f
         uploadedVersion = -1
@@ -159,13 +163,14 @@ class EditRenderer {
      * faces, hair or body warp, then puts everything back. Runs on the GL thread like [renderToBitmap].
      */
     fun renderDemos(source: Bitmap, states: List<EditState>, maxSide: Int): List<Bitmap> {
-        val keep = listOf<Any?>(state, showFullCanvas, cutoutMask, showCutoutMask, bokehField, showBokehMask, faceRender, makeupRender, hairField, bodyWarp, showHairMask, flashField)
+        val keep = listOf<Any?>(state, showFullCanvas, cutoutMask, showCutoutMask, bokehField, showBokehMask, faceRender, makeupRender, hairField, bodyWarp, showHairMask, flashField, hairWarp)
         showFullCanvas = false
         cutoutMask = null; showCutoutMask = false
         bokehField = null; showBokehMask = false
         faceRender = null; makeupRender = null
         hairField = null; showHairMask = false
         bodyWarp = null
+        hairWarp = null
         flashField = null
         try {
             return states.map { s ->
@@ -187,6 +192,7 @@ class EditRenderer {
                 bodyWarp = keep[9] as FloatArray?
                 showHairMask = keep[10] as Boolean
                 flashField = keep[11] as FlashField?
+                hairWarp = keep[12] as FloatArray?
             }
         }
     }
@@ -232,16 +238,21 @@ class EditRenderer {
 
         // The body field is only drawn while the state still has a reshaped body (compare shows the original).
         val body = bodyWarp?.takeIf { it.size == WarpField.SIZE * WarpField.SIZE * 2 && BodyWarp.isActive(s.body) }
-        val useWarp = s.warp.strokes.isNotEmpty() || s.warp.reshapes.isNotEmpty() || body != null
+        // Same for the hair style field: only while the state still has a style (compare shows the original).
+        val hairW = hairWarp?.takeIf { it.size == WarpField.SIZE * WarpField.SIZE * 2 && HairStyleWarp.isActive(s.hair) }
+        val useWarp = s.warp.strokes.isNotEmpty() || s.warp.reshapes.isNotEmpty() || body != null || hairW != null
         // The field depends on the aspect (circles stay round), so re-upload when either changes.
-        if (useWarp && (s.warp !== uploadedWarp || maskAspect != uploadedWarpAspect || body !== uploadedBodyWarp)) {
+        if (useWarp && (s.warp !== uploadedWarp || maskAspect != uploadedWarpAspect || body !== uploadedBodyWarp || hairW !== uploadedHairWarp)) {
             val field = WarpField.build(s.warp, maskAspect)
-            // Offsets add: both are small, smooth backward displacements in the same source-uv grid.
-            if (body != null) for (i in field.indices) field[i] = (field[i] + body[i]).coerceIn(-WarpField.MAX_OFFSET, WarpField.MAX_OFFSET)
+            // Offsets add: all are small, smooth backward displacements in the same source-uv grid.
+            for (extra in listOfNotNull(body, hairW)) {
+                for (i in field.indices) field[i] = (field[i] + extra[i]).coerceIn(-WarpField.MAX_OFFSET, WarpField.MAX_OFFSET)
+            }
             uploadWarp(field)
             uploadedWarp = s.warp
             uploadedWarpAspect = maskAspect
             uploadedBodyWarp = body
+            uploadedHairWarp = hairW
         }
 
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)

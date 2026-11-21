@@ -76,6 +76,12 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun setHairWarp(field: FloatArray?) {
+        if (renderer.hairWarp === field) return
+        renderer.hairWarp = field
+        requestRender()
+    }
+
     fun setHairField(field: HairField?, visible: Boolean = false) {
         if (renderer.hairField === field && renderer.showHairMask == visible) return
         renderer.hairField = field

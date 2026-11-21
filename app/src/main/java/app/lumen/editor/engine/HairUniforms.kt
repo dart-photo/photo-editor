@@ -7,7 +7,8 @@ import java.nio.ByteOrder
 
 /**
  * Hair field texture (unit 15) and uniforms for the hair block of the develop shader. GL thread only.
- * uHairA = (colour rgb, amount), uHairB = (colour 2 rgb, gloss), uHairC = (mode code, mean luma, show mask 0/1, 0).
+ * uHairA = (colour rgb, amount), uHairB = (colour 2 rgb, gloss), uHairC = (mode code, mean luma, show mask 0/1, 0),
+ * uHairD = (curl shading, curl waves, strand smoothing, 0).
  */
 object HairUniforms {
     private const val UNIT = 15
@@ -58,5 +59,6 @@ object HairUniforms {
         GLES30.glUniform4f(loc("uHairA"), a[0], a[1], a[2], unit(h.amount))
         GLES30.glUniform4f(loc("uHairB"), b[0], b[1], b[2], unit(h.gloss))
         GLES30.glUniform4f(loc("uHairC"), HairLook.modeCode(h.mode).toFloat(), field?.meanLuma ?: 0.3f, if (showMask) 1f else 0f, 0f)
+        GLES30.glUniform4f(loc("uHairD"), HairLook.curlStrength(h), HairStyleWarp.WAVES, unit(h.soften), 0f)
     }
 }

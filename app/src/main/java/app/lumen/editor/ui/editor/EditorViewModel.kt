@@ -926,6 +926,33 @@ class EditorViewModel(
     private var hairFor: Any? = null
     private var hairJob: Job? = null
 
+    /** Hair style displacement (HairStyleWarp.build of the stored mask + brush); null when no style is picked. */
+    var hairWarp by mutableStateOf<FloatArray?>(null); private set
+    private var hairWarpFor: Any? = null
+    private var hairWarpJob: Job? = null
+
+    /** Rebuilds [hairWarp] when the mask, brush, faces, style or style amount change. */
+    private fun refreshHairWarp() {
+        val h = state.hair
+        val key = listOf(h.maskId, h.strokes, state.face.dataId, h.style, h.styleAmount)
+        if (key == hairWarpFor) return
+        hairWarpFor = key
+        hairWarpJob?.cancel()
+        val id = h.maskId
+        if (id == null || !app.lumen.editor.engine.HairStyleWarp.isActive(h)) { hairWarp = null; return }
+        hairWarpJob = viewModelScope.launch {
+            val mask = hairMaskCache?.takeIf { it.first == id }?.second
+                ?: withContext(Dispatchers.IO) { masks?.load(id) }?.also { hairMaskCache = id to it }
+            val photo = preview
+            if (mask == null || photo == null) { hairWarp = null; return@launch }
+            val faceId = state.face.dataId
+            val faceList = if (faceId == null) emptyList() else faceCache?.takeIf { it.first == faceId }?.second
+                ?: withContext(Dispatchers.IO) { faceStore?.load(faceId) }?.also { faceCache = faceId to it } ?: emptyList()
+            val aspect = photo.width.toFloat() / max(1, photo.height)
+            hairWarp = withContext(Dispatchers.Default) { app.lumen.editor.engine.HairStyleWarp.build(mask, h, faceList, aspect) }
+        }
+    }
+
     /** Recomposes [hairField] when the mask, the brush or the faces change; colour, amount and gloss are shader-only. */
     private fun refreshHair() {
         val h = state.hair
@@ -1266,6 +1293,7 @@ class EditorViewModel(
             refreshFace()
             refreshMakeup()
             refreshHair()
+            refreshHairWarp()
             refreshBody()
         }
     }
@@ -1279,6 +1307,7 @@ class EditorViewModel(
         refreshFace()
         refreshMakeup()
         refreshHair()
+        refreshHairWarp()
         refreshBody()
     }
 
@@ -1287,6 +1316,7 @@ class EditorViewModel(
         if (history.commit(state)) afterChange()
         refreshMakeup()
         refreshHair()
+        refreshHairWarp()
         refreshBody()
     }
 
@@ -1314,6 +1344,7 @@ class EditorViewModel(
         refreshFace()
         refreshMakeup()
         refreshHair()
+        refreshHairWarp()
         refreshBody()
     }
 
@@ -1413,6 +1444,7 @@ class EditorViewModel(
         refreshFace()
         refreshMakeup()
         refreshHair()
+        refreshHairWarp()
         refreshBody()
         val d = draft ?: return
         // Keep every image a layer still uses next to the base photo so the draft stays self-contained.

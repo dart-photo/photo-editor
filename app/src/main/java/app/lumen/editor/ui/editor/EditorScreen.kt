@@ -325,6 +325,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                     v.setMakeupRender(vm.makeupRender)
                     v.setClearColor(clearArgb)
                     v.setBodyWarp(vm.bodyWarp)
+                    v.setHairWarp(vm.hairWarp)
                     v.setHairField(vm.hairField, visible = tool == Tool.Hair && hairBrush != null)
                     v.setState(if (comparing) state.original() else state, showFullCanvas = tool == Tool.Crop)
                 },

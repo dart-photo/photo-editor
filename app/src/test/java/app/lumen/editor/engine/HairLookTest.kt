@@ -76,4 +76,72 @@ class HairLookTest {
         assertTrue(lum(lo) < 0.3f)
         assertTrue(lum(hi) - 0.5f > 0.3f - lum(lo))
     }
+
+    // --- 13 B10 curl shading, B11 strand smoothing ---
+
+    @Test fun `curl shading follows the wave and is off at k 0`() {
+        val c = grey(0.4f)
+        assertArrayEquals(c, HairLook.curlShade(c, 0.5f, 0f), 0f)
+        // Phase 0 (t = 2 / WAVES) is lit, phase pi (t = 2.5 / WAVES) is in shade.
+        val lit = HairLook.curlShade(c, 2f / HairStyleWarp.WAVES, 1f)
+        val shade = HairLook.curlShade(c, 2.5f / HairStyleWarp.WAVES, 1f)
+        assertTrue(lum(lit) > 0.45f)
+        assertTrue(lum(shade) < 0.33f)
+        // Roots (t near 0) are left alone so the parting does not stripe.
+        assertArrayEquals(c, HairLook.curlShade(c, 0f, 1f), 1e-6f)
+    }
+
+    @Test fun `strand direction is across the gradient`() {
+        // Gradient along y (horizontal stripes): strands run along x.
+        val d = HairLook.strandDir(0f, 0f, 4f)!!
+        assertEquals(1f, kotlin.math.abs(d[0]), 1e-4f)
+        assertEquals(0f, d[1], 1e-4f)
+        val e = HairLook.strandDir(4f, 0f, 0f)!!
+        assertEquals(1f, kotlin.math.abs(e[1]), 1e-4f)
+        assertEquals(null, HairLook.strandDir(0f, 0f, 0f))
+    }
+
+    private fun stripes(vertical: Boolean, w: Int): FloatArray {
+        val rnd = java.util.Random(3)
+        return FloatArray(w * w) { i ->
+            val x = i % w
+            val y = i / w
+            val a = if (vertical) x else y
+            0.5f + 0.3f * kotlin.math.sin(2.0 * Math.PI * a / 8.0).toFloat() + (rnd.nextFloat() - 0.5f) * 0.12f
+        }
+    }
+
+    @Test fun `soften smooths along strands and keeps them apart`() {
+        val w = 48
+        for (vertical in listOf(false, true)) {
+            val l = stripes(vertical, w)
+            val out = FloatArray(w * w)
+            for (y in 0 until w) for (x in 0 until w) out[y * w + x] = HairLook.soften(l, w, w, x, y, 1f)
+            fun at(a: FloatArray, along: Int, across: Int) = if (vertical) a[along * w + across] else a[across * w + along]
+            // Noise along one crest line (across = 2: sin peak) drops by more than half.
+            fun spread(a: FloatArray, across: Int): Float {
+                val v = (10 until 38).map { at(a, it, across) }
+                val m = v.average().toFloat()
+                return v.map { (it - m) * (it - m) }.average().toFloat()
+            }
+            assertTrue("vertical=$vertical", spread(out, 18) < 0.5f * spread(l, 18))
+            // Crest (across 18) vs trough (across 22) contrast is kept.
+            fun mean(a: FloatArray, across: Int) = (10 until 38).map { at(a, it, across) }.average().toFloat()
+            val before = mean(l, 18) - mean(l, 22)
+            val after = mean(out, 18) - mean(out, 22)
+            assertTrue("vertical=$vertical $before $after", after > 0.8f * before)
+        }
+        // Amount 0 is the identity.
+        val l = stripes(false, w)
+        assertEquals(l[20 * w + 20], HairLook.soften(l, w, w, 20, 20, 0f), 0f)
+    }
+
+    @Test fun `active with curls or soften`() {
+        val base = app.lumen.editor.model.EditState(hair = app.lumen.editor.model.HairState(maskId = "m"))
+        assertTrue(!HairLook.isActive(base))
+        assertTrue(HairLook.isActive(base.copy(hair = base.hair.copy(soften = 0.3f))))
+        assertTrue(HairLook.isActive(base.copy(hair = base.hair.copy(style = "curls"))))
+        // Fluffy / straight are warp-only: no shader work in the hair block.
+        assertTrue(!HairLook.isActive(base.copy(hair = base.hair.copy(style = "fluffy"))))
+    }
 }
