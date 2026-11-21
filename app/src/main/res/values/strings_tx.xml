@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Batch 31: chữ (13 C3), ảnh cũ (A5, A6), loá kính (A7), thân (B13). -->
+<resources>
+    <string name="tx_tool">Chữ</string>
+    <string name="tx_remove_all">Xoá mọi chữ</string>
+    <string name="tx_extract">Trích chữ</string>
+    <string name="tx_edit">Sửa chữ</string>
+    <string name="tx_latin_note">Xoá chữ dùng được với mọi chữ và watermark. Trích chữ và sửa chữ chỉ đọc đúng chữ Latin: chữ tiếng Việt có dấu thanh (ạ, ả, ế, ộ…) không có trong bộ nhận dạng nên sẽ đọc sai, hãy sửa lại tay.</string>
+    <string name="tx_edit_hint">Chạm vào một dòng trong khung xanh để sửa.</string>
+    <string name="tx_overlay_desc">Các dòng chữ tìm được; chạm một dòng để sửa</string>
+    <string name="tx_unavailable">Chưa dùng được tính năng này.</string>
+    <string name="tx_failed">Không xử lý được: %1$s</string>
+    <string name="tx_none">Không tìm thấy chữ.</string>
+    <string name="tx_removed">Đã xoá %1$d dòng chữ.</string>
+    <string name="tx_removed_one">Đã xoá dòng chữ.</string>
+    <string name="tx_lines_found">Tìm thấy %1$d dòng chữ.</string>
+    <string name="tx_replaced">Đã thay chữ. Chỉnh cỡ, phông, màu ở công cụ Lớp.</string>
+    <string name="tx_extract_title">Chữ trong ảnh</string>
+    <string name="tx_copy">Chép</string>
+    <string name="tx_copied">Đã chép vào bộ nhớ tạm.</string>
+    <string name="tx_close">Đóng</string>
+    <string name="tx_edit_title">Sửa dòng chữ</string>
+    <string name="tx_edit_field">Chữ mới (để trống = chỉ xoá)</string>
+    <string name="tx_edit_apply">Thay</string>
+    <string name="tx_cancel">Huỷ</string>
+
+    <string name="op_tool">Ảnh cũ</string>
+    <string name="op_colorize">Tô màu</string>
+    <string name="op_recolorize">Tô lại</string>
+    <string name="op_uncolor">Bỏ màu</string>
+    <string name="op_strength">Độ đậm màu</string>
+    <string name="op_colorize_note">Tô màu ảnh đen trắng bằng AI (DDColor), chạy trên máy. Màu là màu đoán, không phải màu thật lúc chụp.</string>
+    <string name="op_colorized">Đã tô màu.</string>
+    <string name="op_dust">Xoá bụi, vết xước</string>
+    <string name="op_dust_note">Tìm đốm bụi và vết xước sáng trên toàn ảnh. Đốm nhỏ được vá, vết xước dài được lấp (MI-GAN). Đường tối dài như tóc, dây điện được giữ nguyên.</string>
+    <string name="op_dust_none">Không thấy bụi hay vết xước.</string>
+    <string name="op_dust_done">Đã vá %1$d đốm bụi.</string>
+    <string name="op_dust_done_scratch">Đã vá %1$d đốm bụi và các vết xước.</string>
+    <string name="op_failed">Không sửa được: %1$s</string>
+
+    <string name="fc_glare">Bỏ loá kính</string>
+    <string name="fc_glare_none">Không thấy loá trên kính.</string>
+    <string name="fc_glare_done">Đã bỏ loá kính.</string>
+
+    <string name="bd_straight">Chân thẳng</string>
+    <string name="bd_skin">Mịn da thân</string>
+    <string name="bd_skin_none">Không thấy da thân (tay, chân, cổ…).</string>
+    <string name="bd_skin_done">Đã làm mịn da thân, vá %1$d đốm.</string>
+    <string name="bd_tattoo">Cọ xoá xăm</string>
+    <string name="bd_tattoo_apply">Xoá xăm</string>
+    <string name="bd_tattoo_clear">Tô lại</string>
+    <string name="bd_tattoo_hint">Tô lên hình xăm rồi bấm Xoá xăm.</string>
+</resources>

@@ -95,14 +95,14 @@ object LabMath {
     /**
      * Colourises [px] (w × h ARGB, in place): keeps every pixel's own L and alpha, ab = lerp(own ab, map ab, [strength]) with
      * the [map] (mw × mh, [encodeAb]) sampled bilinearly at the pixel's uv — the same uv at any resolution, so preview and
-     * export match.
+     * export match. [px] may be a band of rows starting at row [y0] of a [fullH]-tall image (exports go band by band).
      */
-    fun colorize(px: IntArray, w: Int, h: Int, map: IntArray, mw: Int, mh: Int, strength: Float) {
+    fun colorize(px: IntArray, w: Int, h: Int, map: IntArray, mw: Int, mh: Int, strength: Float, y0: Int = 0, fullH: Int = h) {
         val s = if (strength.isNaN()) 0f else strength.coerceIn(0f, 1f)
         if (s <= 0f || w <= 0 || h <= 0 || mw <= 0 || mh <= 0) return
         val lab = FloatArray(3)
         for (y in 0 until h) {
-            val my = ((y + 0.5f) / h * mh - 0.5f).coerceIn(0f, mh - 1f)
+            val my = ((y0 + y + 0.5f) / fullH * mh - 0.5f).coerceIn(0f, mh - 1f)
             val y0 = floor(my).toInt().coerceAtMost(mh - 1)
             val y1 = (y0 + 1).coerceAtMost(mh - 1)
             val fy = my - y0

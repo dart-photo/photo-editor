@@ -43,17 +43,38 @@ class HairSegmenter(context: Context, private val store: ModelStore) {
         }
     }
 
-    /** Class 1 of the six confidence masks: float32 planes of the INPUT's size (the task resizes back), row-major, 0..1. */
-    private fun hairConfidence(model: ImageSegmenter, image: Bitmap): Triple<FloatArray, Int, Int> {
+    /**
+     * Body-skin mask (class 2: arms, legs, neck, torso; not the face) laid out like [source] (long side ≤ 1024), 0..255
+     * confidence, unrefined: the smoothing feathers it inward anyway (13 B13). Runs off the main thread.
+     */
+    suspend fun bodySkin(source: Bitmap): Mask = withContext(Dispatchers.Default) {
+        lock.withLock {
+            val model = segmenter ?: create().also { segmenter = it }
+            // MediaPipe recycles the bitmap of the image it is given, so it gets its own copy.
+            val argb = source.copy(Bitmap.Config.ARGB_8888, false)
+            try {
+                val (conf, cw, ch) = classConfidence(model, argb, BODY_SKIN_CLASS)
+                val (small, gw, gh) = HairMath.downscale(conf, cw, ch, HairMath.MAX_SIDE)
+                Mask(gw, gh, ByteArray(gw * gh) { (small[it].coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte() })
+            } finally {
+                if (!argb.isRecycled) argb.recycle()
+            }
+        }
+    }
+
+    private fun hairConfidence(model: ImageSegmenter, image: Bitmap): Triple<FloatArray, Int, Int> = classConfidence(model, image, HAIR_CLASS)
+
+    /** Class [cls] of the six confidence masks: float32 planes of the INPUT's size (the task resizes back), row-major, 0..1. */
+    private fun classConfidence(model: ImageSegmenter, image: Bitmap, cls: Int): Triple<FloatArray, Int, Int> {
         val input = BitmapImageBuilder(image).build()
         try {
             val result = model.segment(input)
             val masks = result.confidenceMasks().orElse(null)
             try {
-                if (masks == null || masks.size <= HAIR_CLASS) {
+                if (masks == null || masks.size <= cls) {
                     return Triple(FloatArray(image.width * image.height), image.width, image.height)
                 }
-                val m = masks[HAIR_CLASS]
+                val m = masks[cls]
                 val w = m.width
                 val h = m.height
                 val buf = ByteBufferExtractor.extract(m).asReadOnlyBuffer().order(ByteOrder.nativeOrder()).asFloatBuffer()
@@ -102,5 +123,6 @@ class HairSegmenter(context: Context, private val store: ModelStore) {
     private companion object {
         /** Multiclass selfie classes: 0 background, 1 hair, 2 body skin, 3 face skin, 4 clothes, 5 others. */
         const val HAIR_CLASS = 1
+        const val BODY_SKIN_CLASS = 2
     }
 }

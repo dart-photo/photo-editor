@@ -1117,6 +1117,362 @@ class EditorViewModel(
         }
     }
 
+    // ---- Batch 31: text (13 C3), colourise (A5), dust and scratches (A6), glasses glare (A7), body extras (B13) ----
+
+    /** One busy flag for the repairs below: they all run MI-GAN or an OCR / colour model, one at a time. */
+    var repairBusy by mutableStateOf(false); private set
+
+    /** Lines found by "Sửa chữ" on the current preview (source uv, reading order); the overlay draws them for a tap. */
+    var textLines by mutableStateOf<List<app.lumen.editor.engine.ai.OcrMath.TextLine>?>(null); private set
+
+    /** Text "Trích chữ" read from the photo, shown in a dialog with Copy; null = no dialog. */
+    var extractedText by mutableStateOf<String?>(null); private set
+
+    /** Line being replaced (index into [textLines]) and the text read from it, for the edit dialog; null = no dialog. */
+    var textEdit by mutableStateOf<Pair<Int, String>?>(null); private set
+
+    private var ocrDict: List<String>? = null
+
+    fun dismissExtractedText() { extractedText = null }
+    fun dismissTextEdit() { textEdit = null }
+    fun clearTextLines() { textLines = null; textEdit = null }
+
+    /** Busy flag, error messages and OOM for one repair; [block] gets the runner. */
+    private fun launchRepair(failMsg: Int, block: suspend (ModelRunner) -> Unit) {
+        val runner = models
+        if (runner == null || preview == null) {
+            error = Strings.t(R.string.tx_unavailable)
+            return
+        }
+        if (repairBusy) return
+        repairBusy = true
+        error = null
+        viewModelScope.launch {
+            try {
+                block(runner)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(failMsg, e.message ?: "?")
+            } catch (e: OutOfMemoryError) {
+                error = Strings.t(failMsg, "OOM")
+            } finally {
+                repairBusy = false
+            }
+        }
+    }
+
+    /** Original + clone strokes + removal patches of every kind but [kind]: what a replace-on-rerun repair works on. Off the main thread. */
+    private fun repairBase(base: Bitmap, current: EditState, kind: String): Bitmap =
+        ObjectRemoval.applyPatches(ClonePatch.apply(denoisedBase(base, current.adjust.denoise), current.clone), current.removal.patches.filter { it.kind != kind }) {
+            patchStore?.load(it)
+        }
+
+    /**
+     * Inpaints [hole] (photo size, ≠ 0 = repaint) with MI-GAN and saves a patch of [kind] that keeps only the hole grown by a
+     * small feather, its rim blended inward (no halo). Null when the hole is empty.
+     */
+    private suspend fun holePatch(runner: ModelRunner, store: app.lumen.editor.data.PatchStore, photo: Bitmap, hole: ByteArray, kind: String): app.lumen.editor.model.RemovalPatch? {
+        val w = photo.width
+        val h = photo.height
+        val feather = max(1, (REPAIR_FEATHER * kotlin.math.min(w, h)).roundToInt())
+        val grown = withContext(Dispatchers.Default) { app.lumen.editor.engine.RepairMath.dilate(hole, w, h, feather) }
+        val (bmp, rect) = ObjectRemoval.inpaint(runner, photo, grown) ?: return null
+        return withContext(Dispatchers.IO) {
+            val box = intArrayOf((rect[0] * w).roundToInt(), (rect[1] * h).roundToInt(), (rect[2] * w).roundToInt(), (rect[3] * h).roundToInt())
+            val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+            bmp.recycle()
+            val kept = app.lumen.editor.engine.RepairMath.keepSoft(px, box, grown, w, h, feather)
+            val out = Bitmap.createBitmap(kept, box[2] - box[0], box[3] - box[1], Bitmap.Config.ARGB_8888)
+            val id = store.save(out).also { out.recycle() }
+            app.lumen.editor.model.RemovalPatch(id, rect[0], rect[1], rect[2], rect[3], kind = kind)
+        }
+    }
+
+    private fun refusedUnderRestore(): Boolean {
+        // Restoration patches are drawn above removal patches, so the repair would not show; say so instead.
+        if (!app.lumen.editor.engine.RetouchMath.hiddenByRestore(history.current.restore)) return false
+        error = Strings.t(R.string.core_retouch_under_restore)
+        return true
+    }
+
+    /** "Xoá chữ" (13 C3): every text line found on the photo → one MI-GAN patch of kind "text", replacing an earlier one. */
+    fun removeAllText() {
+        val store = patchStore
+        val base = original
+        if (store == null || base == null) { error = Strings.t(R.string.tx_unavailable); return }
+        if (refusedUnderRestore()) return
+        if (!requirePack(app.lumen.editor.data.ModelPacks.TEXT) || !requirePack(app.lumen.editor.data.ModelPacks.INPAINT)) return
+        launchRepair(R.string.tx_failed) { runner ->
+            val current = history.current
+            // Found on the photo without the earlier text patch, so a rerun replaces it instead of finding nothing.
+            val photo = withContext(Dispatchers.Default) { repairBase(base, current, TEXT_KIND) }
+            val lines = app.lumen.editor.engine.ai.TextOcr.lines(runner, photo, TEXT_HOLE_PAD)
+            if (lines.isEmpty()) { error = Strings.t(R.string.tx_none); return@launchRepair }
+            val hole = withContext(Dispatchers.Default) { app.lumen.editor.engine.ai.OcrMath.hole(lines, photo.width, photo.height) }
+            val patch = holePatch(runner, store, photo, hole, TEXT_KIND)
+            if (patch == null) { error = Strings.t(R.string.tx_none); return@launchRepair }
+            applyStep { it.copy(removal = it.removal.copy(patches = app.lumen.editor.engine.RetouchMath.replaceKind(it.removal.patches, TEXT_KIND, listOf(patch)))) }
+            error = Strings.t(R.string.tx_removed, lines.size)
+        }
+    }
+
+    private fun dictionary(): List<String>? = ocrDict ?: modelStore?.let { app.lumen.editor.engine.ai.TextOcr.dictionary(it) }?.also { ocrDict = it }
+
+    /** "Trích chữ" (13 C3): reads every line of the preview (Latin only) for the copy dialog. */
+    fun extractText() {
+        if (!requirePack(app.lumen.editor.data.ModelPacks.TEXT) || !requirePack(app.lumen.editor.data.ModelPacks.TEXT_READ)) return
+        val photo = preview ?: return
+        launchRepair(R.string.tx_failed) { runner ->
+            val dict = withContext(Dispatchers.IO) { dictionary() } ?: return@launchRepair
+            val lines = app.lumen.editor.engine.ai.TextOcr.lines(runner, photo)
+            val read = lines.map { app.lumen.editor.engine.ai.TextOcr.read(runner, photo, it, dict) }.filter { it.isNotBlank() }
+            if (read.isEmpty()) { error = Strings.t(R.string.tx_none); return@launchRepair }
+            extractedText = read.joinToString("\n")
+        }
+    }
+
+    /** "Sửa chữ" step 1: finds the lines of the preview so the user can tap one. */
+    fun findTextLines() {
+        if (!requirePack(app.lumen.editor.data.ModelPacks.TEXT) || !requirePack(app.lumen.editor.data.ModelPacks.TEXT_READ)) return
+        val photo = preview ?: return
+        launchRepair(R.string.tx_failed) { runner ->
+            val lines = app.lumen.editor.engine.ai.TextOcr.lines(runner, photo)
+            textLines = lines
+            error = if (lines.isEmpty()) Strings.t(R.string.tx_none) else Strings.t(R.string.tx_lines_found, lines.size)
+        }
+    }
+
+    /** "Sửa chữ" step 2: reads line [index] and opens the edit dialog with its text. */
+    fun pickTextLine(index: Int) {
+        val line = textLines?.getOrNull(index) ?: return
+        val photo = preview ?: return
+        launchRepair(R.string.tx_failed) { runner ->
+            val dict = withContext(Dispatchers.IO) { dictionary() } ?: return@launchRepair
+            textEdit = index to app.lumen.editor.engine.ai.TextOcr.read(runner, photo, line, dict)
+        }
+    }
+
+    /**
+     * "Sửa chữ" step 3: removes line [index] (MI-GAN patch "textedit", appended) and adds a text layer with [text] at the
+     * same place, in the line's ink colour, sized to its height and then fitted to its width, as one step.
+     */
+    fun replaceTextLine(index: Int, text: String) {
+        val line = textLines?.getOrNull(index) ?: return
+        val store = patchStore
+        val photo = preview
+        textEdit = null
+        if (store == null || photo == null) return
+        if (!requirePack(app.lumen.editor.data.ModelPacks.INPAINT)) return
+        launchRepair(R.string.tx_failed) { runner ->
+            val w = photo.width
+            val h = photo.height
+            val (hole, ink) = withContext(Dispatchers.Default) {
+                val src = if (photo.config == Bitmap.Config.HARDWARE) photo.copy(Bitmap.Config.ARGB_8888, false) else photo
+                val px = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
+                if (src !== photo) src.recycle()
+                val rect = intArrayOf((line.left * w).toInt(), (line.top * h).toInt(), kotlin.math.ceil(line.right * w).toInt(), kotlin.math.ceil(line.bottom * h).toInt())
+                app.lumen.editor.engine.ai.OcrMath.hole(listOf(line), w, h) to app.lumen.editor.engine.ai.OcrMath.inkColor(px, w, h, rect)
+            }
+            val patch = holePatch(runner, store, photo, hole, TEXT_EDIT_KIND) ?: return@launchRepair
+            val layer = if (text.isBlank()) null else textLayerFor(line, text.trim(), ink, w, h)
+            applyStep { s -> s.copy(removal = s.removal.copy(patches = s.removal.patches + patch), layers = s.layers + listOfNotNull(layer)) }
+            textLines = textLines?.filterIndexed { i, _ -> i != index }
+            error = Strings.t(if (layer != null) R.string.tx_replaced else R.string.tx_removed_one)
+        }
+    }
+
+    /** A text layer covering [line] (source uv) on a [srcW] × [srcH] preview: centre mapped through the crop, size fitted. */
+    private fun textLayerFor(line: app.lumen.editor.engine.ai.OcrMath.TextLine, text: String, ink: Int, srcW: Int, srcH: Int): app.lumen.editor.model.TextLayer {
+        val crop = state.crop
+        val (cx, cy) = app.lumen.editor.engine.Geometry.sourceToOutput((line.left + line.right) / 2f, (line.top + line.bottom) / 2f, srcW, srcH, crop)
+        val (ow, oh) = app.lumen.editor.engine.Geometry.outputSize(srcW, srcH, crop)
+        val short = kotlin.math.min(ow, oh).toFloat()
+        // Output px per source px (crop zoom); the line's size is measured in source px.
+        val zoom = ow.toFloat() / kotlin.math.max(1f, crop.width * (if (crop.quarterTurns % 2 == 0) srcW else srcH))
+        val core = line.core * srcH * zoom
+        val boxW = ((line.right - line.left) * srcW - 2f * app.lumen.editor.engine.ai.OcrMath.UNCLIP * line.core * srcH) * zoom
+        val probe = app.lumen.editor.model.TextLayer(id = "probe", text = text, color = ink.toLong() and 0xFFFFFFFFL, scale = 1.25f * core / short)
+        val measured = 2f * app.lumen.editor.engine.LayerRenderer.measure(probe, ow.toFloat(), oh.toFloat()) { null }.hw * ow
+        val font = app.lumen.editor.engine.ai.OcrMath.fitFont(core, boxW, measured)
+        return probe.copy(id = UUID.randomUUID().toString(), cx = cx, cy = cy, scale = (font / short).coerceIn(0.02f, 0.5f))
+    }
+
+    /** The preview before colourising (what DDColor and the colourise compare see). */
+    private var uncoloredPreview: Bitmap? = null
+
+    /** "Tô màu" (13 A5): DDColor on the photo → ab map in PatchStore, recombined with the full-resolution L on preview and export. */
+    fun colorizePhoto() {
+        val store = patchStore ?: return
+        if (!requirePack(app.lumen.editor.data.ModelPacks.COLOR)) return
+        val photo = uncoloredPreview ?: preview ?: return
+        launchRepair(R.string.op_failed) { runner ->
+            try {
+                val map = app.lumen.editor.engine.ai.Colorizer.abMap(runner, photo)
+                val id = withContext(Dispatchers.IO) { store.save(map).also { map.recycle() } }
+                applyStep { it.copy(colorize = it.colorize.copy(mapId = id)) }
+                error = Strings.t(R.string.op_colorized)
+            } finally {
+                // ~135 MB of weights: do not keep the session.
+                withContext(kotlinx.coroutines.NonCancellable) { runner.unload(app.lumen.editor.engine.ai.Colorizer.MODEL) }
+            }
+        }
+    }
+
+    fun clearColorize() = applyStep { it.copy(colorize = app.lumen.editor.model.ColorizeState()) }
+
+    /**
+     * "Xoá bụi, vết xước" (13 A6): specks anywhere → heal strokes; long bright scratches → one MI-GAN patch of kind "scratch"
+     * (replaced on rerun), as one step. Eyes are excluded when faces are known (catch-lights).
+     */
+    fun removeDust() {
+        val store = patchStore
+        val base = original
+        if (store == null || base == null) { error = Strings.t(R.string.tx_unavailable); return }
+        if (refusedUnderRestore()) return
+        if (!requirePack(app.lumen.editor.data.ModelPacks.INPAINT)) return
+        launchRepair(R.string.op_failed) { runner ->
+            val current = history.current
+            val photo = withContext(Dispatchers.Default) { repairBase(base, current, SCRATCH_KIND) }
+            val faceList = (faces ?: runCatching { faceDetector?.detect(photo) }.getOrNull()).orEmpty()
+            val (gw, gh) = gridSize(photo.width, photo.height)
+            val found = withContext(Dispatchers.Default) {
+                val r = app.lumen.editor.engine.DustMath.detect(lumaGrid(photo, gw, gh), gw, gh, faceList)
+                val strokes = app.lumen.editor.engine.DustMath.healStrokes(r.specks, gw, gh, current.clone.strokes)
+                strokes to r.scratch?.let { app.lumen.editor.engine.RemovalMath.holeFromMask(Mask(gw, gh, it), photo.width, photo.height) }
+            }
+            val (strokes, hole) = found
+            val patch = hole?.let { holePatch(runner, store, photo, it, SCRATCH_KIND) }
+            if (strokes.isEmpty() && patch == null) { error = Strings.t(R.string.op_dust_none); return@launchRepair }
+            applyStep { s ->
+                s.copy(
+                    clone = s.clone.copy(strokes = s.clone.strokes + strokes),
+                    removal = s.removal.copy(patches = app.lumen.editor.engine.RetouchMath.replaceKind(s.removal.patches, SCRATCH_KIND, listOfNotNull(patch))),
+                )
+            }
+            error = Strings.t(if (patch != null) R.string.op_dust_done_scratch else R.string.op_dust_done, strokes.size)
+        }
+    }
+
+    /** "Bỏ loá kính" (13 A7): glare on the glasses of the detected faces → one MI-GAN patch of kind "glare", replaced on rerun. */
+    fun removeGlare() {
+        val store = patchStore
+        val base = original
+        val list = faces?.filter { !it.tooSmall }
+        if (store == null || base == null || list.isNullOrEmpty()) { error = Strings.t(R.string.core_err_find_face_first); return }
+        if (refusedUnderRestore()) return
+        if (!requirePack(app.lumen.editor.data.ModelPacks.INPAINT)) return
+        launchRepair(R.string.op_failed) { runner ->
+            val current = history.current
+            val (photo, hole) = withContext(Dispatchers.Default) {
+                val photo = repairBase(base, current, GLARE_KIND)
+                val src = if (photo.config == Bitmap.Config.HARDWARE) photo.copy(Bitmap.Config.ARGB_8888, false) else photo
+                val px = IntArray(photo.width * photo.height).also { src.getPixels(it, 0, photo.width, 0, 0, photo.width, photo.height) }
+                if (src !== photo) src.recycle()
+                photo to app.lumen.editor.engine.GlareMath.hole(px, photo.width, photo.height, list)
+            }
+            val patch = hole?.let { holePatch(runner, store, photo, it, GLARE_KIND) }
+            if (patch == null) { error = Strings.t(R.string.fc_glare_none); return@launchRepair }
+            applyStep { it.copy(removal = it.removal.copy(patches = app.lumen.editor.engine.RetouchMath.replaceKind(it.removal.patches, GLARE_KIND, listOf(patch)))) }
+            error = Strings.t(R.string.fc_glare_done)
+        }
+    }
+
+    /**
+     * "Mịn da thân" (13 B13): body skin (Multiclass Selfie class 2, pack "hair") smoothed as one "bodyskin" patch (replaced on
+     * rerun) plus dark specks on it as heal strokes, in one step.
+     */
+    fun smoothBodySkin() {
+        val store = patchStore
+        val base = original
+        val seg = hairSegmenter
+        if (store == null || base == null || seg == null) { error = Strings.t(R.string.tx_unavailable); return }
+        if (refusedUnderRestore()) return
+        if (!requirePack(app.lumen.editor.data.ModelPacks.HAIR)) return
+        launchRepair(R.string.op_failed) { _ ->
+            val current = history.current
+            val photo = withContext(Dispatchers.Default) { repairBase(base, current, BODY_SKIN_KIND) }
+            val mask = seg.bodySkin(photo)
+            if (SegmenterMath.coverage(mask.alpha) < MIN_BODY_SKIN_COVERAGE) { error = Strings.t(R.string.bd_skin_none); return@launchRepair }
+            val faceList = faces.orEmpty()
+            val result = withContext(Dispatchers.Default) {
+                val w = photo.width
+                val h = photo.height
+                val bin = app.lumen.editor.engine.RemovalMath.holeFromMask(mask, w, h)
+                val box = app.lumen.editor.engine.RemovalMath.bounds(bin, w, h, 0) ?: return@withContext null
+                val src = if (photo.config == Bitmap.Config.HARDWARE) photo.copy(Bitmap.Config.ARGB_8888, false) else photo
+                val px = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
+                if (src !== photo) src.recycle()
+                val short = kotlin.math.min(w, h)
+                val sub = crop(px, w, box)
+                val bw = box[2] - box[0]
+                val bh = box[3] - box[1]
+                val subMask = ByteArray(bw * bh) { i -> bin[(box[1] + i / bw) * w + box[0] + i % bw] }
+                val weight = app.lumen.editor.engine.BodySkinMath.weight(subMask, bw, bh, max(1, (0.004f * short).roundToInt()))
+                val before = sub.copyOf()
+                app.lumen.editor.engine.BodySkinMath.smooth(sub, bw, bh, weight, BODY_SKIN_AMOUNT, max(1, (0.006f * short).roundToInt()))
+                val changed = app.lumen.editor.engine.RetouchMath.changedOnly(before, sub)
+                // Dark specks on the body skin, healed like A6 dust (the face has its own blemish tool).
+                val allow = ByteArray(mask.alpha.size) { if ((mask.alpha[it].toInt() and 255) > 127) 1 else 0 }
+                val r = app.lumen.editor.engine.DustMath.detect(lumaGrid(photo, mask.width, mask.height), mask.width, mask.height, faceList, allow = allow, darkOnly = true)
+                Triple(box, changed, app.lumen.editor.engine.DustMath.healStrokes(r.specks, mask.width, mask.height, current.clone.strokes))
+            }
+            if (result == null) { error = Strings.t(R.string.bd_skin_none); return@launchRepair }
+            val (box, changed, strokes) = result
+            val patch = withContext(Dispatchers.IO) {
+                val bmp = Bitmap.createBitmap(changed, box[2] - box[0], box[3] - box[1], Bitmap.Config.ARGB_8888)
+                val id = store.save(bmp).also { bmp.recycle() }
+                val w = photo.width.toFloat()
+                val h = photo.height.toFloat()
+                app.lumen.editor.model.RemovalPatch(id, box[0] / w, box[1] / h, box[2] / w, box[3] / h, kind = BODY_SKIN_KIND)
+            }
+            applyStep { s ->
+                s.copy(
+                    clone = s.clone.copy(strokes = s.clone.strokes + strokes),
+                    removal = s.removal.copy(patches = app.lumen.editor.engine.RetouchMath.replaceKind(s.removal.patches, BODY_SKIN_KIND, listOf(patch))),
+                )
+            }
+            error = Strings.t(R.string.bd_skin_done, strokes.size)
+        }
+    }
+
+    /** "Xoá xăm" (13 B13): what [strokes] (source uv) cover → MI-GAN patch of kind "tattoo", appended. False when it did not start. */
+    fun removeTattoo(strokes: List<app.lumen.editor.model.Stroke>): Boolean {
+        val store = patchStore
+        val photo = preview
+        if (store == null || photo == null || strokes.isEmpty() || repairBusy) return false
+        if (!requirePack(app.lumen.editor.data.ModelPacks.INPAINT)) return false
+        launchRepair(R.string.op_failed) { runner ->
+            val hole = withContext(Dispatchers.Default) {
+                val a = ByteArray(photo.width * photo.height)
+                for (st in strokes) MaskRefine.stamp(a, photo.width, photo.height, st.copy(brush = "solid"))
+                a
+            }
+            val patch = holePatch(runner, store, photo, hole, TATTOO_KIND)
+            if (patch == null) { error = Strings.t(R.string.core_remove_nothing); return@launchRepair }
+            applyStep { it.copy(removal = it.removal.copy(patches = it.removal.patches + patch)) }
+        }
+        return true
+    }
+
+    /** Analysis grid for a w × h photo: long side ≤ 1024, same aspect. */
+    private fun gridSize(w: Int, h: Int): Pair<Int, Int> {
+        val s = kotlin.math.min(1f, GRID_SIDE.toFloat() / max(w, h))
+        return max(1, (w * s).roundToInt()) to max(1, (h * s).roundToInt())
+    }
+
+    // The 512² ab map of the current colourise state, decoded once.
+    private var colorMapCache: Pair<String, Bitmap>? = null
+
+    /** [photo] colourised by [c] (a new bitmap), or [photo] itself when colourise is off or its map is missing. Off the main thread. */
+    private fun colorized(photo: Bitmap, c: app.lumen.editor.model.ColorizeState): Bitmap {
+        val id = c.mapId ?: return photo
+        if (c.strength <= 0f) return photo
+        val map = synchronized(this) { colorMapCache?.takeIf { it.first == id }?.second }
+            ?: patchStore?.load(id)?.also { synchronized(this) { colorMapCache = id to it } } ?: return photo
+        return app.lumen.editor.engine.ai.Colorizer.apply(photo, map, c.strength)
+    }
+
     /** Luma 0..1 of [photo] scaled to w × h (the hair-mask grid). Off the main thread. */
     private fun lumaGrid(photo: Bitmap, w: Int, h: Int): FloatArray {
         val small = if (photo.width == w && photo.height == h) photo else Bitmap.createScaledBitmap(photo, w, h, true)
@@ -1598,14 +1954,18 @@ class EditorViewModel(
         val clone = history.current.clone
         val removal = history.current.removal
         val restore = history.current.restore
-        if (clone.strokes.isEmpty() && removal.patches.isEmpty() && restore.patches.isEmpty()) return full
+        val colorize = history.current.colorize
+        if (clone.strokes.isEmpty() && removal.patches.isEmpty() && restore.patches.isEmpty() && colorize.mapId == null) return full
         val cloned = withContext(Dispatchers.Default) { ClonePatch.apply(full, clone) }
         if (cloned !== full) full.recycle()
         val patched = withContext(Dispatchers.Default) { ObjectRemoval.applyPatches(cloned, removal.patches) { patchStore?.load(it) } }
         if (patched !== cloned) cloned.recycle()
         val restored = withContext(Dispatchers.Default) { ObjectRemoval.applyPatches(patched, restore.patches, restore.strength) { patchStore?.load(it) } }
         if (restored !== patched) patched.recycle()
-        return restored
+        // Colourise last, with this resolution's own L and the same ab map as the preview (13 A5).
+        val colored = withContext(Dispatchers.Default) { colorized(restored, colorize) }
+        if (colored !== restored) restored.recycle()
+        return colored
     }
 
     suspend fun saveThumbnail(bitmap: Bitmap) = store.saveThumbnail(draftId, bitmap)
@@ -1638,26 +1998,47 @@ class EditorViewModel(
         val removal = history.current.removal
         val restore = history.current.restore
         val denoise = history.current.adjust.denoise
-        if (clone == patchedFor && removal == removalFor && restore == restoreFor && denoise == denoiseFor) return
+        val colorize = history.current.colorize
+        val patchesSame = clone == patchedFor && removal == removalFor && restore == restoreFor && denoise == denoiseFor
+        if (patchesSame && colorize == colorizeFor) return
         patchedFor = clone
         removalFor = removal
         restoreFor = restore
         denoiseFor = denoise
+        colorizeFor = colorize
         patchJob?.cancel()
-        if (clone.strokes.isEmpty() && removal.patches.isEmpty() && restore.patches.isEmpty() && app.lumen.editor.engine.DenoiseMath.level(denoise) == null) {
+        val plain = clone.strokes.isEmpty() && removal.patches.isEmpty() && restore.patches.isEmpty() && app.lumen.editor.engine.DenoiseMath.level(denoise) == null
+        if (plain && colorize.mapId == null) {
             preview = base
             previewBeforeRestore = null
+            uncoloredPreview = null
+            patchedCache = null
             return
         }
+        // A colour-strength change reuses the patched photo instead of re-patching.
+        val cached = patchedCache.takeIf { patchesSame }
         patchJob = viewModelScope.launch {
-            val (removed, patched) = withContext(Dispatchers.Default) {
-                val removed = ObjectRemoval.applyPatches(ClonePatch.apply(denoisedBase(base, denoise), clone), removal.patches) { patchStore?.load(it) }
-                removed to ObjectRemoval.applyPatches(removed, restore.patches, restore.strength) { patchStore?.load(it) }
+            val (removed, patched) = cached ?: withContext(Dispatchers.Default) {
+                if (plain) {
+                    base to base
+                } else {
+                    val removed = ObjectRemoval.applyPatches(ClonePatch.apply(denoisedBase(base, denoise), clone), removal.patches) { patchStore?.load(it) }
+                    removed to ObjectRemoval.applyPatches(removed, restore.patches, restore.strength) { patchStore?.load(it) }
+                }
             }
-            previewBeforeRestore = if (patched !== removed) removed else null
-            preview = patched
+            patchedCache = removed to patched
+            val (colored, before) = withContext(Dispatchers.Default) {
+                colorized(patched, colorize) to (if (patched !== removed) colorized(removed, colorize) else null)
+            }
+            uncoloredPreview = patched
+            previewBeforeRestore = before
+            preview = colored
         }
     }
+
+    private var colorizeFor: app.lumen.editor.model.ColorizeState? = null
+    // (photo without restoration, photo with it) for the current patch state, before colourising.
+    private var patchedCache: Pair<Bitmap, Bitmap>? = null
 
     private var removalFor: app.lumen.editor.model.RemovalState? = null
     private var denoiseFor = 0
@@ -1679,6 +2060,20 @@ class EditorViewModel(
         const val PREVIEW_MAX_SIDE = 2048
         /** Removal patch kind of the flyaway fix (13 B11), replaced as a group when run again. */
         private const val FLYAWAY = "flyaway"
+        // Removal patch kinds of batch 31 (13 C3, A6, A7, B13); the one-tap ones are replaced as a group when run again.
+        private const val TEXT_KIND = "text"
+        private const val TEXT_EDIT_KIND = "textedit"
+        private const val SCRATCH_KIND = "scratch"
+        private const val GLARE_KIND = "glare"
+        private const val BODY_SKIN_KIND = "bodyskin"
+        private const val TATTOO_KIND = "tattoo"
+        /** "Xoá chữ" hole: the detected text core grown by this × its height (a little under the 0.6 used for reading). */
+        private const val TEXT_HOLE_PAD = 0.5f
+        /** Soft rim of the repair patches, fraction of the short side (~6 px on the 2048 px preview). */
+        private const val REPAIR_FEATHER = 0.003f
+        private const val GRID_SIDE = 1024
+        private const val MIN_BODY_SKIN_COVERAGE = 0.003f
+        private const val BODY_SKIN_AMOUNT = 0.7f
         // Colour match starts a little under full so skin keeps some of its own warmth (13 A4).
         private const val MATCH_STRENGTH = 0.8f
         // Review focus: under 0.5 % of pixels is "no subject", not worth saving.

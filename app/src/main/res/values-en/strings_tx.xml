@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tx_tool">Text</string>
+    <string name="tx_remove_all">Remove all text</string>
+    <string name="tx_extract">Extract text</string>
+    <string name="tx_edit">Replace text</string>
+    <string name="tx_latin_note">Text removal works on any script and on watermarks. Extract and replace read Latin text only: Vietnamese tone-marked letters (ạ, ả, ế, ộ…) are not in the recogniser, so they come out wrong; fix them by hand.</string>
+    <string name="tx_edit_hint">Tap a line in a blue box to replace it.</string>
+    <string name="tx_overlay_desc">Text lines found; tap one to replace it</string>
+    <string name="tx_unavailable">This feature is not available yet.</string>
+    <string name="tx_failed">Could not process: %1$s</string>
+    <string name="tx_none">No text found.</string>
+    <string name="tx_removed">Removed %1$d text lines.</string>
+    <string name="tx_removed_one">Removed the text line.</string>
+    <string name="tx_lines_found">Found %1$d text lines.</string>
+    <string name="tx_replaced">Text replaced. Adjust size, font and colour in Layers.</string>
+    <string name="tx_extract_title">Text in the photo</string>
+    <string name="tx_copy">Copy</string>
+    <string name="tx_copied">Copied to the clipboard.</string>
+    <string name="tx_close">Close</string>
+    <string name="tx_edit_title">Replace text line</string>
+    <string name="tx_edit_field">New text (empty = just remove)</string>
+    <string name="tx_edit_apply">Replace</string>
+    <string name="tx_cancel">Cancel</string>
+
+    <string name="op_tool">Old photo</string>
+    <string name="op_colorize">Colourise</string>
+    <string name="op_recolorize">Colourise again</string>
+    <string name="op_uncolor">Remove colour</string>
+    <string name="op_strength">Colour strength</string>
+    <string name="op_colorize_note">Colours a black-and-white photo with AI (DDColor), on the device. The colours are a guess, not the colours of the day.</string>
+    <string name="op_colorized">Colourised.</string>
+    <string name="op_dust">Remove dust and scratches</string>
+    <string name="op_dust_note">Finds dust specks and bright scratches across the whole photo. Small specks are healed, long scratches are filled (MI-GAN). Long dark lines such as hair and wires are kept.</string>
+    <string name="op_dust_none">No dust or scratches found.</string>
+    <string name="op_dust_done">Healed %1$d dust specks.</string>
+    <string name="op_dust_done_scratch">Healed %1$d dust specks and the scratches.</string>
+    <string name="op_failed">Could not repair: %1$s</string>
+
+    <string name="fc_glare">Remove glasses glare</string>
+    <string name="fc_glare_none">No glare found on the glasses.</string>
+    <string name="fc_glare_done">Glasses glare removed.</string>
+
+    <string name="bd_straight">Straight legs</string>
+    <string name="bd_skin">Smooth body skin</string>
+    <string name="bd_skin_none">No body skin found (arms, legs, neck…).</string>
+    <string name="bd_skin_done">Body skin smoothed, %1$d spots healed.</string>
+    <string name="bd_tattoo">Tattoo brush</string>
+    <string name="bd_tattoo_apply">Remove tattoo</string>
+    <string name="bd_tattoo_clear">Redo</string>
+    <string name="bd_tattoo_hint">Paint over the tattoo, then tap Remove tattoo.</string>
+</resources>

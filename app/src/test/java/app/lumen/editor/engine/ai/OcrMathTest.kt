@@ -130,7 +130,7 @@ class OcrMathTest {
     }
 
     @Test fun bundledDictionaryIsLatinOnly() {
-        val raw = File("src/main/assets/ocr/latin_dict.txt").readLines()
+        val raw = File("src/main/assets/models/latin_dict.txt").readLines()
         val dict = OcrMath.parseDict(raw)
         assertEquals("", dict.first())
         assertEquals(" ", dict.last())

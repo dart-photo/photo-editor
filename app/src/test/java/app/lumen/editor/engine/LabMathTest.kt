@@ -108,4 +108,21 @@ class LabMathTest {
         LabMath.colorize(px, 1, 1, LabMath.encodeAb(floatArrayOf(20f, 20f), 1, 1), 1, 1, 1f)
         assertEquals(0x80, (px[0] ushr 24))
     }
+
+    @Test fun bandsMatchTheWholeImage() {
+        // Export colours a big photo in row bands; the result must equal one pass.
+        val w = 13
+        val h = 21
+        val src = IntArray(w * h) { i -> argb((i * 7) % 256, (i * 3) % 256, (i * 11) % 256) }
+        val map = LabMath.encodeAb(FloatArray(2 * 9) { it * 7f - 50f }, 3, 3)
+        val whole = src.copyOf().also { LabMath.colorize(it, w, h, map, 3, 3, 0.8f) }
+        val banded = src.copyOf()
+        for (y0 in 0 until h step 5) {
+            val rows = minOf(5, h - y0)
+            val band = banded.copyOfRange(y0 * w, (y0 + rows) * w)
+            LabMath.colorize(band, w, rows, map, 3, 3, 0.8f, y0 = y0, fullH = h)
+            band.copyInto(banded, y0 * w)
+        }
+        assertTrue(whole.contentEquals(banded))
+    }
 }
