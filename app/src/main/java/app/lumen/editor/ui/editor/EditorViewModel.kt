@@ -180,14 +180,21 @@ class EditorViewModel(
         val runner = models
         val store = patchStore
         val photo = preview
-        if (runner == null || store == null || photo == null || strokes.isEmpty()) return false
+        val selection = removalSelection
+        if (runner == null || store == null || photo == null || (strokes.isEmpty() && selection == null)) return false
         if (!requirePack(app.lumen.editor.data.ModelPacks.INPAINT)) return false
         if (removalBusy) return false
         removalBusy = true
         viewModelScope.launch {
             try {
                 val hole = withContext(Dispatchers.Default) {
-                    ByteArray(photo.width * photo.height).also { a -> for (st in strokes) MaskRefine.stamp(a, photo.width, photo.height, st.copy(brush = "solid")) }
+                    val a = ByteArray(photo.width * photo.height)
+                    for (st in strokes) MaskRefine.stamp(a, photo.width, photo.height, st.copy(brush = "solid"))
+                    if (selection != null) {
+                        val sel = app.lumen.editor.engine.RemovalMath.holeFromMask(selection, photo.width, photo.height)
+                        for (i in a.indices) if (sel[i].toInt() != 0) a[i] = 255.toByte()
+                    }
+                    a
                 }
                 val result = ObjectRemoval.inpaint(runner, photo, hole)
                 if (result == null) {
@@ -198,6 +205,7 @@ class EditorViewModel(
                 val id = withContext(Dispatchers.IO) { store.save(bmp) }
                 val patch = app.lumen.editor.model.RemovalPatch(id, rect[0], rect[1], rect[2], rect[3])
                 applyStep { it.copy(removal = it.removal.copy(patches = it.removal.patches + patch)) }
+                clearRemovalSelection()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -209,6 +217,92 @@ class EditorViewModel(
             }
         }
         return true
+    }
+
+    // Smart removal (spec 13 C1, C2). Screen state like the pending brush strokes, not an undo step; masks are in source uv.
+    /** What "Xoá" will remove besides the brush strokes: union of the bystander mask and the tap mask (null = nothing). */
+    var removalSelection by mutableStateOf<app.lumen.editor.engine.ai.Mask?>(null); private set
+    /** Tap prompts (u, v, label) of the current tap mask, drawn as dots. */
+    var removalPoints by mutableStateOf<List<Float>>(emptyList()); private set
+    private var removalTapMask: app.lumen.editor.engine.ai.Mask? = null
+    private var removalPeople: app.lumen.editor.engine.ai.Mask? = null
+
+    private fun updateRemovalSelection() {
+        val a = removalPeople
+        val b = removalTapMask
+        removalSelection = if (a != null && b != null) app.lumen.editor.engine.RemovalMath.unionMasks(a, b) else a ?: b
+    }
+
+    fun clearRemovalSelection() {
+        removalPoints = emptyList()
+        removalTapMask = null
+        removalPeople = null
+        removalSelection = null
+    }
+
+    /** Adds a tap prompt at source uv ([u], [v]) — [keep] false subtracts — and re-decodes all tap prompts with MobileSAM. */
+    fun removalTap(u: Float, v: Float, keep: Boolean) {
+        val points = removalPoints + listOf(u, v, if (keep) 1f else 0f)
+        runRemovalSam { runner, photo ->
+            val mask = samMask(runner, photo, points)
+            if (SegmenterMath.coverage(mask.alpha) < MIN_TAP_COVERAGE) {
+                error = Strings.t(R.string.core_tap_select_nothing)
+                return@runRemovalSam
+            }
+            removalTapMask = mask
+            removalPoints = points
+            updateRemovalSelection()
+        }
+    }
+
+    /** Selects every person smaller than the main face (spec 13 C2): two SAM prompts per bystander, masks combined. */
+    fun findBystanders() {
+        val detector = faceDetector
+        if (detector == null) {
+            error = Strings.t(R.string.core_err_face_unavailable)
+            return
+        }
+        runRemovalSam { runner, photo ->
+            val found = faces ?: detector.detect(photo)
+            val prompts = app.lumen.editor.engine.RemovalMath.bystanderPrompts(found)
+            if (prompts.isEmpty()) {
+                error = Strings.t(R.string.core_rm_no_bystanders)
+                return@runRemovalSam
+            }
+            var people: app.lumen.editor.engine.ai.Mask? = null
+            for (p in prompts) {
+                val m = samMask(runner, photo, p)
+                people = people?.let { app.lumen.editor.engine.RemovalMath.unionMasks(it, m) } ?: m
+            }
+            removalPeople = people
+            updateRemovalSelection()
+            error = Strings.t(R.string.core_rm_bystanders_found, prompts.size)
+        }
+    }
+
+    private fun runRemovalSam(block: suspend (app.lumen.editor.engine.ai.ModelRunner, Bitmap) -> Unit) {
+        if (!requirePack(app.lumen.editor.data.ModelPacks.SAM)) return
+        val runner = models
+        val photo = preview
+        if (runner == null || photo == null) {
+            error = Strings.t(R.string.core_tap_select_unavailable)
+            return
+        }
+        if (removalBusy) return
+        removalBusy = true
+        viewModelScope.launch {
+            try {
+                block(runner, photo)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.core_tap_select_failed, e.message ?: "?")
+            } catch (e: OutOfMemoryError) {
+                error = Strings.t(R.string.core_tap_select_failed, "OOM")
+            } finally {
+                removalBusy = false
+            }
+        }
     }
 
     var restoreBusy by mutableStateOf(false); private set
@@ -267,6 +361,13 @@ class EditorViewModel(
     // MobileSAM embedding of the current preview (the encoder is the slow part; every tap reuses it).
     private var samCache: Pair<Bitmap, app.lumen.editor.engine.ai.SamEmbedding>? = null
 
+    /** SAM mask for [points] on [photo], encoding [photo] only when it is not the cached one (cutout and removal share it). */
+    private suspend fun samMask(runner: app.lumen.editor.engine.ai.ModelRunner, photo: Bitmap, points: List<Float>): app.lumen.editor.engine.ai.Mask {
+        val emb = samCache?.takeIf { it.first === photo }?.second
+            ?: app.lumen.editor.engine.ai.SamSegmenter.embed(runner, photo).also { samCache = photo to it }
+        return app.lumen.editor.engine.ai.SamSegmenter.decode(runner, emb, points)
+    }
+
     /**
      * Tap-to-select (06 §6.1): adds a prompt at source uv ([u], [v]) — [keep] = select, false = remove from the selection —
      * runs MobileSAM and records the result as the cutout mask (mode "tap", brush strokes cleared) in one step.
@@ -298,9 +399,7 @@ class EditorViewModel(
         cutoutBusy = true
         viewModelScope.launch {
             try {
-                val emb = samCache?.takeIf { it.first === photo }?.second
-                    ?: app.lumen.editor.engine.ai.SamSegmenter.embed(runner, photo).also { samCache = photo to it }
-                val mask = app.lumen.editor.engine.ai.SamSegmenter.decode(runner, emb, points)
+                val mask = samMask(runner, photo, points)
                 // A tap may pick something small (an eye, a button), so the floor is far below the whole-subject one.
                 if (SegmenterMath.coverage(mask.alpha) < MIN_TAP_COVERAGE) {
                     error = Strings.t(R.string.core_tap_select_nothing)

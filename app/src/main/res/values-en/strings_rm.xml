@@ -5,4 +5,10 @@
     <string name="rm_apply">Remove</string>
     <string name="rm_redo">Repaint</string>
     <string name="rm_overlay_desc">Paint over the object to remove; hold to compare with the original</string>
+    <string name="rm_mode_brush">Brush</string>
+    <string name="rm_mode_tap">Tap to select</string>
+    <string name="rm_tap_subtract">Subtract</string>
+    <string name="rm_tap_hint">Tap what to remove, then tap Remove</string>
+    <string name="rm_bystanders">Find people behind</string>
+    <string name="rm_clear_selection">Clear selection</string>
 </resources>

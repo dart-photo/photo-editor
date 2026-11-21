@@ -199,4 +199,6 @@
     <string name="core_model_installed">Đã cài model</string>
     <string name="core_remove_nothing">Hãy tô lên vật muốn xoá</string>
     <string name="core_remove_failed">Xoá vật thể thất bại: %1$s</string>
+    <string name="core_rm_no_bystanders">Không thấy người phía sau</string>
+    <string name="core_rm_bystanders_found">Đã chọn %d người</string>
 </resources>

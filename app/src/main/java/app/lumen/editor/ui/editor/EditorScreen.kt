@@ -164,6 +164,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     var removeBrush by remember { mutableStateOf(Stroke(width = 0.05f)) }
     // Pending (not yet removed) strokes of the remove tool, in source uv.
     var removeStrokes by remember { mutableStateOf<List<Stroke>>(emptyList()) }
+    // Remove tool: taps select with MobileSAM instead of painting; subtract = those taps shrink the selection.
+    var removeTapMode by remember { mutableStateOf(false) }
+    var removeSubtract by remember { mutableStateOf(false) }
     var reshapeSelected by remember { mutableStateOf<Int?>(null) }
     // "rays", "leak" or "spot:<index>"; null = nothing picked.
     var lightTarget by remember { mutableStateOf<String?>(null) }
@@ -366,7 +369,10 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 if (tool == Tool.Body) BodyOverlay(state, vm, preview, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Makeup) MakeupOverlay(state, vm, preview, makeupUi, onUi = { makeupUi = it }, selected = faceSelected, onSelect = { faceSelected = it }, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Region) RegionOverlay(state, vm, preview, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, modifier = Modifier.fillMaxSize())
-                if (tool == Tool.Remove) RemoveOverlay(state, vm, preview, removeBrush, removeStrokes, onStrokes = { removeStrokes = it }, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
+                if (tool == Tool.Remove) RemoveOverlay(
+                    state, vm, preview, removeBrush, removeStrokes, onStrokes = { removeStrokes = it }, onCompare = { comparing = it },
+                    tapMode = removeTapMode, subtract = removeSubtract, modifier = Modifier.fillMaxSize(),
+                )
                 if (tool == Tool.Clone) CloneOverlay(state, vm, preview, cloneBrush, onBrush = { cloneBrush = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Local || (tool == Tool.Selective && picking)) {
                     LocalOverlay(state, vm, preview, picking, onPicked = { picking = false }, selected = localSelected, onSelect = { localSelected = it }, modifier = Modifier.fillMaxSize())
@@ -401,7 +407,10 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Clone -> ClonePanel(state, vm, cloneBrush, onBrush = { cloneBrush = it })
             Tool.FaceRestore -> FaceRestorePanel(state, vm)
             Tool.Preset -> app.lumen.editor.ui.editor.tools.PresetPanel(state, vm)
-            Tool.Remove -> RemovePanel(vm, removeBrush, onBrush = { removeBrush = it }, strokes = removeStrokes, onStrokes = { removeStrokes = it })
+            Tool.Remove -> RemovePanel(
+                vm, removeBrush, onBrush = { removeBrush = it }, strokes = removeStrokes, onStrokes = { removeStrokes = it },
+                tapMode = removeTapMode, onTapMode = { removeTapMode = it }, subtract = removeSubtract, onSubtract = { removeSubtract = it },
+            )
             Tool.LightFx -> LightPanel(state, vm, lightTarget, onTarget = { lightTarget = it })
             Tool.Lens -> LensPanel(state, vm)
             Tool.Stretch -> StretchPanel(state, vm)

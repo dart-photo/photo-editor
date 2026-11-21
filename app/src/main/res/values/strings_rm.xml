@@ -5,4 +5,10 @@
     <string name="rm_apply">Xoá</string>
     <string name="rm_redo">Tô lại</string>
     <string name="rm_overlay_desc">Tô lên vật muốn xoá; giữ để so với ảnh gốc</string>
+    <string name="rm_mode_brush">Cọ</string>
+    <string name="rm_mode_tap">Chạm chọn</string>
+    <string name="rm_tap_subtract">Bớt</string>
+    <string name="rm_tap_hint">Chạm vào vật cần xoá, rồi bấm Xoá</string>
+    <string name="rm_bystanders">Tìm người phía sau</string>
+    <string name="rm_clear_selection">Bỏ chọn</string>
 </resources>
