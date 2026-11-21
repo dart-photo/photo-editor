@@ -135,20 +135,31 @@ class EditorViewModel(
         missingPack = null
     }
 
+    private val _toasts = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+
+    /** Short confirmations the screen shows as a Toast (they must not stay on the canvas like [error]). */
+    val toasts: kotlinx.coroutines.flow.SharedFlow<String> = _toasts
+
+    /** The last pack-download failure shown in [error], so a successful retry can clear it. */
+    private var downloadError: String? = null
+
     init {
         // Report finished pack downloads; a successful one closes the dialog so the user can tap the feature again.
         downloads?.let { d ->
             viewModelScope.launch {
                 d.outcomes.collect { o ->
-                    error = when (o) {
-                        is app.lumen.editor.data.ModelDownloader.Outcome.Installed -> {
-                            if (missingPack?.id == o.pack.id) missingPack = null
-                            Strings.t(R.string.core_model_installed)
-                        }
-                        is app.lumen.editor.data.ModelDownloader.Outcome.Corrupt -> Strings.t(R.string.pack_download_corrupt)
-                        is app.lumen.editor.data.ModelDownloader.Outcome.Failed -> app.lumen.editor.ui.common.downloadFailureMessage(o)
-                        is app.lumen.editor.data.ModelDownloader.Outcome.Cancelled -> error
-                    }
+                    if (o is app.lumen.editor.data.ModelDownloader.Outcome.Installed && missingPack?.id == o.pack.id) missingPack = null
+                    val ui = packOutcomeUi(
+                        o, error, downloadError,
+                        installedText = Strings.t(R.string.core_model_installed),
+                        failureText = {
+                            if (it is app.lumen.editor.data.ModelDownloader.Outcome.Failed) app.lumen.editor.ui.common.downloadFailureMessage(it)
+                            else Strings.t(R.string.pack_download_corrupt)
+                        },
+                    )
+                    error = ui.error
+                    downloadError = ui.downloadError
+                    ui.toast?.let { _toasts.tryEmit(it) }
                 }
             }
         }

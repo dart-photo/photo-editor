@@ -159,6 +159,8 @@ private val EXPORT_SIZES = listOf(SizeOption("", Int.MAX_VALUE, R.string.core_si
 fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // Short confirmations such as "model installed": a Toast goes away by itself (vm.error stays on the canvas).
+    androidx.compose.runtime.LaunchedEffect(vm) { vm.toasts.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     val previewView = remember { PreviewView(context) }
     val montage = initialTool == app.lumen.editor.ui.home.MONTAGE_TOOL
     var tool by remember { mutableStateOf(if (montage) Tool.Cutout else Tool.entries.firstOrNull { it.name == initialTool } ?: Tool.Adjust) }
