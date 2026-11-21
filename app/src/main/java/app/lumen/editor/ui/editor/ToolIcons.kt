@@ -19,12 +19,14 @@ import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Height
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lens
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PhotoFilter
 import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Title
 import androidx.compose.material.icons.outlined.Transform
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Waves
@@ -64,6 +66,8 @@ fun toolIcon(name: String): ImageVector = when (name) {
     "Liquify" -> Icons.Outlined.Gesture
     "Reshape" -> Icons.Outlined.Transform
     "Stretch" -> Icons.Outlined.Height
+    "Text" -> Icons.Outlined.Title
+    "OldPhoto" -> Icons.Outlined.History
     else -> Icons.Outlined.Tune
 }
 

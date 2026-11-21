@@ -237,6 +237,15 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
             3 -> {
                 sliders(EYES_TEETH)
                 RetouchButton(vm, R.string.ta_face_red_eye, vm::fixRedEyes)
+                // Glasses glare (13 A7): MI-GAN, so it has its own busy flag.
+                Row(
+                    Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(onClick = vm::removeGlare, enabled = !vm.repairBusy) { Text(stringResource(R.string.fc_glare)) }
+                    if (vm.repairBusy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                }
             }
             GROUP_SHAPE -> {
                 Row(

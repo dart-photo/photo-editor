@@ -132,15 +132,16 @@ private enum class Tool(@StringRes val labelRes: Int) {
     Layers(R.string.core_tool_layers), Paint(R.string.core_tool_paint), Mosaic(R.string.core_tool_mosaic), Effect(R.string.core_tool_effect), Frame(R.string.core_tool_frame),
     Liquify(R.string.core_tool_liquify), Reshape(R.string.core_tool_reshape), Clone(R.string.core_tool_clone),
     LightFx(R.string.core_tool_lightfx), Lens(R.string.core_tool_lens), Stretch(R.string.core_tool_stretch), Region(R.string.core_tool_region),
+    Text(R.string.tx_tool), OldPhoto(R.string.op_tool),
 }
 
 /** Tool bar groups (two rows: groups, then the tools of the selected group). */
 private enum class ToolGroup(@StringRes val labelRes: Int, val tools: List<Tool>) {
     Presets(R.string.preset_group_preset, listOf(Tool.Preset)),
     Portrait(R.string.preset_group_portrait, listOf(Tool.Face, Tool.Makeup, Tool.Hair, Tool.Body, Tool.FaceRestore)),
-    Adjust(R.string.preset_group_adjust, listOf(Tool.Crop, Tool.Adjust, Tool.Curves, Tool.Color, Tool.Selective, Tool.Local)),
+    Adjust(R.string.preset_group_adjust, listOf(Tool.Crop, Tool.Adjust, Tool.Curves, Tool.Color, Tool.Selective, Tool.Local, Tool.OldPhoto)),
     Filters(R.string.preset_group_filter, listOf(Tool.Filter, Tool.Effect, Tool.LightFx, Tool.Lens, Tool.Frame, Tool.Region)),
-    Background(R.string.preset_group_background, listOf(Tool.Cutout, Tool.Bokeh, Tool.Remove, Tool.Clone)),
+    Background(R.string.preset_group_background, listOf(Tool.Cutout, Tool.Bokeh, Tool.Remove, Tool.Text, Tool.Clone)),
     Draw(R.string.preset_group_draw, listOf(Tool.Layers, Tool.Paint, Tool.Mosaic)),
     Reshape(R.string.preset_group_reshape, listOf(Tool.Liquify, Tool.Reshape, Tool.Stretch));
 
@@ -171,6 +172,11 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     // Remove tool: taps select with MobileSAM instead of painting; subtract = those taps shrink the selection.
     var removeTapMode by remember { mutableStateOf(false) }
     var removeSubtract by remember { mutableStateOf(false) }
+    // Text tool: "Sửa chữ" shows the found lines for a tap. Body tool: tattoo brush strokes (source uv), pending.
+    var textEditing by remember { mutableStateOf(false) }
+    var bodyTattoo by remember { mutableStateOf(false) }
+    var tattooBrush by remember { mutableStateOf(Stroke(width = 0.04f)) }
+    var tattooStrokes by remember { mutableStateOf<List<Stroke>>(emptyList()) }
     var reshapeSelected by remember { mutableStateOf<Int?>(null) }
     // "rays", "leak" or "spot:<index>"; null = nothing picked.
     var lightTarget by remember { mutableStateOf<String?>(null) }
@@ -209,7 +215,17 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         onDispose { lifecycle.removeObserver(observer) }
     }
     // In the face restore tool, holding the photo shows it without the restoration.
-    val shown = if (tool == Tool.FaceRestore && comparing) vm.previewBeforeRestore ?: preview else preview
+    val shown = when {
+        tool == Tool.FaceRestore && comparing -> vm.previewBeforeRestore ?: preview
+        // Old photo: holding shows the photo before colourising.
+        tool == Tool.OldPhoto && comparing -> vm.uncoloredPreview ?: preview
+        else -> preview
+    }
+    // Leaving a tool drops its pending screen state (found text lines, tattoo strokes).
+    LaunchedEffect(tool) {
+        if (tool != Tool.Text) { textEditing = false; vm.clearTextLines() }
+        if (tool != Tool.Body) { bodyTattoo = false; tattooStrokes = emptyList() }
+    }
     LaunchedEffect(shown) { shown?.let(previewView::setImage) }
 
     // "Nền: Ảnh": the render leaves the background transparent; the chosen photo goes underneath.
@@ -345,7 +361,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 modifier = Modifier.fillMaxSize(),
             )
             if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && tool != Tool.Liquify && tool != Tool.Reshape && tool != Tool.Clone && tool != Tool.Remove &&
-                tool != Tool.LightFx && tool != Tool.Stretch && tool != Tool.Region && tool != Tool.Cutout && tool != Tool.Bokeh && tool != Tool.Face && tool != Tool.Makeup && tool != Tool.Hair && tool != Tool.Body && !picking
+                tool != Tool.LightFx && tool != Tool.Stretch && tool != Tool.Region && tool != Tool.Cutout && tool != Tool.Bokeh && tool != Tool.Face && tool != Tool.Makeup && tool != Tool.Hair && tool != Tool.Body &&
+                !(tool == Tool.Text && textEditing) && !picking
             ) {
                 // Press and hold to compare with the original.
                 Box(
@@ -387,7 +404,13 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 if (tool == Tool.Bokeh) BokehOverlay(state, vm, preview, bokehBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Face) FaceOverlay(state, vm, preview, faceSelected, onSelect = { faceSelected = it }, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Hair) HairOverlay(state, vm, preview, hairBrush, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
-                if (tool == Tool.Body) BodyOverlay(state, vm, preview, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
+                if (tool == Tool.Body && !bodyTattoo) BodyOverlay(state, vm, preview, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
+                // Tattoo brush (13 B13): the remove tool's painting overlay, with its own pending strokes.
+                if (tool == Tool.Body && bodyTattoo) RemoveOverlay(
+                    state, vm, preview, tattooBrush, tattooStrokes, onStrokes = { tattooStrokes = it }, onCompare = { comparing = it },
+                    tapMode = false, subtract = false, modifier = Modifier.fillMaxSize(),
+                )
+                if (tool == Tool.Text && textEditing) app.lumen.editor.ui.editor.tools.TextOverlay(state, vm, preview, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Makeup) MakeupOverlay(state, vm, preview, makeupUi, onUi = { makeupUi = it }, selected = faceSelected, onSelect = { faceSelected = it }, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Region) RegionOverlay(state, vm, preview, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Remove) RemoveOverlay(
@@ -439,7 +462,13 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Bokeh -> BokehPanel(state, vm, bokehBrush, onBrush = { bokehBrush = it })
             Tool.Face -> FacePanel(state, vm, faceSelected, onSelect = { faceSelected = it })
             Tool.Hair -> HairPanel(state, vm, hairBrush, onBrush = { hairBrush = it })
-            Tool.Body -> BodyPanel(state, vm, preview?.width ?: 0, preview?.height ?: 0)
+            Tool.Body -> BodyPanel(
+                state, vm, preview?.width ?: 0, preview?.height ?: 0,
+                tattoo = bodyTattoo, onTattoo = { bodyTattoo = it }, tattooBrush = tattooBrush, onTattooBrush = { tattooBrush = it },
+                tattooStrokes = tattooStrokes, onTattooStrokes = { tattooStrokes = it },
+            )
+            Tool.Text -> app.lumen.editor.ui.editor.tools.TextPanel(vm, textEditing, onEditing = { textEditing = it })
+            Tool.OldPhoto -> app.lumen.editor.ui.editor.tools.OldPhotoPanel(state, vm)
             Tool.Makeup -> MakeupPanel(state, vm, makeupUi, onUi = { makeupUi = it }, selected = faceSelected, onSelect = { faceSelected = it })
             Tool.Region -> RegionPanel(state, vm, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, onBrush = { regionBrush = it })
         }

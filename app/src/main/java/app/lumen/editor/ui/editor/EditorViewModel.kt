@@ -1298,8 +1298,8 @@ class EditorViewModel(
         return probe.copy(id = UUID.randomUUID().toString(), cx = cx, cy = cy, scale = (font / short).coerceIn(0.02f, 0.5f))
     }
 
-    /** The preview before colourising (what DDColor and the colourise compare see). */
-    private var uncoloredPreview: Bitmap? = null
+    /** The preview before colourising (what DDColor sees; "hold to compare" in Old photo); null when nothing is patched. */
+    var uncoloredPreview by mutableStateOf<Bitmap?>(null); private set
 
     /** "Tô màu" (13 A5): DDColor on the photo → ab map in PatchStore, recombined with the full-resolution L on preview and export. */
     fun colorizePhoto() {

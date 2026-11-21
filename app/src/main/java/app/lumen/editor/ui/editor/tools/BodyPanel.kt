@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -23,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.model.BodyState
 import app.lumen.editor.model.EditState
+import app.lumen.editor.model.Stroke
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
 import androidx.compose.ui.res.stringResource
@@ -30,7 +33,18 @@ import app.lumen.editor.R
 
 /** Body panel (04 §4.3): find the person, then shape sliders, long legs / taller (crop stretch band) and background protection. */
 @Composable
-fun BodyPanel(state: EditState, vm: EditorViewModel, srcW: Int, srcH: Int) {
+fun BodyPanel(
+    state: EditState,
+    vm: EditorViewModel,
+    srcW: Int,
+    srcH: Int,
+    tattoo: Boolean = false,
+    onTattoo: (Boolean) -> Unit = {},
+    tattooBrush: Stroke = Stroke(width = 0.04f),
+    onTattooBrush: (Stroke) -> Unit = {},
+    tattooStrokes: List<Stroke> = emptyList(),
+    onTattooStrokes: (List<Stroke>) -> Unit = {},
+) {
     val b = state.body
     val busy = vm.bodyBusy
     val busyDesc = stringResource(R.string.ta_body_searching)
@@ -48,6 +62,27 @@ fun BodyPanel(state: EditState, vm: EditorViewModel, srcW: Int, srcH: Int) {
         Modifier.height(270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        // Body skin and tattoo (13 B13) need no pose, so they sit above the detection step.
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(onClick = vm::smoothBodySkin, enabled = !vm.repairBusy) { Text(stringResource(R.string.bd_skin)) }
+            FilterChip(selected = tattoo, onClick = { onTattoo(!tattoo); if (tattoo) onTattooStrokes(emptyList()) }, label = { Text(stringResource(R.string.bd_tattoo)) })
+            if (vm.repairBusy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+        }
+        if (tattoo) {
+            Text(stringResource(R.string.bd_tattoo_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            LabeledSlider(stringResource(R.string.ta_brush_size), tattooBrush.width, 0.01f..0.2f, { onTattooBrush(tattooBrush.copy(width = it)) }, {}, reset = 0.04f)
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = tattooStrokes.isNotEmpty() && !vm.repairBusy, onClick = { if (vm.removeTattoo(tattooStrokes)) onTattooStrokes(emptyList()) }) {
+                    Text(stringResource(R.string.bd_tattoo_apply))
+                }
+                OutlinedButton(enabled = tattooStrokes.isNotEmpty(), onClick = { onTattooStrokes(emptyList()) }) { Text(stringResource(R.string.bd_tattoo_clear)) }
+            }
+            return@Column
+        }
         if (b.pose.isEmpty()) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -78,6 +113,7 @@ fun BodyPanel(state: EditState, vm: EditorViewModel, srcW: Int, srcH: Int) {
         LabeledSlider(stringResource(R.string.ta_body_slim), b.slim, -1f..1f, { v -> edit { it.copy(slim = v) } }, vm::commit)
         LabeledSlider(stringResource(R.string.ta_body_waist), b.waist, -1f..1f, { v -> edit { it.copy(waist = v) } }, vm::commit)
         LabeledSlider(stringResource(R.string.ta_body_legs), b.legs, -1f..1f, { v -> edit { it.copy(legs = v) } }, vm::commit)
+        LabeledSlider(stringResource(R.string.bd_straight), b.legsStraight, 0f..1f, { v -> edit { it.copy(legsStraight = v) } }, vm::commit)
         LabeledSlider(stringResource(R.string.ta_body_arms), b.arms, -1f..1f, { v -> edit { it.copy(arms = v) } }, vm::commit)
         LabeledSlider(stringResource(R.string.ta_body_chest), b.chest, -1f..1f, { v -> edit { it.copy(chest = v) } }, vm::commit)
         LabeledSlider(stringResource(R.string.ta_body_hips), b.hips, -1f..1f, { v -> edit { it.copy(hips = v) } }, vm::commit)
