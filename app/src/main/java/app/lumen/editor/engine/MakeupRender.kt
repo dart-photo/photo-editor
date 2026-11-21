@@ -297,7 +297,8 @@ object MakeupBake {
         if (srcW <= 0 || srcH <= 0) return null
         val active = faces.withIndex().mapNotNull { (i, f) ->
             if (f.tooSmall) return@mapNotNull null
-            val m = edits.firstOrNull { it.index == i }?.makeup ?: return@mapNotNull null
+            // Male mode draws only foundation, contour and brows (13 B8).
+            val m = edits.firstOrNull { it.index == i }?.let { BeautyLook.visibleMakeup(it) } ?: return@mapNotNull null
             if (m.isEmpty()) null else f to m
         }
         val pen = strokes.filter { it.points.size >= 2 }

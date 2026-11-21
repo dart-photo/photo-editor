@@ -13,34 +13,88 @@ import kotlin.math.min
 
 // Pure helpers behind the face panel and overlay, kept free of Compose so they run in plain JVM tests.
 
-/** Auto beauty (03 §3.1): values for every slider from one level 0..1; keeps index, sets auto = level. */
+/**
+ * Auto beauty (03 §3.1): values for every slider from one level 0..1; keeps index, sets auto = level.
+ * Male mode (13 B8) uses its own set: half the smoothing, less evening, no eye enlarging, a lighter slim; the beard is
+ * kept by FaceMasks (smoothing below the nose drops to 30 % in male mode), so switching back and forth loses nothing.
+ * Neither set adds makeup. Manual sliders are kept: hairline, texture, tear trough, neck lines, fill & lift, double chin, symmetry, male.
+ */
 internal fun autoBeauty(e: FaceEdit, level: Float): FaceEdit {
     // NaN would reach the shader through every slider, so it counts as "off".
     val l = if (level.isNaN()) 0f else level.coerceIn(0f, 1f)
-    return FaceEdit(
+    val kept = FaceEdit(
         index = e.index,
         auto = l,
-        smooth = 0.6f * l,
-        even = 0.35f * l,
-        eyeBright = 0.35f * l,
-        darkCircles = 0.5f * l,
-        teeth = 0.3f * l,
-        slim = 0.25f * l,
-        eyeSize = 0.2f * l,
         // Hairline is a manual reshape, not part of the auto beauty look.
         hairline = e.hairline,
-        // Lines are part of the look (light); texture is a manual taste, kept.
-        smileLines = 0.3f * l,
-        wrinkles = 0.2f * l,
-        texture = e.texture,
         // Makeup has its own tool; the auto beauty slider must not wipe it.
         makeup = e.makeup,
+        tearTrough = e.tearTrough, neckLines = e.neckLines,
+        plump = e.plump, lift = e.lift, cheeks = e.cheeks, foreheadFill = e.foreheadFill,
+        doubleChin = e.doubleChin, symmetry = e.symmetry, male = e.male,
     )
+    return if (e.male) {
+        kept.copy(
+            smooth = 0.3f * l, even = 0.25f * l, eyeBright = 0.2f * l, darkCircles = 0.45f * l, teeth = 0.25f * l,
+            slim = 0.1f * l, smileLines = 0.25f * l, wrinkles = 0.15f * l, eyeBags = 0.3f * l, texture = e.texture,
+        )
+    } else {
+        kept.copy(
+            smooth = 0.6f * l, even = 0.35f * l, eyeBright = 0.35f * l, darkCircles = 0.5f * l, teeth = 0.3f * l,
+            slim = 0.25f * l, eyeSize = 0.2f * l,
+            // Lines are part of the look (light); texture is a manual taste, kept.
+            smileLines = 0.3f * l, wrinkles = 0.2f * l, eyeBags = 0.25f * l, texture = e.texture,
+        )
+    }
 }
 
-/** Copies every beauty value of [from] (not index, not makeup: that has its own apply-to-all) onto each edit. */
+/** Male mode switch: sets the flag and, when auto beauty is on, re-applies it at the same level with the other set. */
+internal fun setMale(e: FaceEdit, on: Boolean): FaceEdit {
+    val flagged = e.copy(male = on)
+    return if (e.auto > 0f) autoBeauty(flagged, e.auto) else flagged
+}
+
+/** A face-shape chip (13 B6): [id] is what [faceShape] takes, [label] the name resource. */
+internal class FaceShapeInfo(val id: String, @StringRes val label: Int)
+
+internal val FACE_SHAPES = listOf(
+    FaceShapeInfo("oval", R.string.ta_face_shape_oval),
+    FaceShapeInfo("v", R.string.ta_face_shape_v),
+    FaceShapeInfo("small", R.string.ta_face_shape_small),
+    FaceShapeInfo("delicate", R.string.ta_face_shape_delicate),
+    FaceShapeInfo("natural", R.string.ta_face_shape_natural),
+)
+
+/** (slim, jaw, chin, forehead, nose) per face shape: our own modest values, all within ±0.55 of the −1..1 sliders. */
+private val SHAPE_VALUES = mapOf(
+    // Trái xoan: softly narrower cheeks and jaw, a slightly longer chin.
+    "oval" to floatArrayOf(0.25f, 0.3f, 0.1f, 0.1f, 0.1f),
+    // V: the narrowest jaw and the longest chin.
+    "v" to floatArrayOf(0.35f, 0.55f, 0.3f, 0f, 0.15f),
+    // Tròn nhỏ: a smaller face overall with a shorter chin, so it stays round.
+    "small" to floatArrayOf(0.3f, 0.1f, -0.15f, 0f, 0.1f),
+    // Thanh tú: refined features, a smaller nose.
+    "delicate" to floatArrayOf(0.2f, 0.25f, 0.15f, 0.05f, 0.25f),
+    // Tự nhiên: barely there.
+    "natural" to floatArrayOf(0.1f, 0.1f, 0.05f, 0f, 0.05f),
+)
+
+/** Sets slim, jaw, chin, forehead and nose to the shape's values (13 B6); everything else stays and the sliders stay editable. Unknown id = unchanged. */
+internal fun faceShape(e: FaceEdit, id: String): FaceEdit {
+    val v = SHAPE_VALUES[id] ?: return e
+    return e.copy(slim = v[0], jaw = v[1], chin = v[2], forehead = v[3], nose = v[4])
+}
+
+/** True when the five shape sliders hold [id]'s values (the chip shows as selected until one is moved). */
+internal fun faceShapeMatches(e: FaceEdit, id: String): Boolean {
+    val v = SHAPE_VALUES[id] ?: return false
+    val now = floatArrayOf(e.slim, e.jaw, e.chin, e.forehead, e.nose)
+    return v.indices.all { kotlin.math.abs(now[it] - v[it]) < 0.005f }
+}
+
+/** Copies every beauty value of [from] (not index, not makeup: that has its own apply-to-all; not male mode: it belongs to the person) onto each edit. */
 internal fun applyToAll(edits: List<FaceEdit>, from: FaceEdit): List<FaceEdit> =
-    edits.map { from.copy(index = it.index, makeup = it.makeup) }
+    edits.map { from.copy(index = it.index, makeup = it.makeup, male = it.male) }
 
 /** Replaces the edit with [index] (adds it if missing). */
 internal fun withEdit(edits: List<FaceEdit>, index: Int, transform: (FaceEdit) -> FaceEdit): List<FaceEdit> {

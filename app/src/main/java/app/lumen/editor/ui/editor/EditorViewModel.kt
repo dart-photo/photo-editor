@@ -903,7 +903,7 @@ class EditorViewModel(
     private fun refreshMakeup() {
         val s = state
         val draft = makeupDraft
-        val key: Pair<String?, Any> = s.face.dataId to listOf(s.face.edits.map { it.index to it.makeup }, s.makeup, draft)
+        val key: Pair<String?, Any> = s.face.dataId to listOf(s.face.edits.map { it.index to app.lumen.editor.engine.BeautyLook.visibleMakeup(it) }, s.makeup, draft)
         if (key == makeupFor) return
         makeupFor = key
         makeupJob?.cancel()

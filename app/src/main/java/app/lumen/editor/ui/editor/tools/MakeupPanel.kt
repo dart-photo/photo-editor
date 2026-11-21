@@ -70,12 +70,17 @@ private fun Swatch(argb: Long, selected: Boolean, index: Int, onClick: () -> Uni
 fun MakeupPanel(
     state: EditState,
     vm: EditorViewModel,
-    ui: MakeupUi,
+    uiIn: MakeupUi,
     onUi: (MakeupUi) -> Unit,
     selected: Int,
     onSelect: (Int) -> Unit,
 ) {
     val faces = vm.faces
+    // Male mode (13 B8) offers only some groups; a hidden group falls back to foundation.
+    val male = faces != null && state.face.edits.firstOrNull { it.index == selected.coerceIn(0, (faces.size - 1).coerceAtLeast(0)) }?.male == true
+    val groups = makeupGroups(male)
+    val ui = if (uiIn.group in groups) uiIn else uiIn.copy(group = MakeupGroup.Foundation, slot = 0, picking = false, mole = null)
+    LaunchedEffect(ui.group, uiIn.group) { if (ui.group != uiIn.group) onUi(ui) }
     val busy = vm.faceBusy
     // Opening the tool finds the faces right away (on the device); the button stays for a retry.
     // Keyed on the photo: the tool can open before the photo has loaded (straight from Home).
@@ -138,7 +143,7 @@ fun MakeupPanel(
 
         // Group picker: 16 groups would fill the panel if wrapped, so this row scrolls sideways.
         ChipRow {
-            MakeupGroup.entries.forEach { g ->
+            groups.forEach { g ->
                 FilterChip(
                     selected = ui.group == g,
                     onClick = { onUi(ui.copy(group = g, slot = 0, picking = false)) },

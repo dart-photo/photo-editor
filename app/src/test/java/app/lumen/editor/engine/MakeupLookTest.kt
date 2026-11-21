@@ -53,4 +53,19 @@ class MakeupLookTest {
         assertFalse(MakeupLook.isActive(EditState(makeup = MakeupState(listOf(MakeupStroke(pen = "eraser", points = listOf(0.1f, 0.1f)))))))
         assertEquals(true, Makeup().isEmpty())
     }
+
+    @Test
+    fun maleFaceWithOnlyLipsDrawsNothing() {
+        val lips = Makeup(lips = MakeupItem(amount = 0.8f))
+        val female = EditState(face = FaceState("f", listOf(FaceEdit(makeup = lips))))
+        val male = EditState(face = FaceState("f", listOf(FaceEdit(makeup = lips, male = true))))
+        assertTrue(MakeupLook.isActive(female))
+        assertFalse(MakeupLook.isActive(male))
+        val face = SynthFaces.face()
+        assertTrue(MakeupBake.bake(listOf(face), female.face.edits, emptyList(), 400, 400) != null)
+        assertEquals(null, MakeupBake.bake(listOf(face), male.face.edits, emptyList(), 400, 400))
+        // Brows stay for a man.
+        val brows = listOf(FaceEdit(male = true, makeup = lips.copy(brows = MakeupItem(amount = 0.6f))))
+        assertTrue(MakeupBake.bake(listOf(face), brows, emptyList(), 400, 400) != null)
+    }
 }

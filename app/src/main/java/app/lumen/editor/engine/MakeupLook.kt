@@ -13,7 +13,7 @@ object MakeupLook {
 
     /** True when the state has any makeup to draw (per-face makeup or pen strokes). */
     fun isActive(s: EditState): Boolean =
-        s.makeup.strokes.any { it.pen != "eraser" && it.points.size >= 2 } || s.face.edits.any { !it.makeup.isEmpty() }
+        s.makeup.strokes.any { it.pen != "eraser" && it.points.size >= 2 } || s.face.edits.any { !BeautyLook.visibleMakeup(it).isEmpty() }
 
     /** Colour [col] with luma [l], out-of-gamut values pulled back toward the grey of the same luma (W3C SetLum + ClipColor). */
     fun setLum(col: FloatArray, l: Float): FloatArray {

@@ -238,4 +238,9 @@ class MakeupUiTest {
         val mk = Makeup(lips = MakeupItem(amount = 0.4f))
         assertEquals(mk, faceMakeup(listOf(FaceEdit(index = 1, makeup = mk)), 1))
     }
+
+    @Test fun maleModeShowsOnlyFoundationContourBrowsAndThePen() {
+        assertEquals(MakeupGroup.entries, makeupGroups(male = false))
+        assertEquals(listOf(MakeupGroup.Foundation, MakeupGroup.Contour, MakeupGroup.Brows, MakeupGroup.Pen), makeupGroups(male = true))
+    }
 }

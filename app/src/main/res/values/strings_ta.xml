@@ -249,4 +249,21 @@
     <string name="ta_frame_preset_postcard">Bưu thiếp</string>
     <string name="ta_face_red_eye">Sửa mắt đỏ</string>
     <string name="ta_face_shine">Giảm bóng dầu</string>
+    <string name="ta_face_eye_bags">Bọng mắt</string>
+    <string name="ta_face_tear_trough">Rãnh lệ</string>
+    <string name="ta_face_neck_lines">Nếp cổ</string>
+    <string name="ta_face_group_fill">Làm đầy &amp; nâng</string>
+    <string name="ta_face_plump">Làm đầy</string>
+    <string name="ta_face_lift">Nâng mặt</string>
+    <string name="ta_face_cheeks">Má táo</string>
+    <string name="ta_face_forehead_fill">Đầy trán</string>
+    <string name="ta_face_double_chin">Nọng cằm</string>
+    <string name="ta_face_symmetry">Cân đối</string>
+    <string name="ta_face_shape_oval">Trái xoan</string>
+    <string name="ta_face_shape_v">V</string>
+    <string name="ta_face_shape_small">Tròn nhỏ</string>
+    <string name="ta_face_shape_delicate">Thanh tú</string>
+    <string name="ta_face_shape_natural">Tự nhiên</string>
+    <string name="ta_face_male">Chế độ nam</string>
+    <string name="ta_face_male_note">Tự động làm mịn ít hơn, giữ râu, không trang điểm; trang điểm chỉ còn nền, tạo khối, lông mày.</string>
 </resources>

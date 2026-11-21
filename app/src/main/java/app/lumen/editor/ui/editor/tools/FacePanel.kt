@@ -19,6 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,8 +41,11 @@ import java.util.UUID
 
 private val GROUPS = listOf(
     R.string.ta_face_group_auto, R.string.ta_face_group_skin, R.string.ta_face_group_blemish,
-    R.string.ta_face_group_eyes, R.string.ta_face_group_shape, R.string.ta_face_group_cover,
+    R.string.ta_face_group_eyes, R.string.ta_face_group_shape, R.string.ta_face_group_fill, R.string.ta_face_group_cover,
 )
+private const val GROUP_SHAPE = 4
+private const val GROUP_FILL = 5
+private val GROUP_COVER = GROUPS.lastIndex
 
 private class FaceSlider(@StringRes val label: Int, val signed: Boolean, val get: (FaceEdit) -> Float, val set: (FaceEdit, Float) -> FaceEdit)
 
@@ -55,10 +59,13 @@ private val LINES = listOf(
     FaceSlider(R.string.ta_face_smile_lines, false, { it.smileLines }, { e, v -> e.copy(smileLines = v) }),
     FaceSlider(R.string.ta_face_mouth_lines, false, { it.mouthLines }, { e, v -> e.copy(mouthLines = v) }),
     FaceSlider(R.string.ta_face_wrinkles, false, { it.wrinkles }, { e, v -> e.copy(wrinkles = v) }),
+    FaceSlider(R.string.ta_face_neck_lines, false, { it.neckLines }, { e, v -> e.copy(neckLines = v) }),
 )
 private val EYES_TEETH = listOf(
     FaceSlider(R.string.ta_face_eye_bright, false, { it.eyeBright }, { e, v -> e.copy(eyeBright = v) }),
     FaceSlider(R.string.ta_face_dark_circles, false, { it.darkCircles }, { e, v -> e.copy(darkCircles = v) }),
+    FaceSlider(R.string.ta_face_eye_bags, false, { it.eyeBags }, { e, v -> e.copy(eyeBags = v) }),
+    FaceSlider(R.string.ta_face_tear_trough, false, { it.tearTrough }, { e, v -> e.copy(tearTrough = v) }),
     FaceSlider(R.string.ta_face_teeth, false, { it.teeth }, { e, v -> e.copy(teeth = v) }),
 )
 private val SHAPE = listOf(
@@ -71,6 +78,14 @@ private val SHAPE = listOf(
     FaceSlider(R.string.ta_face_eye_distance, true, { it.eyeDistance }, { e, v -> e.copy(eyeDistance = v) }),
     FaceSlider(R.string.ta_face_nose, true, { it.nose }, { e, v -> e.copy(nose = v) }),
     FaceSlider(R.string.ta_face_mouth, true, { it.mouth }, { e, v -> e.copy(mouth = v) }),
+    FaceSlider(R.string.ta_face_symmetry, false, { it.symmetry }, { e, v -> e.copy(symmetry = v) }),
+)
+private val FILL = listOf(
+    FaceSlider(R.string.ta_face_plump, false, { it.plump }, { e, v -> e.copy(plump = v) }),
+    FaceSlider(R.string.ta_face_lift, false, { it.lift }, { e, v -> e.copy(lift = v) }),
+    FaceSlider(R.string.ta_face_cheeks, false, { it.cheeks }, { e, v -> e.copy(cheeks = v) }),
+    FaceSlider(R.string.ta_face_forehead_fill, false, { it.foreheadFill }, { e, v -> e.copy(foreheadFill = v) }),
+    FaceSlider(R.string.ta_face_double_chin, false, { it.doubleChin }, { e, v -> e.copy(doubleChin = v) }),
 )
 
 /** Face panel: detection, face picker, auto beauty, skin, eyes & teeth, reshape, cover faces. [selected] = face index. */
@@ -148,7 +163,7 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
         }
 
         // Covering works on any face, even one too small to retouch.
-        if (group == 5) {
+        if (group == GROUP_COVER) {
             CoverGroup(state, vm, faces)
             return@Column
         }
@@ -171,7 +186,24 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
         }
 
         when (group) {
-            0 -> LabeledSlider(stringResource(R.string.ta_face_level), edit.auto, 0f..1f, { v -> edit { autoBeauty(it, v) } }, vm::commit)
+            0 -> {
+                Row(
+                    Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.ta_face_male))
+                    Switch(checked = edit.male, onCheckedChange = { on -> step { setMale(it, on) } })
+                }
+                if (edit.male) {
+                    Text(
+                        stringResource(R.string.ta_face_male_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+                LabeledSlider(stringResource(R.string.ta_face_level), edit.auto, 0f..1f, { v -> edit { autoBeauty(it, v) } }, vm::commit)
+            }
             1 -> {
                 sliders(SKIN)
                 Row(
@@ -206,11 +238,27 @@ fun FacePanel(state: EditState, vm: EditorViewModel, selected: Int, onSelect: (I
                 sliders(EYES_TEETH)
                 RetouchButton(vm, R.string.ta_face_red_eye, vm::fixRedEyes)
             }
-            4 -> {
+            GROUP_SHAPE -> {
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FACE_SHAPES.forEach { p ->
+                        FilterChip(selected = faceShapeMatches(edit, p.id), onClick = { step { faceShape(it, p.id) } }, label = { Text(stringResource(p.label)) })
+                    }
+                }
                 sliders(SHAPE)
                 Row(Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = {
                         step { e -> SHAPE.fold(e) { acc, sl -> sl.set(acc, 0f) } }
+                    }) { Text(stringResource(R.string.ta_face_reset_group)) }
+                }
+            }
+            GROUP_FILL -> {
+                sliders(FILL)
+                Row(Modifier.padding(horizontal = 16.dp)) {
+                    OutlinedButton(onClick = {
+                        step { e -> FILL.fold(e) { acc, sl -> sl.set(acc, 0f) } }
                     }) { Text(stringResource(R.string.ta_face_reset_group)) }
                 }
             }

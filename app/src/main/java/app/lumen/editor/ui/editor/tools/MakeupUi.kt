@@ -73,6 +73,10 @@ enum class MakeupGroup(
     Pen(R.string.tb_brush),
 }
 
+/** Groups the makeup panel offers: in male mode (13 B8) only foundation, contour and brows, plus the pen (a free brush, not face makeup). */
+internal fun makeupGroups(male: Boolean): List<MakeupGroup> =
+    if (male) listOf(MakeupGroup.Foundation, MakeupGroup.Contour, MakeupGroup.Brows, MakeupGroup.Pen) else MakeupGroup.entries
+
 /** The panel / overlay state shared across both, hoisted in the editor screen. */
 data class MakeupUi(
     val group: MakeupGroup = MakeupGroup.Looks,

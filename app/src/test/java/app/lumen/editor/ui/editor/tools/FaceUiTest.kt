@@ -198,4 +198,71 @@ class FaceUiTest {
         assertTrue(cloneNeedsSource("heal"))
         assertEquals(false, cloneNeedsSource("conceal"))
     }
+
+    // Batch 24: face-shape presets (13 B6) and male mode (13 B8).
+
+    @Test fun faceShapeSetsOnlyTheReshapeSliders() {
+        val e = FaceEdit(index = 1, smooth = 0.4f, eyeSize = 0.3f, hairline = 0.2f, mouth = -0.1f, symmetry = 0.5f)
+        val v = faceShape(e, "v")
+        assertEquals(0.35f, v.slim, 1e-6f)
+        assertEquals(0.55f, v.jaw, 1e-6f)
+        assertEquals(0.3f, v.chin, 1e-6f)
+        assertEquals(0f, v.forehead, 1e-6f)
+        assertEquals(0.15f, v.nose, 1e-6f)
+        // Everything else stays.
+        assertEquals(e.copy(slim = v.slim, jaw = v.jaw, chin = v.chin, forehead = v.forehead, nose = v.nose), v)
+        assertEquals(e, faceShape(e, "nope"))
+    }
+
+    @Test fun faceShapesAreDistinctModestAndRecognised() {
+        assertEquals(listOf("oval", "v", "small", "delicate", "natural"), FACE_SHAPES.map { it.id })
+        assertEquals(FACE_SHAPES.size, FACE_SHAPES.map { it.label }.toSet().size)
+        val looks = FACE_SHAPES.map { faceShape(FaceEdit(), it.id) }
+        assertEquals(looks.size, looks.toSet().size)
+        for (l in looks) for (v in listOf(l.slim, l.jaw, l.chin, l.forehead, l.nose)) assertTrue(kotlin.math.abs(v) <= 0.6f)
+        for (s in FACE_SHAPES) {
+            val e = faceShape(FaceEdit(), s.id)
+            assertTrue(faceShapeMatches(e, s.id))
+            assertTrue(FACE_SHAPES.filter { it.id != s.id }.none { faceShapeMatches(e, it.id) })
+            // Editing a slider afterwards drops the highlight.
+            assertTrue(!faceShapeMatches(e.copy(slim = e.slim + 0.1f), s.id))
+        }
+    }
+
+    @Test fun maleAutoBeautySmoothsLessAndAddsNoMakeup() {
+        val f = autoBeauty(FaceEdit(index = 2), 1f)
+        val m = autoBeauty(FaceEdit(index = 2, male = true), 1f)
+        assertTrue(m.male)
+        assertEquals(0.3f, m.smooth, 1e-6f)
+        assertTrue(m.smooth < f.smooth && m.even < f.even && m.eyeSize < f.eyeSize)
+        assertEquals(0f, m.eyeSize, 0f)
+        // Texture stays the user's own taste; the beard is kept by the mask instead.
+        assertEquals(0.7f, autoBeauty(FaceEdit(male = true, texture = 0.7f), 1f).texture, 1e-6f)
+        assertEquals(0.3f, m.eyeBags, 1e-6f)
+        assertEquals(0.25f, f.eyeBags, 1e-6f)
+        // Auto never adds makeup.
+        assertEquals(Makeup(), m.makeup)
+    }
+
+    @Test fun autoBeautyKeepsTheManualBatch24Sliders() {
+        val e = FaceEdit(male = true, tearTrough = 0.2f, neckLines = 0.3f, plump = 0.4f, lift = 0.5f, cheeks = 0.6f, foreheadFill = 0.7f, doubleChin = 0.8f, symmetry = 0.9f)
+        val a = autoBeauty(e, 0.5f)
+        assertEquals(e.copy(auto = a.auto, smooth = a.smooth, even = a.even, eyeBright = a.eyeBright, darkCircles = a.darkCircles, teeth = a.teeth, slim = a.slim, smileLines = a.smileLines, wrinkles = a.wrinkles, eyeBags = a.eyeBags, texture = a.texture), a)
+    }
+
+    @Test fun maleSwitchReappliesAutoAtTheSameLevel() {
+        val female = autoBeauty(FaceEdit(index = 1), 0.8f)
+        val male = setMale(female, true)
+        assertEquals(autoBeauty(FaceEdit(index = 1, male = true), 0.8f), male)
+        assertEquals(female, setMale(male, false))
+        // Without auto, only the flag changes.
+        assertEquals(FaceEdit(smooth = 0.9f, male = true), setMale(FaceEdit(smooth = 0.9f), true))
+    }
+
+    @Test fun applyToAllKeepsEachFacesMaleMode() {
+        val out = applyToAll(listOf(FaceEdit(index = 0, male = true), FaceEdit(index = 1)), FaceEdit(smooth = 0.5f, symmetry = 0.4f))
+        assertTrue(out[0].male)
+        assertTrue(!out[1].male)
+        assertEquals(0.4f, out[1].symmetry, 0f)
+    }
 }
