@@ -6,7 +6,8 @@ local.properties
 *.iml
 captures/
 .DS_Store
-.claude/
+.claude/*
+!.claude/skills/
 
 # graphify: keep the shareable graph, ignore machine-local state.
 # graph.json (queried by `graphify query`), GRAPH_REPORT.md (readable summary),
