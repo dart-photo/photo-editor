@@ -953,6 +953,96 @@ class EditorViewModel(
         }
     }
 
+    var flyawayBusy by mutableStateOf(false); private set
+
+    /**
+     * Flyaway removal (13 B11): finds fine strands in a thin band outside the hair mask and repaints them with MI-GAN (pack
+     * "inpaint") as one "flyaway" patch that keeps only the hole pixels, replacing an earlier one. Runs on the photo without
+     * earlier flyaway patches, like the one-tap retouches, and is refused under face restoration.
+     */
+    fun removeFlyaways() {
+        val runner = models
+        val store = patchStore
+        val base = original
+        val hair = history.current.hair
+        val id = hair.maskId
+        if (runner == null || store == null || base == null || id == null) {
+            error = Strings.t(R.string.hs_flyaway_unavailable)
+            return
+        }
+        if (app.lumen.editor.engine.RetouchMath.hiddenByRestore(history.current.restore)) {
+            error = Strings.t(R.string.core_retouch_under_restore)
+            return
+        }
+        if (!requirePack(app.lumen.editor.data.ModelPacks.INPAINT)) return
+        if (flyawayBusy) return
+        flyawayBusy = true
+        viewModelScope.launch {
+            try {
+                val current = history.current
+                val mask = hairMaskCache?.takeIf { it.first == id }?.second
+                    ?: withContext(Dispatchers.IO) { masks?.load(id) }?.also { hairMaskCache = id to it }
+                if (mask == null) {
+                    error = Strings.t(R.string.hs_flyaway_unavailable)
+                    return@launch
+                }
+                val faceList = faces?.filter { !it.tooSmall }.orEmpty()
+                val (photo, hole) = withContext(Dispatchers.Default) {
+                    val others = current.removal.patches.filter { it.kind != FLYAWAY }
+                    val photo = ObjectRemoval.applyPatches(ClonePatch.apply(denoisedBase(base, current.adjust.denoise), current.clone), others) { store.load(it) }
+                    val a = mask.alpha.copyOf()
+                    for (st in hair.strokes) MaskRefine.stamp(a, mask.width, mask.height, st)
+                    val small = app.lumen.editor.engine.FlyawayMath.hole(a, lumaGrid(photo, mask.width, mask.height), mask.width, mask.height, faceList)
+                    photo to small?.let { app.lumen.editor.engine.RemovalMath.holeFromMask(Mask(mask.width, mask.height, it), photo.width, photo.height) }
+                }
+                if (hole == null) {
+                    error = Strings.t(R.string.hs_flyaway_none)
+                    return@launch
+                }
+                val result = ObjectRemoval.inpaint(runner, photo, hole)
+                if (result == null) {
+                    error = Strings.t(R.string.hs_flyaway_none)
+                    return@launch
+                }
+                val (bmp, rect) = result
+                val added = withContext(Dispatchers.IO) {
+                    val w = photo.width
+                    val h = photo.height
+                    val box = intArrayOf((rect[0] * w).roundToInt(), (rect[1] * h).roundToInt(), (rect[2] * w).roundToInt(), (rect[3] * h).roundToInt())
+                    val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+                    bmp.recycle()
+                    // Only the flyaways themselves: the rest of the inpainted box would soften detail around them.
+                    val kept = app.lumen.editor.engine.FlyawayMath.keepHole(px, box, hole, w)
+                    val out = Bitmap.createBitmap(kept, box[2] - box[0], box[3] - box[1], Bitmap.Config.ARGB_8888)
+                    val pid = store.save(out).also { out.recycle() }
+                    app.lumen.editor.model.RemovalPatch(pid, rect[0], rect[1], rect[2], rect[3], kind = FLYAWAY)
+                }
+                applyStep { it.copy(removal = it.removal.copy(patches = app.lumen.editor.engine.RetouchMath.replaceKind(it.removal.patches, FLYAWAY, listOf(added)))) }
+                error = Strings.t(R.string.hs_flyaway_done)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.hs_flyaway_failed, e.message ?: "?")
+            } catch (e: OutOfMemoryError) {
+                error = Strings.t(R.string.hs_flyaway_failed, "OOM")
+            } finally {
+                flyawayBusy = false
+            }
+        }
+    }
+
+    /** Luma 0..1 of [photo] scaled to w × h (the hair-mask grid). Off the main thread. */
+    private fun lumaGrid(photo: Bitmap, w: Int, h: Int): FloatArray {
+        val small = if (photo.width == w && photo.height == h) photo else Bitmap.createScaledBitmap(photo, w, h, true)
+        val px = IntArray(w * h)
+        small.getPixels(px, 0, w, 0, 0, w, h)
+        if (small !== photo) small.recycle()
+        return FloatArray(px.size) { i ->
+            val p = px[i]
+            (0.2126f * ((p shr 16) and 255) + 0.7152f * ((p shr 8) and 255) + 0.0722f * (p and 255)) / 255f
+        }
+    }
+
     /** Recomposes [hairField] when the mask, the brush or the faces change; colour, amount and gloss are shader-only. */
     private fun refreshHair() {
         val h = state.hair
@@ -1501,6 +1591,8 @@ class EditorViewModel(
 
     companion object {
         const val PREVIEW_MAX_SIDE = 2048
+        /** Removal patch kind of the flyaway fix (13 B11), replaced as a group when run again. */
+        private const val FLYAWAY = "flyaway"
         // Colour match starts a little under full so skin keeps some of its own warmth (13 A4).
         private const val MATCH_STRENGTH = 0.8f
         // Review focus: under 0.5 % of pixels is "no subject", not worth saving.

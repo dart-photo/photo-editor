@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hs_flyaway_unavailable">Find the hair first</string>
+    <string name="hs_flyaway_none">No flyaways found around the hair</string>
+    <string name="hs_flyaway_done">Flyaways removed</string>
+    <string name="hs_flyaway_failed">Could not remove flyaways: %1$s</string>
+</resources>
