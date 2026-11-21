@@ -12,6 +12,7 @@ Kotlin + Jetpack Compose (Material 3), engine OpenGL ES 3.0, ONNX Runtime và Me
 
 ### Trang chủ
 - **Chỉnh ảnh**, **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Bố cục** (ghép nhiều ảnh), **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, tách nền cả lô: PNG trong suốt hoặc nền trắng / xám, và đóng watermark đã lưu lên mọi ảnh).
+- **Ảnh thẻ:** chọn một ảnh chân dung và quy cách (2×3, 3×4, 4×6 cm, hộ chiếu VN 4×6, visa Mỹ 2×2 in, Schengen 3,5×4,5, Trung Quốc 33×48, Nhật 45×45, hoặc tự nhập mm; 300 DPI). App tách người, đổi nền (trắng / xanh / đỏ / xám và vài màu khác), tự căn: đầu chiếm đúng tỉ lệ chiều cao, mắt nằm trên đường mắt, xoay cho hai mắt ngang; chỉnh cỡ đầu và dịch lên / xuống. Làm đẹp nhẹ (chỉ da, có kiểu nam). Kiểm tra: một khuôn mặt, nhìn thẳng, đầu thẳng, hai mắt mở, đủ sáng, đầu nằm trọn khung. Lưu ảnh đơn (JPEG ghi sẵn DPI) hoặc bản in 10×15 (4×6 in) xếp nhiều ảnh có đường cắt. Quy cách là gợi ý; cần kiểm tra yêu cầu chính thức.
 - Lưới lối tắt có icon: Khuôn mặt, Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong.
 - **Bản nháp:**
   - Mọi chỉnh sửa tự lưu.
@@ -173,7 +174,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 914 unit test pass; `lintDebug` không có lỗi.
+- 952 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 
