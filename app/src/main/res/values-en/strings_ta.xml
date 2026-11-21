@@ -273,4 +273,12 @@
     <string name="ta_denoise_mid">Medium</string>
     <string name="ta_denoise_high">High</string>
     <string name="ta_lowlight">Low light / HDR</string>
+    <string name="ta_match_title">Match colours to a photo</string>
+    <string name="ta_match_pick">Pick reference</string>
+    <string name="ta_match_repick">Change reference</string>
+    <string name="ta_match_extract">Extract filter</string>
+    <string name="ta_match_remove">Remove match</string>
+    <string name="ta_match_strength">Match strength</string>
+    <string name="ta_match_lut_name">Matched tone %1$s</string>
+    <string name="ta_match_extracted">Saved “%1$s” to Mine</string>
 </resources>

@@ -124,4 +124,5 @@
     <plurals name="batch_photos">
         <item quantity="other">%1$d ảnh</item>
     </plurals>
+    <string name="batch_match_first">Theo tông ảnh đầu tiên</string>
 </resources>

@@ -8,6 +8,7 @@ import android.content.Context
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -43,6 +44,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.LumenApp
 import app.lumen.editor.data.CubeLut
+import app.lumen.editor.data.ImageIO
+import app.lumen.editor.engine.ColorTransfer
 import app.lumen.editor.engine.Looks
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.MaskedRegion
@@ -57,6 +60,8 @@ private enum class FilterGroup(@StringRes val label: Int) {
 }
 
 private const val MAX_CUBE_BYTES = 20 * 1024 * 1024
+// The reference photo only feeds colour statistics; a small decode is plenty.
+private const val MATCH_REF_SIDE = 512
 
 private data class LookItem(val id: String, val name: String)
 
@@ -116,6 +121,33 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
         if (kind == "brush") onEditRegion(pick.index)
     }
     val hasCutout = vm.cutoutMask != null
+    val refPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            runCatching { ImageIO.decodeUri(context, uri, MATCH_REF_SIDE) }
+                .onSuccess { vm.matchColors(it) }
+                .onFailure { Toast.makeText(context, Strings.t(R.string.ta_filter_unreadable), Toast.LENGTH_SHORT).show() }
+        }
+    }
+    // "Trích bộ lọc": the match alone as a .cube in the user LUT library, like an imported file.
+    fun extract() {
+        val m = state.filter.match ?: return
+        scope.launch {
+            val result = withContext(Dispatchers.Default) {
+                runCatching {
+                    val name = Strings.t(R.string.ta_match_lut_name, java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date()))
+                    val text = ColorTransfer.toCube(m, name)
+                    val entry = app.luts.import(name, text).getOrThrow()
+                    Looks.registerCustom(entry.id, CubeLut.parse(text).getOrThrow().toLooksTexture())
+                    entry
+                }
+            }
+            result.onSuccess {
+                version++
+                Toast.makeText(context, Strings.t(R.string.ta_match_extracted, it.name), Toast.LENGTH_SHORT).show()
+            }.onFailure { Toast.makeText(context, it.message ?: Strings.t(R.string.ta_filter_unreadable), Toast.LENGTH_LONG).show() }
+        }
+    }
 
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -167,6 +199,25 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
                 OutlinedButton(onClick = { removeFrom("subject", invert = true) }, enabled = hasCutout) { Text(stringResource(R.string.ta_filter_keep_background)) }
             }
             if (!hasCutout) Hint(stringResource(R.string.ta_filter_hint_cutout))
+        }
+        // 13 A4: colour match to a reference photo (system photo picker, no permission).
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.ta_match_title), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp))
+        val match = state.filter.match
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { refPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                enabled = !vm.matchBusy && vm.preview != null,
+            ) { Text(stringResource(if (match == null) R.string.ta_match_pick else R.string.ta_match_repick)) }
+            if (match != null) {
+                OutlinedButton(onClick = ::extract) { Text(stringResource(R.string.ta_match_extract)) }
+                TextButton(onClick = { vm.applyStep { s -> s.copy(filter = s.filter.copy(match = null)) } }) { Text(stringResource(R.string.ta_match_remove)) }
+            }
+        }
+        if (match != null) {
+            LabeledSlider(stringResource(R.string.ta_match_strength), match.strength, 0f..1f,
+                onChange = { v -> vm.update { s -> s.copy(filter = s.filter.copy(match = s.filter.match?.copy(strength = v))) } },
+                onCommit = vm::commit, reset = 0.8f)
         }
     }
 

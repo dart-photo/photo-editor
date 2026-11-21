@@ -428,6 +428,36 @@ class EditorViewModel(
         }
     }
 
+    var matchBusy by mutableStateOf(false); private set
+
+    /**
+     * Colour match (13 A4) to the reference photo [reference] (picked with the system photo picker, decoded small): stores
+     * the Lab statistics of the current photo and of the reference in the filter as one step; strength starts at 0.8.
+     */
+    fun matchColors(reference: Bitmap) {
+        val photo = preview ?: return
+        if (matchBusy) return
+        matchBusy = true
+        viewModelScope.launch {
+            try {
+                val (src, ref) = withContext(Dispatchers.Default) { labStats(photo) to labStats(reference) }
+                applyStep { it.copy(filter = it.filter.copy(match = app.lumen.editor.model.ColorMatch(src.toList(), ref.toList(), MATCH_STRENGTH))) }
+            } finally {
+                matchBusy = false
+            }
+        }
+    }
+
+    private fun labStats(b: Bitmap): FloatArray {
+        // Statistics only need a small grid; scale first so a 2048 px preview is not read pixel by pixel.
+        val s = minOf(1f, 256f / max(b.width, b.height))
+        val small = if (s < 1f) Bitmap.createScaledBitmap(b, max(1, (b.width * s).roundToInt()), max(1, (b.height * s).roundToInt()), true) else b
+        val px = IntArray(small.width * small.height)
+        small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
+        if (small !== b) small.recycle()
+        return app.lumen.editor.engine.ColorTransfer.stats(px, small.width, small.height)
+    }
+
     var restoreBusy by mutableStateOf(false); private set
 
     /** The preview without face restoration (null when there is none), for "hold to compare" in the restore tool. */
@@ -1332,6 +1362,8 @@ class EditorViewModel(
 
     companion object {
         const val PREVIEW_MAX_SIDE = 2048
+        // Colour match starts a little under full so skin keeps some of its own warmth (13 A4).
+        private const val MATCH_STRENGTH = 0.8f
         // Review focus: under 0.5 % of pixels is "no subject", not worth saving.
         private const val MIN_SUBJECT_COVERAGE = 0.005f
         private const val MIN_HAIR_COVERAGE = 0.002f

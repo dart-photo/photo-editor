@@ -273,4 +273,12 @@
     <string name="ta_denoise_mid">Vừa</string>
     <string name="ta_denoise_high">Cao</string>
     <string name="ta_lowlight">Sửa thiếu sáng / HDR</string>
+    <string name="ta_match_title">Khớp màu theo ảnh mẫu</string>
+    <string name="ta_match_pick">Chọn ảnh mẫu</string>
+    <string name="ta_match_repick">Đổi ảnh mẫu</string>
+    <string name="ta_match_extract">Trích bộ lọc</string>
+    <string name="ta_match_remove">Bỏ khớp màu</string>
+    <string name="ta_match_strength">Mức khớp màu</string>
+    <string name="ta_match_lut_name">Tông mẫu %1$s</string>
+    <string name="ta_match_extracted">Đã lưu “%1$s” vào Của tôi</string>
 </resources>

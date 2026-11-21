@@ -96,14 +96,19 @@ object Looks {
     /** True when stacked filters exist, so their strengths are baked into [composite] and the shader mix stays 1. */
     fun hasStack(f: FilterState): Boolean = f.stack.any { it.id != "none" }
 
-    /** What the LUT texture holds for [f]: the plain look id when there is no stack (old behaviour), else the chain; null = no filter at all. */
+    /** True when the LUT must be [composite]: stacked filters or an active colour match (13 A4); the shader mix is then 1. */
+    fun needsComposite(f: FilterState): Boolean = hasStack(f) || ColorTransfer.isActive(f.match)
+
+    /** What the LUT texture holds for [f]: the plain look id when there is nothing to composite (old behaviour), else the chain; null = no filter at all. */
     fun lutKey(f: FilterState): String? {
-        if (!hasStack(f)) return f.id.takeIf { it != "none" }
+        if (!needsComposite(f)) return f.id.takeIf { it != "none" }
         val c = chain(f)
-        return if (c.isEmpty()) null else chainKey(c)
+        val m = ColorTransfer.key(f.match)
+        return if (c.isEmpty() && m == null) null else chainKey(c, m)
     }
 
-    private fun chainKey(c: List<Pair<String, Float>>) = "stack:" + c.joinToString("|") { "${it.first}@${it.second}" }
+    private fun chainKey(c: List<Pair<String, Float>>, match: String?) =
+        "stack:" + c.joinToString("|") { "${it.first}@${it.second}" } + (match?.let { "|$it" } ?: "")
 
     // Few entries: dragging a strength slider makes a new chain per step and each LUT is ~143 KB.
     private val composites = object : LinkedHashMap<String, ByteBuffer>(8, 0.75f, true) {
@@ -113,11 +118,13 @@ object Looks {
     /**
      * The whole chain (main filter at its strength, then every stacked layer at its own) baked into ONE LUT, same layout as [texture];
      * null when there is no filter. Each step is a trilinear lookup of that look's LUT blended by its strength, like the shader does.
+     * An active colour match ([ColorTransfer]) is applied first: the photo is matched, then filtered.
      */
     fun composite(f: FilterState): ByteBuffer? {
         val steps = chain(f)
-        if (steps.isEmpty()) return null
-        val key = chainKey(steps)
+        val match = f.match?.takeIf { ColorTransfer.isActive(it) }
+        if (steps.isEmpty() && match == null) return null
+        val key = chainKey(steps, ColorTransfer.key(match))
         synchronized(composites) { composites[key] }?.let { return it.duplicate().also { b -> b.position(0) } }
         val luts = steps.map { texture(it.first) }
         val out = ByteBuffer.allocateDirect(N * N * N * 4).order(ByteOrder.nativeOrder())
@@ -125,6 +132,7 @@ object Looks {
         val s = FloatArray(3)
         for (g in 0 until N) for (b in 0 until N) for (r in 0 until N) {
             c[0] = r / (N - 1f); c[1] = g / (N - 1f); c[2] = b / (N - 1f)
+            if (match != null) ColorTransfer.apply(c, match)
             for ((i, step) in steps.withIndex()) {
                 sample(luts[i], c, s)
                 for (k in 0..2) c[k] = c[k] + (s[k] - c[k]) * step.second

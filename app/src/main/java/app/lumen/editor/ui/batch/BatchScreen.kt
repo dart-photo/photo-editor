@@ -103,6 +103,14 @@ fun BatchScreen(vm: BatchViewModel, onClose: () -> Unit) {
                 )
             }
         }
+        Row(Modifier.padding(bottom = 4.dp)) {
+            FilterChip(
+                selected = vm.matchFirst,
+                enabled = !vm.running && !vm.finished,
+                onClick = vm::toggleMatchFirst,
+                label = { Text(stringResource(R.string.batch_match_first)) },
+            )
+        }
         if (!EditClipboard.hasContent && vm.presetList.isEmpty()) {
             Text(stringResource(R.string.batch_no_recipe), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }

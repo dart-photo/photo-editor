@@ -15,6 +15,7 @@ import app.lumen.editor.data.ExportOptions
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.data.Preset
 import app.lumen.editor.data.PresetStore
+import app.lumen.editor.engine.ColorTransfer
 import app.lumen.editor.engine.DenoiseBitmap
 import app.lumen.editor.engine.PreviewView
 import app.lumen.editor.model.EditState
@@ -38,6 +39,8 @@ class BatchViewModel(
     var selectedPreset by mutableStateOf<String?>(null); private set
     var running by mutableStateOf(false); private set
     var finished by mutableStateOf(false); private set
+    /** "Theo tông ảnh đầu" (13 A4): every photo is colour-matched to the first one; works with or without a recipe. */
+    var matchFirst by mutableStateOf(false); private set
 
     private var job: Job? = null
 
@@ -45,7 +48,12 @@ class BatchViewModel(
         viewModelScope.launch { presetList = withContext(Dispatchers.IO) { presets.list() } }
     }
 
-    val canStart: Boolean get() = !running && !finished && recipe() != null
+    val canStart: Boolean get() = !running && !finished && (recipe() != null || matchFirst)
+
+    fun toggleMatchFirst() {
+        if (running) return
+        matchFirst = !matchFirst
+    }
 
     fun chooseClipboard() {
         if (running || !EditClipboard.hasContent) return
@@ -71,14 +79,20 @@ class BatchViewModel(
 
     fun start(context: Context, view: PreviewView, options: ExportOptions) {
         if (running || finished) return
-        val state = BatchPlan.stateFor(recipe() ?: return)
+        val state = BatchPlan.stateFor(recipe() ?: (if (matchFirst) EditState() else return))
         val appContext = context.applicationContext
+        val match = matchFirst
         running = true
         job = viewModelScope.launch {
             try {
                 view.setState(state, false)
+                // The first photo's colour statistics; an unreadable first photo just turns matching off.
+                val first = if (match) labStats(items.first().path) else null
                 for (index in items.indices) {
-                    process(appContext, view, options, index, state)
+                    val own = if (first == null) null else if (index == 0) first else labStats(items[index].path)
+                    val photoState = if (first != null && own != null) BatchPlan.matchToFirst(state, index, own, first) else state
+                    view.setState(photoState, false)
+                    process(appContext, view, options, index, photoState)
                 }
             } finally {
                 running = false
@@ -112,6 +126,16 @@ class BatchViewModel(
         }
     }
 
+    private suspend fun labStats(path: String): FloatArray? = runCatching {
+        val small = ImageIO.decode(path, STATS_SIDE)
+        withContext(Dispatchers.Default) {
+            val px = IntArray(small.width * small.height)
+            small.getPixels(px, 0, small.width, 0, 0, small.width, small.height)
+            small.recycle()
+            ColorTransfer.stats(px, small.width, small.height)
+        }
+    }.getOrNull()
+
     /** The GL surface of a tiny hidden view appears a moment after composition, so retry until it is ready. */
     private suspend fun renderWhenReady(view: PreviewView, full: Bitmap, maxSide: Int): Bitmap {
         var waited = 0L
@@ -132,6 +156,7 @@ class BatchViewModel(
 
     private companion object {
         const val DECODE_MAX_SIDE = 4096
+        const val STATS_SIDE = 256
         const val READY_POLL_MS = 100L
         const val READY_TIMEOUT_MS = 5_000L
     }

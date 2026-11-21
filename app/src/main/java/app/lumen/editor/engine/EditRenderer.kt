@@ -212,9 +212,9 @@ class EditRenderer {
             GlUtil.uploadRgba(curveTex, 256, 1, Curves.table(s.curves))
             uploadedCurves = s.curves
         }
-        // A stack is baked into one LUT (strengths included); a lone filter keeps the plain look texture, so its output is unchanged.
+        // A stack or a colour match is baked into one LUT (strengths included); a lone filter keeps the plain look texture, so its output is unchanged.
         val lutKey = Looks.lutKey(s.filter)
-        val stacked = Looks.hasStack(s.filter)
+        val stacked = Looks.needsComposite(s.filter)
         if (lutKey != null && lutKey != uploadedLook) {
             GlUtil.uploadRgba(lutTex, Looks.N * Looks.N, Looks.N, (if (stacked) Looks.composite(s.filter) else null) ?: Looks.texture(s.filter.id))
             uploadedLook = lutKey

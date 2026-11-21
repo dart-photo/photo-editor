@@ -69,4 +69,26 @@ class BatchPlanTest {
     }
 
     @Test fun limitIsFifty() = assertEquals(50, BatchPlan.MAX_PHOTOS)
+
+    @Test fun matchToFirstGivesEachLaterPhotoATransferTowardThePhotoOne() {
+        val base = EditState(filter = FilterState(id = "warm", intensity = 0.5f))
+        val first = floatArrayOf(60f, 5f, 20f, 18f, 6f, 9f)
+        val own = floatArrayOf(45f, -3f, -10f, 22f, 4f, 7f)
+        // The first photo is the reference itself: unchanged.
+        assertEquals(base, BatchPlan.matchToFirst(base, 0, own, first))
+        val s = BatchPlan.matchToFirst(base, 3, own, first)
+        assertEquals("warm", s.filter.id)
+        assertEquals(own.toList(), s.filter.match!!.src)
+        assertEquals(first.toList(), s.filter.match!!.ref)
+        assertEquals(1f, s.filter.match!!.strength)
+        // A recipe's own match (from another photo) is dropped when matching the batch to its first photo.
+        val withMatch = base.copy(filter = base.filter.copy(match = app.lumen.editor.model.ColorMatch(own.toList(), own.toList())))
+        assertEquals(null, BatchPlan.matchToFirst(withMatch, 0, own, first).filter.match)
+    }
+
+    @Test fun stateForKeepsDenoiseAndLocalTone() {
+        val s = BatchPlan.stateFor(EditState(adjust = Adjustments(localTone = 0.5f, denoise = 2)))
+        assertEquals(0.5f, s.adjust.localTone)
+        assertEquals(2, s.adjust.denoise)
+    }
 }

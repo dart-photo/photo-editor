@@ -1,5 +1,6 @@
 package app.lumen.editor.data
 
+import app.lumen.editor.model.ColorMatch
 import app.lumen.editor.model.EditState
 
 /** One photo in a batch run. [status] is pending | done | failed. */
@@ -18,6 +19,16 @@ object BatchPlan {
         filter = recipe.filter,
         effect = recipe.effect,
     )
+
+    /**
+     * "Theo tông ảnh đầu" (13 A4 unified tone): photo [index] gets a full-strength colour match from its own Lab statistics
+     * [own] to those of the first photo [first]; the first photo is the reference and keeps no match. A match carried by the
+     * recipe (made on some other photo) is dropped either way.
+     */
+    fun matchToFirst(state: EditState, index: Int, own: FloatArray, first: FloatArray): EditState {
+        val match = if (index == 0) null else ColorMatch(own.toList(), first.toList(), 1f)
+        return state.copy(filter = state.filter.copy(match = match))
+    }
 
     /** Returns (done, failed, pending). */
     fun summary(items: List<BatchItem>): Triple<Int, Int, Int> {

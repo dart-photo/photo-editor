@@ -46,6 +46,19 @@ object ImageIO {
         if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, false)
     }
 
+    /** Like [decode] for a content [uri] (photo picker result), without importing it into a draft. */
+    suspend fun decodeUri(context: Context, uri: Uri, maxSide: Int): Bitmap = withContext(Dispatchers.IO) {
+        val source = ImageDecoder.createSource(context.contentResolver, uri)
+        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val scale = maxSide.toFloat() / max(info.size.width, info.size.height)
+            if (scale < 1f) {
+                decoder.setTargetSize((info.size.width * scale).roundToInt().coerceAtLeast(1), (info.size.height * scale).roundToInt().coerceAtLeast(1))
+            }
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, false)
+    }
+
     /** Writes the image into Pictures/Lumen via MediaStore (no storage permission needed). */
     suspend fun saveToGallery(
         context: Context,

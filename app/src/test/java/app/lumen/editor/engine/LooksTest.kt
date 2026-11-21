@@ -94,4 +94,25 @@ class LooksTest {
         assertEquals("warm", Looks.lutKey(FilterState(id = "warm", intensity = 0.4f)))
         assertNull(Looks.lutKey(FilterState()))
     }
+
+    private val match = app.lumen.editor.model.ColorMatch(listOf(50f, -2f, -15f, 20f, 5f, 8f), listOf(60f, 8f, 25f, 18f, 7f, 10f), 1f)
+
+    @Test fun colourMatchAloneIsBakedIntoTheLut() {
+        val f = FilterState(match = match)
+        assertTrue(Looks.needsComposite(f))
+        assertNotNull(Looks.lutKey(f))
+        assertTrue(same(Looks.composite(f)!!, ColorTransfer.bake(match)))
+    }
+
+    @Test fun colourMatchChangesTheKeyAndTheComposite() {
+        val plain = FilterState(id = "warm", intensity = 0.7f)
+        val matched = plain.copy(match = match)
+        assertTrue(Looks.lutKey(plain) != Looks.lutKey(matched))
+        assertTrue(Looks.lutKey(matched) != Looks.lutKey(matched.copy(match = match.copy(strength = 0.5f))))
+        assertTrue(!same(Looks.composite(matched)!!, Looks.composite(plain.copy(stack = listOf(FilterLayer("none"))))!!))
+        // An inactive match (strength 0) behaves exactly like no match.
+        val off = plain.copy(match = match.copy(strength = 0f))
+        assertEquals(Looks.lutKey(plain), Looks.lutKey(off))
+        assertTrue(!Looks.needsComposite(off))
+    }
 }
