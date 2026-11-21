@@ -105,6 +105,21 @@ object OcrMath {
         return rows.flatMap { r -> r.sortedBy { it.left } }
     }
 
+    /**
+     * Lines grouped by proximity (rects grown by [gap] × their core height touch, transitively). MI-GAN works on a 512 px
+     * crop around its hole, so each group is inpainted on its own and scattered text stays sharp.
+     */
+    fun clusters(lines: List<TextLine>, gap: Float = 2f): List<List<TextLine>> {
+        val parent = IntArray(lines.size) { it }
+        fun root(i: Int): Int { var r = i; while (parent[r] != r) r = parent[r]; parent[i] = r; return r }
+        fun near(a: TextLine, b: TextLine): Boolean {
+            val g = gap * max(a.core, b.core)
+            return a.left - g <= b.right && b.left - g <= a.right && a.top - g <= b.bottom && b.top - g <= a.bottom
+        }
+        for (i in lines.indices) for (j in i + 1 until lines.size) if (near(lines[i], lines[j])) parent[root(i)] = root(j)
+        return lines.indices.groupBy { root(it) }.values.map { idx -> idx.map { lines[it] } }
+    }
+
     /** w × h hole (255 = remove) covering every line rectangle. */
     fun hole(lines: List<TextLine>, w: Int, h: Int): ByteArray {
         val a = ByteArray(w * h)

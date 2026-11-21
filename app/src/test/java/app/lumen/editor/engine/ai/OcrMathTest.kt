@@ -159,4 +159,15 @@ class OcrMathTest {
         // A wildly different width is clamped to ±40 %.
         assertEquals(20f * 1.4f, OcrMath.fitFont(core = 16f, boxW = 1000f, measuredW = 100f), 1e-4f)
     }
+
+    @Test fun clustersGroupNearbyLinesSoEachInpaintStaysSharp() {
+        val a = OcrMath.TextLine(0.1f, 0.10f, 0.4f, 0.14f, 0.02f)
+        val b = OcrMath.TextLine(0.1f, 0.15f, 0.4f, 0.19f, 0.02f) // the next line of the same paragraph
+        val c = OcrMath.TextLine(0.7f, 0.80f, 0.9f, 0.84f, 0.02f) // a watermark in the far corner
+        val groups = OcrMath.clusters(listOf(a, c, b))
+        assertEquals(2, groups.size)
+        assertTrue(groups.any { it.toSet() == setOf(a, b) })
+        assertTrue(groups.any { it == listOf(c) })
+        assertTrue(OcrMath.clusters(emptyList()).isEmpty())
+    }
 }

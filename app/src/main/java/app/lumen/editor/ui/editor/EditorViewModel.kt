@@ -1209,10 +1209,13 @@ class EditorViewModel(
             val photo = withContext(Dispatchers.Default) { repairBase(base, current, TEXT_KIND) }
             val lines = app.lumen.editor.engine.ai.TextOcr.lines(runner, photo, TEXT_HOLE_PAD)
             if (lines.isEmpty()) { error = Strings.t(R.string.tx_none); return@launchRepair }
-            val hole = withContext(Dispatchers.Default) { app.lumen.editor.engine.ai.OcrMath.hole(lines, photo.width, photo.height) }
-            val patch = holePatch(runner, store, photo, hole, TEXT_KIND)
-            if (patch == null) { error = Strings.t(R.string.tx_none); return@launchRepair }
-            applyStep { it.copy(removal = it.removal.copy(patches = app.lumen.editor.engine.RetouchMath.replaceKind(it.removal.patches, TEXT_KIND, listOf(patch)))) }
+            // One inpaint per group of nearby lines: MI-GAN fills a 512 px crop around its hole, so far-apart text stays sharp.
+            val patches = app.lumen.editor.engine.ai.OcrMath.clusters(lines).mapNotNull { group ->
+                val hole = withContext(Dispatchers.Default) { app.lumen.editor.engine.ai.OcrMath.hole(group, photo.width, photo.height) }
+                holePatch(runner, store, photo, hole, TEXT_KIND)
+            }
+            if (patches.isEmpty()) { error = Strings.t(R.string.tx_none); return@launchRepair }
+            applyStep { it.copy(removal = it.removal.copy(patches = app.lumen.editor.engine.RetouchMath.replaceKind(it.removal.patches, TEXT_KIND, patches))) }
             error = Strings.t(R.string.tx_removed, lines.size)
         }
     }
@@ -1334,7 +1337,11 @@ class EditorViewModel(
         launchRepair(R.string.op_failed) { runner ->
             val current = history.current
             val photo = withContext(Dispatchers.Default) { repairBase(base, current, SCRATCH_KIND) }
-            val faceList = (faces ?: runCatching { faceDetector?.detect(photo) }.getOrNull()).orEmpty()
+            // Faces only shield the eyes' catch-lights; MediaPipe gets its own copy so the base photo is never recycled.
+            val faceList = (faces ?: runCatching {
+                val copy = photo.copy(Bitmap.Config.ARGB_8888, false)
+                try { faceDetector?.detect(copy) } finally { copy.recycle() }
+            }.getOrNull()).orEmpty()
             val (gw, gh) = gridSize(photo.width, photo.height)
             val found = withContext(Dispatchers.Default) {
                 val r = app.lumen.editor.engine.DustMath.detect(lumaGrid(photo, gw, gh), gw, gh, faceList)
