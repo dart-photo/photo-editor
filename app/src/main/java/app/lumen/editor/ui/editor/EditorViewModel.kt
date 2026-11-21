@@ -314,8 +314,9 @@ class EditorViewModel(
             val (cx, cy, r) = app.lumen.editor.engine.RetouchMath.irisCircle(f, right, w, h).let { Triple(it[0], it[1], it[2]) }
             if (r <= 0f) continue
             val rect = intArrayOf(
-                kotlin.math.floor(cx - r - 2f).toInt().coerceIn(0, w - 1), kotlin.math.floor(cy - r - 2f).toInt().coerceIn(0, h - 1),
-                kotlin.math.ceil(cx + r + 2f).toInt().coerceIn(1, w), kotlin.math.ceil(cy + r + 2f).toInt().coerceIn(1, h),
+                // fixRedEye searches 1.6 × the iris radius; the patch must hold that whole disc.
+                kotlin.math.floor(cx - 1.6f * r - 2f).toInt().coerceIn(0, w - 1), kotlin.math.floor(cy - 1.6f * r - 2f).toInt().coerceIn(0, h - 1),
+                kotlin.math.ceil(cx + 1.6f * r + 2f).toInt().coerceIn(1, w), kotlin.math.ceil(cy + 1.6f * r + 2f).toInt().coerceIn(1, h),
             )
             if (rect[2] <= rect[0] || rect[3] <= rect[1]) continue
             val sub = crop(px, w, rect)

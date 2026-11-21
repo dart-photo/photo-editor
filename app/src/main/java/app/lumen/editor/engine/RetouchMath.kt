@@ -39,11 +39,13 @@ object RetouchMath {
     }
 
     /**
-     * Red-eye fix in place on ARGB [px] inside the circle ([cx], [cy], [r] px). Weight = smoothstep(1.8, 2.5, R / ((G+B)/2 + 1))
-     * × smoothstep(40, 80, R) × soft edge over the outer 20 %; R moves toward (G+B)/2 by that weight. The ratio floor 1.8
-     * keeps brown irises (≈1.76) and skin (≈1.5) untouched. Returns the number of changed pixels.
+     * Red-eye fix in place on ARGB [px] around the iris ([cx], [cy], iris radius [r0] px). Searches 1.6 × [r0], because a
+     * flash-dilated pupil can be wider than the landmark iris estimate. Weight = smoothstep(1.8, 2.5, R / ((G+B)/2 + 1))
+     * × smoothstep(40, 80, R) × soft edge over the outer 10 %; R moves toward (G+B)/2 by that weight. The colour test, not
+     * the circle, protects the rest: brown irises (≈1.76) and skin (≈1.5) stay untouched. Returns the changed pixel count.
      */
-    fun fixRedEye(px: IntArray, w: Int, h: Int, cx: Float, cy: Float, r: Float): Int {
+    fun fixRedEye(px: IntArray, w: Int, h: Int, cx: Float, cy: Float, r0: Float): Int {
+        val r = r0 * 1.6f
         if (r <= 0f || w <= 0 || h <= 0) return 0
         val x0 = max(0, floor(cx - r).toInt())
         val x1 = min(w - 1, ceil(cx + r).toInt())
@@ -57,7 +59,7 @@ object RetouchMath {
             val p = px[i]
             val rr = r(p)
             val gb = (g(p) + b(p)) / 2f
-            val wt = smoothstep(1.8f, 2.5f, rr / (gb + 1f)) * smoothstep(40f, 80f, rr.toFloat()) * (1f - smoothstep(0.8f, 1f, d))
+            val wt = smoothstep(1.8f, 2.5f, rr / (gb + 1f)) * smoothstep(40f, 80f, rr.toFloat()) * (1f - smoothstep(0.9f, 1f, d))
             if (wt <= 0f) continue
             val nr = (rr + (gb - rr) * wt).roundToInt().coerceIn(0, 255)
             if (nr != rr) {

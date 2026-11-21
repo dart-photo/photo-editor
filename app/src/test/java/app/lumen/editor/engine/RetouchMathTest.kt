@@ -21,6 +21,18 @@ class RetouchMathTest {
         assertEquals(200, red(px[0])) // corner outside the circle untouched
     }
 
+    @Test fun redEyeReachesPupilWiderThanIrisEstimate() {
+        // Flash-dilated pupil: red disc of radius 6 px while the landmark iris radius is only 4 px.
+        val w = 31
+        val px = IntArray(w * w) { i ->
+            val x = i % w; val y = i / w
+            if (Math.hypot(x + 0.5 - 15.5, y + 0.5 - 15.5) < 6.0) argb(205, 30, 35) else argb(190, 140, 120)
+        }
+        RetouchMath.fixRedEye(px, w, w, 15.5f, 15.5f, 4f)
+        assertEquals(32f, red(px[15 * w + 20]).toFloat(), 3f) // 5 px from the centre, outside the iris estimate
+        assertEquals(190, red(px[15 * w + 25])) // skin 10 px away untouched
+    }
+
     @Test fun redEyeLeavesBrownIris() {
         val w = 21
         for (c in intArrayOf(argb(90, 60, 40), argb(200, 150, 120), argb(30, 30, 30))) { // brown iris, skin, black pupil
