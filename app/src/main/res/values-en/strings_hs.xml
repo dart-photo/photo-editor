@@ -5,4 +5,20 @@
     <string name="hs_flyaway_done">Flyaways removed</string>
     <string name="hs_flyaway_failed">Could not remove flyaways: %1$s</string>
     <string name="hs_grow_no_hair">No hair near the painted area to take colour and direction from</string>
+    <string name="hs_style_curls">Curls</string>
+    <string name="hs_style_fluffy">Fluffy</string>
+    <string name="hs_style_straight">Straight</string>
+    <string name="hs_style_amount">Style strength</string>
+    <string name="hs_soften">Soften hair</string>
+    <string name="hs_flyaway">Remove flyaways</string>
+    <string name="hs_flyaway_busy">Removing flyaways</string>
+    <string name="hs_grow">Grow hair</string>
+    <string name="hs_grow_undo">Undo grow stroke</string>
+    <string name="hs_grow_hint">Paint over thin areas; strands of the same colour and direction are drawn in</string>
+    <string name="hs_copy_makeup">Copy makeup</string>
+    <string name="hs_copy_busy">Reading the reference photo</string>
+    <string name="hs_copy_hint">Pick a reference photo with a face to copy its lip, cheek, eye and brow colours</string>
+    <string name="hs_copy_no_face">No face large enough in the reference photo</string>
+    <string name="hs_copy_done">Makeup copied from the reference photo</string>
+    <string name="hs_copy_unreadable">Could not read the reference photo</string>
 </resources>

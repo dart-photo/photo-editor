@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import app.lumen.editor.R
 
 private val MODE_LABELS = mapOf("solid" to R.string.tb_solid, "gradient" to R.string.tb_gradient, "rainbow" to R.string.tb_hair_rainbow)
+private val STYLE_LABELS = mapOf("curls" to R.string.hs_style_curls, "fluffy" to R.string.hs_style_fluffy, "straight" to R.string.hs_style_straight)
 
 @Composable
 private fun ChipRow(content: @Composable RowScope.() -> Unit) {
@@ -68,9 +69,10 @@ private fun HairSwatch(argb: Long, selected: Boolean, index: Int, onClick: () ->
 }
 
 /**
- * Hair panel (04 §4.2): find the hair, then recolour (one colour, gradient, rainbow), gloss and fix the mask with a brush.
+ * Hair panel (04 §4.2): find the hair, then recolour (one colour, gradient, rainbow), gloss and fix the mask with a brush;
+ * 13 B10–B12: styles (curls / fluffy / straight), smoothing, flyaway removal and the grow-hair brush.
  * [brush] is hoisted in the editor screen so the overlay paints with it: null = no brush (hold to compare), else the
- * "solid" (add hair) or "eraser" (remove hair) stroke whose width is the brush size.
+ * "solid" (add hair), "eraser" (remove hair) or "grow" (grow hair) stroke whose width is the brush size.
  */
 @Composable
 fun HairPanel(state: EditState, vm: EditorViewModel, brush: Stroke?, onBrush: (Stroke?) -> Unit) {
@@ -128,6 +130,23 @@ fun HairPanel(state: EditState, vm: EditorViewModel, brush: Stroke?, onBrush: (S
         LabeledSlider(stringResource(R.string.tb_strength), h.amount, 0f..1f, { v -> edit { it.copy(amount = v) } }, vm::commit, reset = 0f)
         LabeledSlider(stringResource(R.string.tb_hair_gloss), h.gloss, 0f..1f, { v -> edit { it.copy(gloss = v) } }, vm::commit, reset = 0f)
 
+        // 13 B10: styles are a warp of the hair (no generated pixels); tap the picked one again to turn it off.
+        ChipRow {
+            HairCatalog.STYLES.forEach { st ->
+                FilterChip(selected = h.style == st, onClick = { step { pickHairStyle(it, st) } }, label = { Text(STYLE_LABELS[st]?.let { stringResource(it) } ?: st) })
+            }
+        }
+        if (h.style in HairCatalog.STYLES) {
+            LabeledSlider(stringResource(R.string.hs_style_amount), h.styleAmount, 0f..1f, { v -> edit { it.copy(styleAmount = v) } }, vm::commit, reset = HAIR_STYLE_AMOUNT)
+        }
+        // 13 B11: smoothing along the strands, and flyaway removal (MI-GAN).
+        LabeledSlider(stringResource(R.string.hs_soften), h.soften, 0f..1f, { v -> edit { it.copy(soften = v) } }, vm::commit, reset = 0f)
+        val flyBusyDesc = stringResource(R.string.hs_flyaway_busy)
+        ChipRow {
+            OutlinedButton(onClick = { vm.removeFlyaways() }, enabled = !vm.flyawayBusy) { Text(stringResource(R.string.hs_flyaway)) }
+            if (vm.flyawayBusy) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = flyBusyDesc }, strokeWidth = 2.dp)
+        }
+
         ChipRow {
             FilterChip(
                 selected = brush?.brush == "solid",
@@ -139,9 +158,21 @@ fun HairPanel(state: EditState, vm: EditorViewModel, brush: Stroke?, onBrush: (S
                 onClick = { onBrush(if (brush?.brush == "eraser") null else Stroke(brush = "eraser", width = brush?.width ?: 0.04f)) },
                 label = { Text(stringResource(R.string.tb_hair_remove)) },
             )
+            // 13 B12: paint over thin areas; strands are drawn into the photo.
+            FilterChip(
+                selected = brush?.brush == "grow",
+                onClick = { onBrush(if (brush?.brush == "grow") null else Stroke(brush = "grow", width = brush?.width ?: 0.04f)) },
+                label = { Text(stringResource(R.string.hs_grow)) },
+            )
             if (h.strokes.isNotEmpty()) {
                 OutlinedButton(onClick = { step { removeLastHairStroke(it) } }) { Text(stringResource(R.string.tb_undo_stroke)) }
             }
+            if (hasGrowStrokes(state.clone)) {
+                OutlinedButton(onClick = { vm.applyStep { s -> s.copy(clone = removeLastGrowStroke(s.clone)) } }) { Text(stringResource(R.string.hs_grow_undo)) }
+            }
+        }
+        if (brush?.brush == "grow") {
+            Text(stringResource(R.string.hs_grow_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
         }
         if (brush != null) {
             LabeledSlider(stringResource(R.string.tb_brush_size), brush.width, 0.01f..0.15f, { v -> onBrush(brush.copy(width = v)) }, {}, reset = 0.04f)

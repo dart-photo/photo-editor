@@ -5,4 +5,20 @@
     <string name="hs_flyaway_done">Đã xoá tóc con</string>
     <string name="hs_flyaway_failed">Không xoá được tóc con: %1$s</string>
     <string name="hs_grow_no_hair">Không có tóc gần chỗ vừa tô để lấy màu và hướng</string>
+    <string name="hs_style_curls">Xoăn</string>
+    <string name="hs_style_fluffy">Phồng</string>
+    <string name="hs_style_straight">Duỗi</string>
+    <string name="hs_style_amount">Mức kiểu tóc</string>
+    <string name="hs_soften">Làm mượt tóc</string>
+    <string name="hs_flyaway">Xoá tóc con</string>
+    <string name="hs_flyaway_busy">Đang xoá tóc con</string>
+    <string name="hs_grow">Mọc tóc</string>
+    <string name="hs_grow_undo">Bỏ nét mọc tóc</string>
+    <string name="hs_grow_hint">Tô lên chỗ tóc thưa, app vẽ thêm sợi cùng màu và hướng</string>
+    <string name="hs_copy_makeup">Bắt chước trang điểm</string>
+    <string name="hs_copy_busy">Đang đọc ảnh mẫu</string>
+    <string name="hs_copy_hint">Chọn ảnh mẫu có mặt người để lấy màu son, má, mắt, mày</string>
+    <string name="hs_copy_no_face">Ảnh mẫu không có mặt người đủ lớn</string>
+    <string name="hs_copy_done">Đã chép trang điểm từ ảnh mẫu</string>
+    <string name="hs_copy_unreadable">Không đọc được ảnh mẫu</string>
 </resources>

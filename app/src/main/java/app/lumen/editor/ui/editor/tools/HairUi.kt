@@ -1,5 +1,6 @@
 package app.lumen.editor.ui.editor.tools
 
+import app.lumen.editor.model.CloneState
 import app.lumen.editor.model.HairCatalog
 import app.lumen.editor.model.HairState
 import app.lumen.editor.model.Stroke
@@ -26,3 +27,22 @@ internal fun addHairStroke(s: HairState, stroke: Stroke): HairState =
 /** Drops the newest brush stroke; no-op when there is none. */
 internal fun removeLastHairStroke(s: HairState): HairState =
     if (s.strokes.isEmpty()) s else s.copy(strokes = s.strokes.dropLast(1))
+
+/** Default style amount (13 B10 `amount: 0..1 [0.6]`). */
+internal const val HAIR_STYLE_AMOUNT = 0.6f
+
+/** Picks a hair style; tapping the picked one again turns styles off. A zero amount comes back at the default. Unknown ids: no-op. */
+internal fun pickHairStyle(s: HairState, style: String): HairState {
+    if (style !in HairCatalog.STYLES) return s
+    if (s.style == style) return s.copy(style = "none")
+    return s.copy(style = style, styleAmount = if (s.styleAmount > 0f) s.styleAmount else HAIR_STYLE_AMOUNT)
+}
+
+/** True when the photo has any grow-hair stroke (13 B12). */
+internal fun hasGrowStrokes(c: CloneState): Boolean = c.strokes.any { it.mode == "hair" }
+
+/** Drops the newest grow-hair stroke, leaving clone / heal strokes alone; no-op when there is none. */
+internal fun removeLastGrowStroke(c: CloneState): CloneState {
+    val i = c.strokes.indexOfLast { it.mode == "hair" }
+    return if (i < 0) c else c.copy(strokes = c.strokes.filterIndexed { k, _ -> k != i })
+}
