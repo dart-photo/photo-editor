@@ -6,7 +6,16 @@ import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -175,32 +184,58 @@ fun SettingsScreen(onClose: () -> Unit) {
             }
         }) { Text(stringResource(R.string.home_clean_storage)) }
 
-        Section(stringResource(R.string.pack_settings_title))
-        Label(stringResource(R.string.pack_settings_note))
-        if (importedBytes > 0L) {
-            Label(stringResource(R.string.pack_imported_total, formatPackSize(importedBytes)))
-            OutlinedButton(
-                onClick = { deletingAll = true },
-                enabled = downloading.isEmpty(),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.pack_delete_all)) }
+        // Collapsed by default so Settings stays short; a running download opens it so the progress is visible.
+        var packsOpen by rememberSaveable { mutableStateOf(packGroupStartsOpen(downloading.size)) }
+        LaunchedEffect(downloading.isNotEmpty()) { if (downloading.isNotEmpty()) packsOpen = true }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 16.dp).clickable { packsOpen = !packsOpen }
+                .semantics { stateDescription = if (packsOpen) "expanded" else "collapsed" },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.pack_settings_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Label(stringResource(R.string.pack_group_summary, installed.size, ModelPacks.ALL.size, formatPackSize(importedBytes)))
+            }
+            Icon(
+                if (packsOpen) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = stringResource(if (packsOpen) R.string.pack_group_collapse else R.string.pack_group_expand),
+                tint = MaterialTheme.colorScheme.primary,
+            )
         }
-        ModelPacks.ALL.forEach { pack ->
-            val isIn = pack.id in installed
-            val progress = downloading[pack.id]
-            Column(Modifier.fillMaxWidth()) {
-                Text(stringResource(packNameRes(pack.id)), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
-                Label(stringResource(if (isIn) R.string.pack_installed else R.string.pack_missing) + " · " + formatPackSize(pack.bytes) + " · " + pack.licence)
-                if (progress != null) PackProgress(progress, Modifier.padding(top = 4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    when {
-                        progress != null -> TextButton(onClick = { app.modelDownloads.cancel(pack.id) }) { Text(stringResource(R.string.pack_cancel)) }
-                        !isIn -> TextButton(onClick = { app.modelDownloads.start(pack) }) { Text(stringResource(R.string.pack_download_size, formatPackSize(pack.bytes))) }
+        AnimatedVisibility(packsOpen) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Label(stringResource(R.string.pack_settings_note))
+                ModelPacks.ALL.forEach { pack ->
+                    val isIn = pack.id in installed
+                    val progress = downloading[pack.id]
+                    val actions = packActions(isIn, progress != null, pack.files.any { app.modelStore.file(it.name) != null })
+                    // Name and status on the left, actions on the right: one line per pack keeps the list short.
+                    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(packNameRes(pack.id)), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
+                                Label(stringResource(if (isIn) R.string.pack_installed else R.string.pack_missing) + " · " + formatPackSize(pack.bytes) + " · " + pack.licence)
+                            }
+                            actions.forEach { a ->
+                                when (a) {
+                                    PackAction.Download -> TextButton(onClick = { app.modelDownloads.start(pack) }) { Text(stringResource(R.string.pack_download_short)) }
+                                    PackAction.Cancel -> TextButton(onClick = { app.modelDownloads.cancel(pack.id) }) { Text(stringResource(R.string.pack_cancel_short)) }
+                                    PackAction.Remove -> TextButton(
+                                        onClick = { deleting = pack },
+                                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                    ) { Text(stringResource(R.string.pack_delete)) }
+                                }
+                            }
+                        }
+                        if (progress != null) PackProgress(progress, Modifier.padding(top = 4.dp))
                     }
-                    // Bundled files cannot be removed, so only a pack with a downloaded file offers Delete.
-                    if (progress == null && pack.files.any { app.modelStore.file(it.name) != null }) {
-                        TextButton(onClick = { deleting = pack }) { Text(stringResource(R.string.pack_delete)) }
-                    }
+                }
+                if (importedBytes > 0L) {
+                    OutlinedButton(
+                        onClick = { deletingAll = true },
+                        enabled = downloading.isEmpty(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) { Text(stringResource(R.string.pack_delete_all)) }
                 }
             }
         }
