@@ -67,6 +67,8 @@ class EditorViewModel(
     private val poseDetector: app.lumen.editor.engine.ai.PoseDetector? = null,
     private val modelStore: app.lumen.editor.data.ModelStore? = null,
     private val patchStore: app.lumen.editor.data.PatchStore? = null,
+    /** Downloads missing model packs (app-wide, so a download survives leaving the editor). */
+    val downloads: app.lumen.editor.data.ModelDownloader? = null,
 ) : ViewModel() {
 
     private var draft: Draft? = null
@@ -133,35 +135,33 @@ class EditorViewModel(
         missingPack = null
     }
 
-    /** True while a picked file is hashed and copied (the import dialog shows a spinner). */
-    var importingModel by mutableStateOf(false); private set
-
-    /** Imports a picked model file (or pack zip) and reports the outcome as a message. */
-    fun importModel(open: () -> java.io.InputStream?) {
-        val store = modelStore ?: return
-        if (importingModel) return
-        importingModel = true
-        viewModelScope.launch {
-            val result = try {
-                withContext(Dispatchers.IO) {
-                    runCatching { open()?.use { store.import(it) } ?: app.lumen.editor.data.ImportResult.Failed("?") }
-                        .getOrElse { app.lumen.editor.data.ImportResult.Failed(it.message ?: "?") }
-                }
-            } finally {
-                importingModel = false
-            }
-            error = when (result) {
-                is app.lumen.editor.data.ImportResult.Installed ->
-                    if (store.isInstalled(result.pack)) {
-                        if (missingPack?.id == result.pack.id) missingPack = null
-                        Strings.t(R.string.core_model_installed)
-                    } else {
-                        Strings.t(R.string.core_model_partial)
+    init {
+        // Report finished pack downloads; a successful one closes the dialog so the user can tap the feature again.
+        downloads?.let { d ->
+            viewModelScope.launch {
+                d.outcomes.collect { o ->
+                    error = when (o) {
+                        is app.lumen.editor.data.ModelDownloader.Outcome.Installed -> {
+                            if (missingPack?.id == o.pack.id) missingPack = null
+                            Strings.t(R.string.core_model_installed)
+                        }
+                        is app.lumen.editor.data.ModelDownloader.Outcome.Corrupt -> Strings.t(R.string.pack_download_corrupt)
+                        is app.lumen.editor.data.ModelDownloader.Outcome.Failed -> app.lumen.editor.ui.common.downloadFailureMessage(o)
+                        is app.lumen.editor.data.ModelDownloader.Outcome.Cancelled -> error
                     }
-                app.lumen.editor.data.ImportResult.Unknown -> Strings.t(R.string.core_model_unknown)
-                is app.lumen.editor.data.ImportResult.Failed -> Strings.t(R.string.core_model_failed, result.message)
+                }
             }
         }
+    }
+
+    /** Starts downloading the pack the dialog is offering. */
+    fun downloadMissingPack() {
+        val pack = missingPack ?: return
+        downloads?.start(pack)
+    }
+
+    fun cancelPackDownload() {
+        missingPack?.let { downloads?.cancel(it.id) }
     }
 
     /** AI super-resolution of an export (09 siêu nét); bundled model, so no pack check. */

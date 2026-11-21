@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -373,10 +374,12 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     }
 
     vm.missingPack?.let { pack ->
+        val progress = vm.downloads?.progress?.collectAsState()?.value?.get(pack.id)
         app.lumen.editor.ui.common.ModelPackDialog(
             pack,
-            importing = vm.importingModel,
-            onPick = { uri -> vm.importModel { context.contentResolver.openInputStream(uri) } },
+            progress = progress,
+            onDownload = vm::downloadMissingPack,
+            onCancel = vm::cancelPackDownload,
             onDismiss = { vm.dismissMissingPack() },
         )
     }

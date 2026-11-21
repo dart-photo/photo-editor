@@ -1,6 +1,6 @@
 # Lumen: app chỉnh và ghép ảnh offline (MVP)
 
-Kotlin + Jetpack Compose, engine OpenGL ES 3.0. App **không xin quyền nào** (không có `INTERNET`): ảnh vào qua Photo Picker của hệ thống, ảnh ra qua MediaStore.
+Kotlin + Jetpack Compose, engine OpenGL ES 3.0. App chỉ xin một quyền `INTERNET`, dùng **duy nhất** để tải gói model AI khi bạn cần (link cố định, kiểm SHA-256). Ảnh được xử lý trên máy: vào qua Photo Picker của hệ thống, ra qua MediaStore, không gửi đi đâu.
 
 Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research.md). Toàn bộ code, shader, bộ lọc và layout đều viết mới.
 
@@ -39,6 +39,7 @@ Thiết kế dựa trên [xingtu-feature-research.md](../xingtu-feature-research
 - **Thêm từ đợt 20:** model lớn thành gói nhập ngoài (APK release ~67 MB; app vẫn không có quyền mạng — tải trong trình duyệt rồi chọn file, app kiểm SHA-256), xoá vật thể bằng MI-GAN (MIT, 28 MB).
 - **Thêm từ đợt 21:** siêu nét AI ×2 / ×4 khi lưu ảnh (Real-ESRGAN General x4v3, BSD-3-Clause, 5 MB, đóng gói sẵn).
 - **Thêm từ đợt 22:** công cụ "Nét mặt AI" phục hồi khuôn mặt mờ (GFPGAN v1.4, gói nhập 325 MB), có thanh mức độ.
+- **Tự tải model:** gói model tự tải từ link chính thức đã ghim phiên bản (có thanh tiến độ, huỷ, kiểm SHA-256), thay cho tải bằng trình duyệt rồi nhập file. CI hằng tuần (`.github/workflows/model-packs.yml`) kiểm tra link còn đúng file và báo khi có model mới (mở issue).
 - **Giao diện theo logo:** màu tím / cyan / hồng của logo cho cả chế độ sáng và tối (`ui/theme/LumenTheme.kt`); logo trong app đổi theo chế độ (`logo-light.png` khi sáng, `logo.png` khi tối); icon launcher cố định là bản tối.
 - **Ghép ảnh** 2–9 ảnh
   - Khoảng 35 layout dạng cây chia ô; kéo chấm tròn để đổi kích thước ô.

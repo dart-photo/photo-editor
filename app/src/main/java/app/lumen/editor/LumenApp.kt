@@ -24,6 +24,9 @@ class LumenApp : Application() {
     /** Imported AI model packs (05 / 11: big models are not in the APK, see data/ModelPacks). */
     val modelStore: app.lumen.editor.data.ModelStore by lazy { app.lumen.editor.data.ModelStore(File(filesDir, "models"), assets) }
     val models: ModelRunner by lazy { ModelRunner(this, modelStore) }
+    // Lives as long as the process, so a pack download continues across screens.
+    private val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob())
+    val modelDownloads: app.lumen.editor.data.ModelDownloader by lazy { app.lumen.editor.data.ModelDownloader(modelStore, appScope) }
     val patches: app.lumen.editor.data.PatchStore by lazy { app.lumen.editor.data.PatchStore(File(filesDir, "patches")) }
     val faces: FaceStore by lazy { FaceStore(File(filesDir, "faces")) }
     val faceDetector: FaceDetector by lazy { FaceDetector(this) }

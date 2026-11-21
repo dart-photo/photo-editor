@@ -1,9 +1,12 @@
 # AI models
 
-Bundled in the APK (assets/models): `u2netp.onnx`, `face_landmarker.task`, `realesrgan_x4v3.onnx`. Every other model is an **importable pack**
-(`data/ModelPacks.kt`): the app shows the official link below, the user downloads the file in a browser and imports it with
-the system file picker; the app keeps no network permission and checks the SHA-256 before installing into app storage.
-Development copies live in `lumen/model-packs/`.
+Bundled in the APK (assets/models): `u2netp.onnx`, `face_landmarker.task`, `realesrgan_x4v3.onnx`. Every other model is a
+**downloadable pack** (`data/ModelPacks.kt`): when a feature first needs it (or from Settings → AI models) the app downloads
+it from the pinned official URL in ModelPacks.kt (a Hugging Face commit or a MediaPipe version folder; the pose pack can only
+follow `latest`), and installs it only if the SHA-256 matches. The INTERNET permission is used for nothing else.
+`scripts/check-model-packs.py` (weekly in `.github/workflows/model-packs.yml`) checks that every pinned URL still serves the
+expected file and reports newer upstream models. The Source column below is the model's home; the exact download URL is
+in ModelPacks.kt. Development copies live in `lumen/model-packs/`.
 
 
 | File | Model | Licence | Source | SHA-256 |

@@ -197,9 +197,6 @@
     <string name="core_tap_select_nothing">Nothing could be selected there</string>
     <string name="core_tap_select_failed">Tap to select failed: %1$s</string>
     <string name="core_model_installed">Model installed</string>
-    <string name="core_model_partial">File received; the model pack still needs another file</string>
-    <string name="core_model_unknown">This file is not a Lumen model (wrong or damaged file)</string>
-    <string name="core_model_failed">Model import failed: %1$s</string>
     <string name="core_remove_nothing">Paint over the object to remove</string>
     <string name="core_remove_failed">Object removal failed: %1$s</string>
 </resources>

@@ -16,7 +16,7 @@ import java.nio.FloatBuffer
  * several), loads lazily, and serialises runs. Call [close] when the screen that owns it goes away.
  */
 class ModelRunner(context: Context, private val store: ModelStore) {
-    // Telemetry off as well: the manifest already removes INTERNET, this keeps the runtime from trying.
+    // Telemetry off: the app uses the network only for model downloads, never for runtime telemetry.
     private val env: OrtEnvironment = OrtEnvironment.getEnvironment().also { runCatching { it.setTelemetry(false) } }
     private val lock = Mutex()
     private var loadedName: String? = null

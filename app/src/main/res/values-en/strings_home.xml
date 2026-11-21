@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="home_tagline">Edit and collage photos — works completely offline</string>
+    <string name="home_tagline">Edit and collage photos — processed on your phone</string>
     <string name="home_settings">Settings</string>
     <string name="home_edit_photo">Edit photo</string>
     <string name="home_collage">Collage</string>
@@ -66,7 +66,7 @@
     <string name="home_settings_theme_light">Light</string>
     <string name="home_settings_about_section">About</string>
     <string name="home_settings_version">Lumen · version %1$s</string>
-    <string name="home_settings_offline">Works completely offline. No ads, no data collection.</string>
+    <string name="home_settings_offline">Photos are processed on your phone and never sent anywhere. The internet is used only to download AI models. No ads, no data collection.</string>
     <string name="collage_tool_layout">Layout</string>
     <string name="collage_tool_ratio">Ratio</string>
     <string name="collage_tool_border">Border</string>

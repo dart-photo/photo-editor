@@ -1,30 +1,21 @@
 package app.lumen.editor.ui.common
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.R
+import app.lumen.editor.data.ModelDownloader
 import app.lumen.editor.data.ModelPack
 import java.util.Locale
 
@@ -52,41 +43,63 @@ fun packPurposeRes(id: String): Int = when (id) {
 
 fun formatPackSize(bytes: Long): String = String.format(Locale.US, "%.0f MB", bytes / 1_048_576.0)
 
-/** Hands the official page to the browser; the app itself never touches the network. */
-fun openOfficialPage(context: Context, url: String) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, context.getString(R.string.pack_no_browser), Toast.LENGTH_SHORT).show()
+/** Packs above this size get a "use Wi-Fi" hint before downloading. */
+private const val WIFI_HINT_BYTES = 100L * 1024 * 1024
+
+/** "12 / 325 MB" while a pack downloads. */
+@Composable
+fun PackProgress(progress: ModelDownloader.Progress, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth())
+        Text(
+            stringResource(R.string.pack_downloading, formatPackSize(progress.done), formatPackSize(progress.total)),
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
-/** Offers a pack the current feature needs: what it is, size, licence, the official page, and a picker for the downloaded file. */
+/**
+ * Offers a pack the current feature needs: what it is, size, licence, and a Download button. [progress] is non-null while
+ * it downloads (the dialog can be closed meanwhile; the download continues).
+ */
 @Composable
-fun ModelPackDialog(pack: ModelPack, importing: Boolean, onPick: (Uri) -> Unit, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) onPick(uri) }
+fun ModelPackDialog(
+    pack: ModelPack,
+    progress: ModelDownloader.Progress?,
+    onDownload: () -> Unit,
+    onCancel: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
-        onDismissRequest = { if (!importing) onDismiss() },
+        onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.pack_dialog_title, stringResource(packNameRes(pack.id)))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(packPurposeRes(pack.id)))
                 Text(stringResource(R.string.pack_size, formatPackSize(pack.bytes)), style = MaterialTheme.typography.labelMedium)
                 Text(stringResource(R.string.pack_licence, pack.licence), style = MaterialTheme.typography.labelMedium)
-                OutlinedButton(onClick = { openOfficialPage(context, pack.sourceUrl) }, enabled = !importing) { Text(stringResource(R.string.pack_open_page)) }
-                Text(stringResource(R.string.pack_offline_hint), style = MaterialTheme.typography.bodySmall)
-                if (importing) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text(stringResource(R.string.pack_importing))
-                    }
-                }
+                Text(stringResource(R.string.pack_download_hint, sourceHost(pack.sourceUrl)), style = MaterialTheme.typography.bodySmall)
+                if (pack.bytes >= WIFI_HINT_BYTES) Text(stringResource(R.string.pack_wifi_hint), style = MaterialTheme.typography.bodySmall)
+                if (progress != null) PackProgress(progress)
             }
         },
         confirmButton = {
-            TextButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !importing) { Text(stringResource(R.string.pack_pick)) }
+            if (progress == null) {
+                Button(onClick = onDownload) { Text(stringResource(R.string.pack_download_size, formatPackSize(pack.bytes))) }
+            } else {
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.pack_cancel)) }
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !importing) { Text(stringResource(R.string.pack_later)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pack_later)) } },
     )
+}
+
+/** The host a pack comes from, shown so the user knows where the app connects. */
+fun sourceHost(url: String): String = runCatching { java.net.URI(url).host }.getOrNull() ?: url
+
+/** A message for a failed pack download (view models and screens share it). */
+fun downloadFailureMessage(o: ModelDownloader.Outcome.Failed): String = when (o.reason) {
+    ModelDownloader.Reason.OFFLINE -> app.lumen.editor.ui.i18n.Strings.t(R.string.pack_download_offline)
+    ModelDownloader.Reason.INSECURE -> app.lumen.editor.ui.i18n.Strings.t(R.string.pack_download_insecure)
+    ModelDownloader.Reason.OTHER -> app.lumen.editor.ui.i18n.Strings.t(R.string.pack_download_failed, o.message)
 }

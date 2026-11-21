@@ -23,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -41,14 +42,13 @@ import androidx.compose.ui.unit.dp
 import app.lumen.editor.ui.theme.LumenLogo
 import app.lumen.editor.LumenApp
 import app.lumen.editor.data.ExportFormat
-import app.lumen.editor.data.ImportResult
 import app.lumen.editor.data.ModelPack
 import app.lumen.editor.data.ModelPacks
+import app.lumen.editor.data.ModelDownloader
 import app.lumen.editor.ui.common.formatPackSize
-import app.lumen.editor.ui.common.openOfficialPage
+import app.lumen.editor.ui.common.PackProgress
+import app.lumen.editor.ui.common.downloadFailureMessage
 import app.lumen.editor.ui.common.packNameRes
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import kotlinx.coroutines.Dispatchers
@@ -94,7 +94,6 @@ fun SettingsScreen(onClose: () -> Unit) {
     LaunchedEffect(Unit) { refreshStorage() }
 
     var installed by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var importing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<ModelPack?>(null) }
     var deletingAll by remember { mutableStateOf(false) }
     // Bytes of imported model files (bundled ones are not counted: they cannot be removed).
@@ -112,25 +111,18 @@ fun SettingsScreen(onClose: () -> Unit) {
         app.models.close()
     }
     LaunchedEffect(Unit) { refreshPacks() }
-    // Works without the editor: the file is hashed and copied off the main thread, then the result is toasted.
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && !importing) {
-            importing = true
-            scope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    runCatching { context.contentResolver.openInputStream(uri)?.use { app.modelStore.import(it) } ?: ImportResult.Failed("?") }
-                        .getOrElse { ImportResult.Failed(it.message ?: "?") }
-                }
-                importing = false
-                refreshPacks()
-                val msg = when (result) {
-                    is ImportResult.Installed ->
-                        Strings.t(if (app.modelStore.isInstalled(result.pack)) R.string.core_model_installed else R.string.core_model_partial)
-                    ImportResult.Unknown -> Strings.t(R.string.core_model_unknown)
-                    is ImportResult.Failed -> Strings.t(R.string.core_model_failed, result.message)
-                }
-                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+    // Downloads run app-wide; here they only update the rows and report how they ended.
+    val downloading by app.modelDownloads.progress.collectAsState()
+    LaunchedEffect(Unit) {
+        app.modelDownloads.outcomes.collect { o ->
+            refreshPacks()
+            val msg = when (o) {
+                is ModelDownloader.Outcome.Installed -> Strings.t(R.string.core_model_installed)
+                is ModelDownloader.Outcome.Corrupt -> Strings.t(R.string.pack_download_corrupt)
+                is ModelDownloader.Outcome.Failed -> downloadFailureMessage(o)
+                is ModelDownloader.Outcome.Cancelled -> null
             }
+            if (msg != null) Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -189,26 +181,29 @@ fun SettingsScreen(onClose: () -> Unit) {
             Label(stringResource(R.string.pack_imported_total, formatPackSize(importedBytes)))
             OutlinedButton(
                 onClick = { deletingAll = true },
-                enabled = !importing,
+                enabled = downloading.isEmpty(),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
             ) { Text(stringResource(R.string.pack_delete_all)) }
         }
         ModelPacks.ALL.forEach { pack ->
             val isIn = pack.id in installed
+            val progress = downloading[pack.id]
             Column(Modifier.fillMaxWidth()) {
                 Text(stringResource(packNameRes(pack.id)), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onBackground)
                 Label(stringResource(if (isIn) R.string.pack_installed else R.string.pack_missing) + " · " + formatPackSize(pack.bytes) + " · " + pack.licence)
+                if (progress != null) PackProgress(progress, Modifier.padding(top = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (!isIn) TextButton(onClick = { openOfficialPage(context, pack.sourceUrl) }) { Text(stringResource(R.string.pack_open_page)) }
-                    TextButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !importing) { Text(stringResource(R.string.pack_import)) }
-                    // Bundled files cannot be removed, so only a pack with an imported file offers Delete.
-                    if (pack.files.any { app.modelStore.file(it.name) != null }) {
+                    when {
+                        progress != null -> TextButton(onClick = { app.modelDownloads.cancel(pack.id) }) { Text(stringResource(R.string.pack_cancel)) }
+                        !isIn -> TextButton(onClick = { app.modelDownloads.start(pack) }) { Text(stringResource(R.string.pack_download_size, formatPackSize(pack.bytes))) }
+                    }
+                    // Bundled files cannot be removed, so only a pack with a downloaded file offers Delete.
+                    if (progress == null && pack.files.any { app.modelStore.file(it.name) != null }) {
                         TextButton(onClick = { deleting = pack }) { Text(stringResource(R.string.pack_delete)) }
                     }
                 }
             }
         }
-        if (importing) Label(stringResource(R.string.pack_importing))
 
         Section(stringResource(R.string.home_settings_language_section))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
