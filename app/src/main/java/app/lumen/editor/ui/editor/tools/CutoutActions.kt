@@ -8,6 +8,7 @@ import android.graphics.ImageDecoder
 import android.net.Uri
 import app.lumen.editor.data.StickerLibrary
 import app.lumen.editor.engine.CutoutSticker
+import app.lumen.editor.engine.ProductShot
 import app.lumen.editor.ui.editor.EditorViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -102,6 +103,58 @@ object CutoutActions {
     }
 
     private const val PICKED_MAX_SIDE = 2048
+    private const val PRODUCT_THUMB_SIDE = 240
+
+    /** Photo pixels and the cutout mask for a product shot (13 C6), or null when there is no cutout yet. */
+    private fun productInput(vm: EditorViewModel): Triple<IntArray, Bitmap, app.lumen.editor.engine.ai.Mask>? {
+        val preview = vm.preview ?: return null
+        val mask = vm.cutoutMask ?: return null
+        val px = IntArray(preview.width * preview.height)
+        preview.getPixels(px, 0, preview.width, 0, 0, preview.width, preview.height)
+        return Triple(px, preview, mask)
+    }
+
+    /** "Nhiều nền": one small product shot per background id ([ProductShot.BACKGROUNDS]); empty without a cutout. */
+    suspend fun productThumbs(vm: EditorViewModel, shadow: Boolean): Map<String, Bitmap> = withContext(Dispatchers.Default) {
+        val (px, preview, mask) = productInput(vm) ?: return@withContext emptyMap()
+        ProductShot.BACKGROUNDS.mapNotNull { (id, bg) ->
+            ProductShot.compose(px, preview.width, preview.height, mask, PRODUCT_THUMB_SIDE, bg, shadow)?.let { out ->
+                id to Bitmap.createBitmap(out, PRODUCT_THUMB_SIDE, PRODUCT_THUMB_SIDE, Bitmap.Config.ARGB_8888)
+            }
+        }.toMap()
+    }
+
+    /** Saves a product shot per chosen background id to the gallery (PNG for the transparent one); returns a status. */
+    suspend fun saveProductShots(context: Context, vm: EditorViewModel, ids: List<String>, shadow: Boolean): String {
+        val input = withContext(Dispatchers.Default) { productInput(vm) } ?: return Strings.t(R.string.ta_cutout_no_cutout)
+        val (px, preview, mask) = input
+        val box = CutoutSticker.bounds(mask.alpha, mask.width, mask.height) ?: return Strings.t(R.string.ta_cutout_no_subject)
+        val side = ProductShot.side(
+            ((box[2] - box[0]) * preview.width.toFloat() / mask.width).roundToInt(),
+            ((box[3] - box[1]) * preview.height.toFloat() / mask.height).roundToInt(),
+        )
+        var saved = 0
+        return try {
+            for ((id, bg) in ProductShot.BACKGROUNDS.filter { it.first in ids }) {
+                val out = withContext(Dispatchers.Default) { ProductShot.compose(px, preview.width, preview.height, mask, side, bg, shadow) } ?: continue
+                val bmp = Bitmap.createBitmap(out, side, side, Bitmap.Config.ARGB_8888)
+                try {
+                    val format = if ((bg.top ushr 24) == 0L) app.lumen.editor.data.ExportFormat.Png else app.lumen.editor.data.ExportFormat.Jpeg
+                    app.lumen.editor.data.ImageIO.saveToGallery(context, bmp, "lumen_product_${id}_${System.currentTimeMillis()}", format, 95)
+                    saved++
+                } finally {
+                    bmp.recycle()
+                }
+            }
+            Strings.t(R.string.ta_cutout_product_saved, saved)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Strings.t(R.string.ta_cutout_product_failed)
+        } catch (e: OutOfMemoryError) {
+            Strings.t(R.string.ta_cutout_product_failed)
+        }
+    }
 
     /** "Thêm ảnh tách nền": cut the subject out of another picture, keep it in the library and insert it as a layer. */
     suspend fun addCutoutPicture(context: Context, vm: EditorViewModel, uri: Uri): String {

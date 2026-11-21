@@ -123,6 +123,8 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
     var stickerBusy by remember { mutableStateOf(false) }
+    var productOpen by remember { mutableStateOf(false) }
+    if (productOpen) ProductDialog(vm, onStatus = { status = it }, onDismiss = { productOpen = false })
     var addBusy by remember { mutableStateOf(false) }
     var group by rememberSaveable { mutableStateOf(CutoutGroup.Cut) }
     // System picker: no storage permission needed.
@@ -291,6 +293,7 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
                         },
                         enabled = !stickerBusy && !busy && !addBusy,
                     ) { Text(stringResource(R.string.ta_cutout_make_sticker)) }
+                    OutlinedButton(onClick = { productOpen = true }, enabled = !busy && vm.cutoutMask != null) { Text(stringResource(R.string.ta_cutout_product)) }
                     addPictureButton()
                     if (stickerBusy || addBusy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                 }
