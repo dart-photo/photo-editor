@@ -20,6 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -94,8 +96,20 @@ fun SettingsScreen(onClose: () -> Unit) {
     var installed by remember { mutableStateOf<Set<String>>(emptySet()) }
     var importing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<ModelPack?>(null) }
+    var deletingAll by remember { mutableStateOf(false) }
+    // Bytes of imported model files (bundled ones are not counted: they cannot be removed).
+    var importedBytes by remember { mutableStateOf(0L) }
     suspend fun refreshPacks() {
         installed = withContext(Dispatchers.IO) { ModelPacks.ALL.filter { app.modelStore.isInstalled(it) }.map { it.id }.toSet() }
+        importedBytes = withContext(Dispatchers.IO) {
+            ModelPacks.ALL.flatMap { it.files }.sumOf { app.modelStore.file(it.name)?.length() ?: 0L }
+        }
+    }
+    // Loaded sessions hold the old files; drop them so the next use asks for the pack again.
+    fun releaseModels() {
+        app.hairSegmenter.close()
+        app.poseDetector.close()
+        app.models.close()
     }
     LaunchedEffect(Unit) { refreshPacks() }
     // Works without the editor: the file is hashed and copied off the main thread, then the result is toasted.
@@ -171,6 +185,14 @@ fun SettingsScreen(onClose: () -> Unit) {
 
         Section(stringResource(R.string.pack_settings_title))
         Label(stringResource(R.string.pack_settings_note))
+        if (importedBytes > 0L) {
+            Label(stringResource(R.string.pack_imported_total, formatPackSize(importedBytes)))
+            OutlinedButton(
+                onClick = { deletingAll = true },
+                enabled = !importing,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text(stringResource(R.string.pack_delete_all)) }
+        }
         ModelPacks.ALL.forEach { pack ->
             val isIn = pack.id in installed
             Column(Modifier.fillMaxWidth()) {
@@ -208,6 +230,29 @@ fun SettingsScreen(onClose: () -> Unit) {
         Label(stringResource(R.string.home_settings_offline))
     }
 
+    if (deletingAll) {
+        AlertDialog(
+            onDismissRequest = { deletingAll = false },
+            title = { Text(stringResource(R.string.pack_delete_all_title)) },
+            text = { Text(stringResource(R.string.pack_delete_all_message, formatPackSize(importedBytes))) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deletingAll = false
+                        scope.launch {
+                            withContext(Dispatchers.IO) { ModelPacks.ALL.forEach { app.modelStore.delete(it) } }
+                            releaseModels()
+                            refreshPacks()
+                            Toast.makeText(context, Strings.t(R.string.pack_deleted_all), Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.pack_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deletingAll = false }) { Text(stringResource(R.string.core_cancel)) } },
+        )
+    }
+
     deleting?.let { pack ->
         AlertDialog(
             onDismissRequest = { deleting = null },
@@ -218,10 +263,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                     deleting = null
                     scope.launch {
                         withContext(Dispatchers.IO) { app.modelStore.delete(pack) }
-                        // Loaded sessions hold the old file; drop them so the next use asks for the pack again.
-                        app.hairSegmenter.close()
-                        app.poseDetector.close()
-                        app.models.close()
+                        releaseModels()
                         refreshPacks()
                         Toast.makeText(context, Strings.t(R.string.pack_deleted), Toast.LENGTH_SHORT).show()
                     }

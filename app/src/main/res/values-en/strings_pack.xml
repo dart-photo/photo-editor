@@ -32,4 +32,9 @@
     <string name="pack_delete_title">Delete the %1$s model?</string>
     <string name="pack_delete_message">Frees %1$s. You can import the file again at any time.</string>
     <string name="pack_deleted">Model deleted</string>
+    <string name="pack_imported_total">Imported models use %1$s.</string>
+    <string name="pack_delete_all">Delete all imported models</string>
+    <string name="pack_delete_all_title">Delete all imported models?</string>
+    <string name="pack_delete_all_message">Frees %1$s. Everything else keeps working. When you use a feature that needs a model again, the app shows its download link and lets you import the file (a file you downloaded is still in your Download folder unless you deleted it).</string>
+    <string name="pack_deleted_all">All imported models deleted</string>
 </resources>

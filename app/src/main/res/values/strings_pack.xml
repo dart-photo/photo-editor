@@ -32,4 +32,9 @@
     <string name="pack_delete_title">Xoá model %1$s?</string>
     <string name="pack_delete_message">Giải phóng %1$s. Có thể nhập lại file bất cứ lúc nào.</string>
     <string name="pack_deleted">Đã xoá model</string>
+    <string name="pack_imported_total">Model đã nhập đang chiếm %1$s.</string>
+    <string name="pack_delete_all">Xoá tất cả model đã nhập</string>
+    <string name="pack_delete_all_title">Xoá tất cả model đã nhập?</string>
+    <string name="pack_delete_all_message">Giải phóng %1$s. Các tính năng khác vẫn dùng bình thường. Khi dùng lại một tính năng cần model, ứng dụng sẽ hiện link tải và cho chọn file để nhập lại (file đã tải vẫn còn trong thư mục Download nếu bạn chưa xoá).</string>
+    <string name="pack_deleted_all">Đã xoá tất cả model đã nhập</string>
 </resources>
