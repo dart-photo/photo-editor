@@ -120,7 +120,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 - **Lưới:** 2–9 ảnh, khoảng 35 bố cục dạng cây chia ô cộng ô đa giác. Kéo để đổi cỡ ô, đổi chỗ ảnh, xoay / lật từng ô. Nút "Gợi ý" xếp bố cục theo tỉ lệ các ảnh. Lưu được mẫu bố cục của bạn.
 - **Ghép dài:** nối dọc / nối ngang, kiểu phụ đề phim. **Tự cắt phần trùng (ảnh chụp màn hình):** bỏ thanh trạng thái / điều hướng giống nhau ở mọi ảnh và đoạn lặp giữa hai ảnh liền nhau (so khớp hàng), nối thành một ảnh dài liền mạch.
 - **Tự do:** ảnh nghiêng, viền trắng, bóng đổ.
-- **Meme:** 7 mẫu chế meme (chữ trên – dưới, chú thích nền trắng, khung đen + tiêu đề, hai lựa chọn, kỳ vọng – thực tế, bốn ô phản ứng, hai nút khó chọn); chạm vào chữ để sửa nội dung, cỡ, màu, viền; chữ tự co cho vừa ô.
+- **Meme:** 14 mẫu chế meme (chữ trên – dưới, chú thích nền trắng, "Không ai: / Tôi:", khung đen + tiêu đề, hai lựa chọn, bốn cấp độ, kỳ vọng – thực tế, đối đầu VS, gắn nhãn, bài đăng mạng xã hội, truyện 3 khung, bốn ô phản ứng, bảng tính cách 3×3, hai nút khó chọn); chạm vào chữ để sửa nội dung, cỡ, màu, viền; chữ tự co cho vừa ô.
 - **Poster:** 10 mẫu poster tự thiết kế (du lịch, sinh nhật, giảm giá, trích dẫn, đám cưới, kỷ niệm, sự kiện, tối giản, món ăn, bìa tạp chí) gồm ô ảnh (chữ nhật, bo góc, tròn, vòm), chữ và hình trang trí; chạm vào chữ để sửa, thay ảnh ở thẻ Ảnh; "Lưu thành mẫu của tôi" giữ cả chữ đã sửa.
 
 ### Trình chiếu
@@ -202,7 +202,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 1159 unit test pass; `lintDebug` không có lỗi.
+- 1167 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 

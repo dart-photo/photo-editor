@@ -678,7 +678,9 @@ private fun MyTemplates(state: CollageState, vm: CollageViewModel) {
 private val MEME_LABELS = mapOf(
     "meme_classic" to R.string.meme_tpl_classic, "meme_caption" to R.string.meme_tpl_caption, "meme_poster" to R.string.meme_tpl_poster,
     "meme_choice" to R.string.meme_tpl_choice, "meme_compare" to R.string.meme_tpl_compare, "meme_four" to R.string.meme_tpl_four,
-    "meme_buttons" to R.string.meme_tpl_buttons,
+    "meme_buttons" to R.string.meme_tpl_buttons, "meme_levels" to R.string.meme_tpl_levels, "meme_labels" to R.string.meme_tpl_labels,
+    "meme_post" to R.string.meme_tpl_post, "meme_vs" to R.string.meme_tpl_vs, "meme_strip" to R.string.meme_tpl_strip,
+    "meme_nobody" to R.string.meme_tpl_nobody, "meme_chart" to R.string.meme_tpl_chart,
 )
 
 /** Caption colours offered besides the template's own ("Mặc định"). */
@@ -720,14 +722,16 @@ private fun DrawScope.drawMemeThumb(layout: MemeLayout, photoFill: Color) {
     val h = size.height
     val side = size.minDimension
     drawRect(Color(layout.background))
-    layout.shapes.forEach { shape ->
+    fun shape(shape: app.lumen.editor.collage.MemeShape) {
         val tl = Offset(shape.rect.left * w, shape.rect.top * h)
         val sz = androidx.compose.ui.geometry.Size(shape.rect.width * w, shape.rect.height * h)
         val corner = CornerRadius(shape.corner * side)
         if (shape.fill != 0L) drawRoundRect(Color(shape.fill), tl, sz, corner)
         if (shape.stroke != 0L) drawRoundRect(Color(shape.stroke), tl, sz, corner, style = Stroke(maxOf(1f, shape.strokeWidth * side)))
     }
+    layout.shapes.filterNot { it.onTop }.forEach(::shape)
     layout.photos.forEach { r -> drawRect(photoFill, Offset(r.left * w, r.top * h), androidx.compose.ui.geometry.Size(r.width * w, r.height * h)) }
+    layout.shapes.filter { it.onTop }.forEach(::shape)
     layout.boxes.forEach { box ->
         val r = box.rect
         val barH = minOf(r.height * h * 0.45f, side * 0.09f)

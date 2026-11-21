@@ -411,6 +411,16 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
             "meme_compare" to listOf(R.string.meme_def_expect, R.string.meme_def_reality),
             "meme_four" to listOf(R.string.meme_def_four_1, R.string.meme_def_four_2, R.string.meme_def_four_3, R.string.meme_def_four_4),
             "meme_buttons" to listOf(R.string.meme_def_button_1, R.string.meme_def_button_2),
+            "meme_levels" to listOf(R.string.meme_def_levels_1, R.string.meme_def_levels_2, R.string.meme_def_levels_3, R.string.meme_def_levels_4),
+            "meme_labels" to listOf(R.string.meme_def_label_1, R.string.meme_def_label_2, R.string.meme_def_label_3),
+            "meme_post" to listOf(R.string.meme_def_post_name, R.string.meme_def_post_handle, R.string.meme_def_post_body),
+            "meme_vs" to listOf(R.string.meme_def_vs_1, R.string.meme_def_vs_2, R.string.meme_def_vs_badge),
+            "meme_strip" to listOf(R.string.meme_def_strip_1, R.string.meme_def_strip_2, R.string.meme_def_strip_3),
+            "meme_nobody" to listOf(R.string.meme_def_nobody_1, R.string.meme_def_nobody_2),
+            "meme_chart" to listOf(
+                R.string.meme_def_chart_1, R.string.meme_def_chart_2, R.string.meme_def_chart_3, R.string.meme_def_chart_4, R.string.meme_def_chart_5,
+                R.string.meme_def_chart_6, R.string.meme_def_chart_7, R.string.meme_def_chart_8, R.string.meme_def_chart_9,
+            ),
         )
     }
 }

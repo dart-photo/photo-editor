@@ -80,6 +80,11 @@ class EditorViewModel(
     var canRedo by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
 
+    /** Hides the current message (closed by the user, timed out, or another tool opened). */
+    fun clearError() {
+        error = null
+    }
+
     /** Refined cutout mask (MaskRefine.compose of the stored AI mask) for the renderer and overlay; null until the model has run. */
     var cutoutMask by mutableStateOf<Mask?>(null); private set
     var cutoutBusy by mutableStateOf(false); private set

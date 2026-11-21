@@ -225,6 +225,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     }
     // Leaving a tool drops its pending screen state (found text lines, tattoo strokes).
     LaunchedEffect(tool) {
+        // A message belongs to the tool that raised it; it must not follow the user to other tools.
+        vm.clearError()
         if (tool != Tool.Text) { textEditing = false; vm.clearTextLines() }
         if (tool != Tool.Body) { bodyTattoo = false; tattooStrokes = emptyList() }
     }
@@ -425,7 +427,6 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 }
             }
             if (preview == null || busy) CircularProgressIndicator()
-            vm.error?.let { Text(it, color = MaterialTheme.colorScheme.onSurface) }
         }
 
         when (tool) {
@@ -495,6 +496,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 )
             }
         }
+        // Messages sit below the menu, never over the photo (they hid the face being edited).
+        vm.error?.let { EditorNotice(it, onDismiss = vm::clearError) }
     }
     }
 
@@ -518,6 +521,36 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         ExportDialog(EXPORT_SIZES, ExportOptions(settings.exportFormat, settings.exportQuality, settings.editorExportSize), onDismiss = { askExport = false }, allowUpscale = true, customAspect = aspect) { options ->
             askExport = false
             export(options)
+        }
+    }
+}
+
+/** How long an editor message stays before it goes away by itself. */
+internal const val EDITOR_NOTICE_MS = 8_000L
+
+/** A message under the editor's menu: closes with ✕, on a tool change, or after [EDITOR_NOTICE_MS]. */
+@Composable
+private fun EditorNotice(text: String, onDismiss: () -> Unit) {
+    LaunchedEffect(text) {
+        kotlinx.coroutines.delay(EDITOR_NOTICE_MS)
+        onDismiss()
+    }
+    androidx.compose.material3.Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+    ) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(start = 14.dp)) {
+            Text(
+                text,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+            )
+            val closeLabel = stringResource(R.string.core_close)
+            androidx.compose.material3.IconButton(onClick = onDismiss, modifier = Modifier.semantics { contentDescription = closeLabel }) {
+                Text("✕", color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
         }
     }
 }

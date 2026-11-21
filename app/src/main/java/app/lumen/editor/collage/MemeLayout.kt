@@ -31,8 +31,18 @@ data class MemeStyle(
 
 data class MemeBox(val rect: MemeRect, val style: MemeStyle)
 
-/** Filled (and optionally stroked) rectangle drawn under photos and captions; widths and corners are fractions of the shorter side. */
-data class MemeShape(val rect: MemeRect, val fill: Long, val stroke: Long = 0L, val strokeWidth: Float = 0f, val corner: Float = 0f)
+/**
+ * Filled (and optionally stroked) rectangle; widths and corners are fractions of the shorter side. Drawn under the photos,
+ * or over them (still under the captions) when [onTop], e.g. a badge that straddles two photos.
+ */
+data class MemeShape(
+    val rect: MemeRect,
+    val fill: Long,
+    val stroke: Long = 0L,
+    val strokeWidth: Float = 0f,
+    val corner: Float = 0f,
+    val onTop: Boolean = false,
+)
 
 data class MemeLayout(val background: Long, val photos: List<MemeRect>, val boxes: List<MemeBox>, val shapes: List<MemeShape> = emptyList())
 
@@ -41,7 +51,10 @@ data class MemeResolved(val color: Long, val outline: Boolean, val maxSize: Floa
 
 /** Generic meme templates: photo cells, caption boxes and shapes, computed from the canvas aspect only so preview and export match. */
 object MemeLayouts {
-    val IDS = listOf("meme_classic", "meme_caption", "meme_poster", "meme_choice", "meme_compare", "meme_four", "meme_buttons")
+    val IDS = listOf(
+        "meme_classic", "meme_caption", "meme_nobody", "meme_poster", "meme_choice", "meme_levels", "meme_compare", "meme_vs",
+        "meme_labels", "meme_post", "meme_strip", "meme_four", "meme_chart", "meme_buttons",
+    )
 
     private const val WHITE = 0xFFFFFFFF
     private const val BLACK = 0xFF000000
@@ -124,6 +137,112 @@ object MemeLayouts {
                     boxes = buttons.map { b -> MemeBox(MemeRect(b.left + fx(0.025f), b.top + fy(0.025f), b.right - fx(0.025f), b.bottom - fy(0.025f)), MemeStyle(WHITE, false, false, true, MemeAlign.Center, 0.06f)) },
                     shapes = shadows + buttons.map { b -> MemeShape(b, 0xFFE53935, stroke = WHITE, strokeWidth = 0.004f, corner = 0.03f) },
                 )
+            }
+            // "Nobody: / Me:": two short left-aligned lines on a white band above the photo.
+            "meme_nobody" -> {
+                val band = fy(0.32f).coerceIn(0.16f, 0.42f)
+                val mid = band / 2f
+                val style = MemeStyle(BLACK, false, false, false, MemeAlign.Left, 0.065f)
+                MemeLayout(
+                    WHITE,
+                    photos = listOf(MemeRect(0f, band, 1f, 1f)),
+                    boxes = listOf(
+                        MemeBox(MemeRect(fx(0.05f), fy(0.03f), 1f - fx(0.05f), mid), style),
+                        MemeBox(MemeRect(fx(0.05f), mid, 1f - fx(0.05f), band - fy(0.03f)), style),
+                    ),
+                )
+            }
+            // Escalation ("expanding brain"): four rows, caption on the left, photo on the right, separated by lines.
+            "meme_levels" -> {
+                val g = fy(GAP)
+                val hx = fx(GAP) / 2f
+                val h = (1f - 3f * g) / 4f
+                val rows = (0 until 4).map { i -> MemeRect(0f, i * (h + g), 1f, i * (h + g) + h) }
+                MemeLayout(
+                    WHITE,
+                    photos = rows.map { MemeRect(0.5f + hx, it.top, 1f, it.bottom) },
+                    boxes = rows.map { r ->
+                        MemeBox(MemeRect(fx(0.04f), r.top + fy(0.015f), 0.5f - hx - fx(0.04f), r.bottom - fy(0.015f)), MemeStyle(BLACK, false, false, true, MemeAlign.Center, 0.06f))
+                    },
+                    shapes = (0 until 3).map { i -> MemeShape(MemeRect(0f, rows[i].bottom, 1f, rows[i + 1].top), BLACK) } +
+                        MemeShape(MemeRect(0.5f - hx, 0f, 0.5f + hx, 1f), BLACK),
+                )
+            }
+            // Versus: two photos side by side, a name under each and a round VS badge between them.
+            "meme_vs" -> {
+                val hx = fx(GAP) / 2f
+                val split = 0.82f
+                val photos = listOf(MemeRect(0f, 0f, 0.5f - hx, split), MemeRect(0.5f + hx, 0f, 1f, split))
+                val r = 0.11f
+                val badge = MemeRect(0.5f - fx(r), split / 2f - fy(r), 0.5f + fx(r), split / 2f + fy(r))
+                MemeLayout(
+                    BLACK,
+                    photos = photos,
+                    boxes = photos.map { p -> MemeBox(MemeRect(p.left + fx(0.02f), split + fy(0.015f), p.right - fx(0.02f), 1f - fy(0.015f)), impact(0.07f, 0.5f)) } +
+                        MemeBox(MemeRect(badge.left + fx(0.02f), badge.top + fy(0.03f), badge.right - fx(0.02f), badge.bottom - fy(0.03f)), impact(0.09f, 0.5f)),
+                    shapes = listOf(MemeShape(badge, 0xFFE53935, stroke = WHITE, strokeWidth = 0.006f, corner = r, onTop = true)),
+                )
+            }
+            // Labels ("distracted boyfriend" style): one photo, three captions to drag onto the people or things in it.
+            "meme_labels" -> MemeLayout(
+                BLACK,
+                photos = listOf(MemeRect(0f, 0f, 1f, 1f)),
+                boxes = listOf(
+                    MemeRect(fx(PAD), 0.55f, 0.33f, 0.75f),
+                    MemeRect(0.35f, 0.15f, 0.65f, 0.33f),
+                    MemeRect(0.67f, 0.5f, 1f - fx(PAD), 0.7f),
+                ).map { MemeBox(it, impact(0.07f, 0.5f)) },
+            )
+            // Social post: round avatar, name, handle and post text above the photo.
+            "meme_post" -> {
+                val m = 0.05f
+                val s = 0.11f
+                val avatar = MemeRect(fx(m), fy(m), fx(m) + fx(s), fy(m) + fy(s))
+                val textLeft = avatar.right + fx(0.03f)
+                val bodyTop = avatar.bottom + fy(0.03f)
+                val bodyBottom = bodyTop + fy(0.2f)
+                MemeLayout(
+                    WHITE,
+                    photos = listOf(MemeRect(fx(m), bodyBottom + fy(0.02f), 1f - fx(m), 1f - fy(m))),
+                    boxes = listOf(
+                        MemeBox(MemeRect(textLeft, avatar.top, 1f - fx(m), avatar.centerY), MemeStyle(BLACK, false, false, true, MemeAlign.Left, 0.045f)),
+                        MemeBox(MemeRect(textLeft, avatar.centerY, 1f - fx(m), avatar.bottom), MemeStyle(0xFF657786, false, false, false, MemeAlign.Left, 0.035f)),
+                        MemeBox(MemeRect(fx(m), bodyTop, 1f - fx(m), bodyBottom), MemeStyle(BLACK, false, false, false, MemeAlign.Left, 0.055f, vAlign = 0f)),
+                    ),
+                    shapes = listOf(MemeShape(avatar, 0xFFB0BEC5, corner = s / 2f)),
+                )
+            }
+            // Three-panel comic strip: left to right on wide canvases, top to bottom on tall ones; a caption bar above each photo.
+            "meme_strip" -> {
+                val panels = if (a >= 1f) {
+                    val g = fx(GAP)
+                    val w = (1f - 2f * g) / 3f
+                    (0 until 3).map { i -> MemeRect(i * (w + g), 0f, i * (w + g) + w, 1f) }
+                } else {
+                    val g = fy(GAP)
+                    val h = (1f - 2f * g) / 3f
+                    (0 until 3).map { i -> MemeRect(0f, i * (h + g), 1f, i * (h + g) + h) }
+                }
+                val bars = panels.map { p -> MemeRect(p.left, p.top, p.right, p.top + p.height * if (a >= 1f) 0.16f else 0.24f) }
+                MemeLayout(
+                    BLACK,
+                    photos = panels.zip(bars) { p, b -> MemeRect(p.left, b.bottom, p.right, p.bottom) },
+                    boxes = bars.map { b -> MemeBox(MemeRect(b.left + fx(0.02f), b.top + fy(0.01f), b.right - fx(0.02f), b.bottom - fy(0.01f)), MemeStyle(BLACK, false, false, true, MemeAlign.Center, 0.05f)) },
+                    shapes = bars.map { MemeShape(it, WHITE) },
+                )
+            }
+            // Alignment chart: 3 × 3 grid, a label at the bottom of each cell.
+            "meme_chart" -> {
+                val gx = fx(GAP)
+                val gy = fy(GAP)
+                val w = (1f - 2f * gx) / 3f
+                val h = (1f - 2f * gy) / 3f
+                val photos = (0 until 9).map { i ->
+                    val c = i % 3
+                    val r = i / 3
+                    MemeRect(c * (w + gx), r * (h + gy), c * (w + gx) + w, r * (h + gy) + h)
+                }
+                MemeLayout(BLACK, photos, photos.map { p -> MemeBox(MemeRect(p.left + fx(0.01f), p.bottom - p.height * 0.3f, p.right - fx(0.01f), p.bottom - fy(0.01f)), impact(0.04f, 1f)) })
             }
             else -> MemeLayout(
                 BLACK,

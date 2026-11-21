@@ -211,4 +211,5 @@
     <string name="core_retouch_under_restore">Undo AI face first, retouch, then run AI face again</string>
     <string name="core_err_flash_unavailable">AI flash is not available right now</string>
     <string name="core_err_flash_failed">AI flash failed: %1$s</string>
+    <string name="core_close">Close message</string>
 </resources>

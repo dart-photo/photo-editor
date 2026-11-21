@@ -320,7 +320,7 @@ object CollageRenderer {
         canvas.drawColor(layout.background.toInt())
         // Fresh paints: export runs on a background thread while the preview may be drawing.
         val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (shape in layout.shapes) {
+        fun drawShape(shape: app.lumen.editor.collage.MemeShape) {
             val r = px(shape.rect, width, height)
             val corner = shape.corner * side
             if (shape.fill != 0L) {
@@ -335,6 +335,7 @@ object CollageRenderer {
                 canvas.drawRoundRect(r, corner, corner, shapePaint)
             }
         }
+        layout.shapes.filterNot { it.onTop }.forEach(::drawShape)
         for ((slot, rect) in memeCells(state, width, height)) {
             if (rect.width() <= 0f || rect.height() <= 0f) continue
             val bitmap = bitmaps.getOrNull(slot)
@@ -353,6 +354,7 @@ object CollageRenderer {
                 canvas.drawRect(rect, selectPaint)
             }
         }
+        layout.shapes.filter { it.onTop }.forEach(::drawShape)
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
         layout.boxes.forEachIndexed { i, box ->
             drawCaption(canvas, textPaint, px(box.rect, width, height), state.memeCaptions.getOrNull(i) ?: MemeCaption(), box.style, side)
