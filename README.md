@@ -1,6 +1,6 @@
 # Lumen
 
-App chỉnh ảnh, làm đẹp chân dung và ghép ảnh cho Android. Phiên bản **0.1.1** (versionCode 2).
+App chỉnh ảnh, làm đẹp chân dung và ghép ảnh cho Android. Phiên bản **0.2.0** (versionCode 3).
 
 - **Xử lý ngay trên máy:** ảnh vào qua Photo Picker của hệ thống, ra qua MediaStore, không gửi đi đâu.
 - **Quyền mạng:** app chỉ xin quyền `INTERNET`, và chỉ dùng để tải gói model AI khi bạn cần (link cố định, kiểm SHA-256 trước khi cài). Không quảng cáo, không thu thập dữ liệu, không giới hạn hay trả phí.
