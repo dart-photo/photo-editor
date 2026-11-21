@@ -3,7 +3,9 @@ package app.lumen.editor.engine
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import app.lumen.editor.engine.ai.Mask
 
 class RemovalMathTest {
     private fun hole(w: Int, h: Int, vararg xy: Pair<Int, Int>): ByteArray =
@@ -63,5 +65,57 @@ class RemovalMathTest {
         val argb = IntArray(w * h) { 0xFF000000.toInt() or (it shl 16) or (it shl 8) or it }
         val crop = RemovalMath.fromNchwCrop(RemovalMath.toNchw(argb, w, h), w, h, intArrayOf(1, 1, 3, 3))
         assertArrayEquals(intArrayOf(argb[5], argb[6], argb[9], argb[10]), crop)
+    }
+
+    @Test fun holeFromMaskScalesToPhoto() {
+        // 4×2 mask, right half selected; photo 8×4 → right half of every row is 255
+        val m = Mask(4, 2, byteArrayOf(0, 0, -1, -1, 0, 0, -1, -1))
+        val hole = RemovalMath.holeFromMask(m, 8, 4)
+        assertEquals(32, hole.size)
+        for (y in 0 until 4) for (x in 0 until 8) assertEquals("($x,$y)", if (x >= 4) -1 else 0, hole[y * 8 + x].toInt())
+    }
+
+    @Test fun holeFromMaskThreshold() {
+        val m = Mask(1, 1, byteArrayOf(100))
+        assertEquals(0, RemovalMath.holeFromMask(m, 2, 2)[0].toInt())
+        assertEquals(-1, RemovalMath.holeFromMask(m, 2, 2, threshold = 100)[0].toInt())
+    }
+
+    @Test fun unionMasksTakesMax() {
+        val u = RemovalMath.unionMasks(Mask(2, 1, byteArrayOf(-1, 0)), Mask(2, 1, byteArrayOf(0, 50)))
+        assertArrayEquals(byteArrayOf(-1, 50), u.alpha)
+    }
+
+    @Test(expected = IllegalArgumentException::class) fun unionMasksRejectsSizeMismatch() {
+        RemovalMath.unionMasks(Mask(2, 1, ByteArray(2)), Mask(1, 2, ByteArray(2)))
+    }
+
+    @Test fun bystandersNeedASmallerFace() {
+        assertTrue(RemovalMath.bystanderPrompts(emptyList()).isEmpty())
+        assertTrue(RemovalMath.bystanderPrompts(listOf(SynthFaces.face())).isEmpty())
+        // two equal faces: nobody is a bystander
+        assertTrue(RemovalMath.bystanderPrompts(listOf(SynthFaces.face(0.3f), SynthFaces.face(0.7f))).isEmpty())
+    }
+
+    @Test fun bystanderPromptsPointAtFaceAndBody() {
+        val main = SynthFaces.face(0.3f, 0.4f, scale = 1f)
+        val small = SynthFaces.face(0.8f, 0.3f, scale = 0.4f)
+        val p = RemovalMath.bystanderPrompts(listOf(main, small))
+        assertEquals(1, p.size)
+        val q = p[0]
+        assertEquals(6, q.size)
+        assertEquals((small.left + small.right) / 2, q[0], 1e-4f)
+        assertEquals((small.top + small.bottom) / 2, q[1], 1e-4f)
+        assertEquals(1f, q[2], 0f)
+        // body point: same x, 1.5 face heights below the chin, kept inside the photo
+        assertEquals(q[0], q[3], 1e-4f)
+        assertEquals(minOf(small.bottom + 1.5f * (small.bottom - small.top), 0.99f), q[4], 1e-4f)
+        assertEquals(1f, q[5], 0f)
+    }
+
+    @Test fun bystanderBodyPointStaysInsidePhoto() {
+        val main = SynthFaces.face(0.3f, 0.5f)
+        val low = SynthFaces.face(0.8f, 0.8f, scale = 0.3f)
+        assertEquals(0.99f, RemovalMath.bystanderPrompts(listOf(main, low))[0][4], 0f)
     }
 }

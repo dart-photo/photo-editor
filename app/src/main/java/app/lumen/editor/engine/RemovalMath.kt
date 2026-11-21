@@ -1,5 +1,7 @@
 package app.lumen.editor.engine
 
+import app.lumen.editor.engine.ai.Face
+import app.lumen.editor.engine.ai.Mask
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -80,5 +82,44 @@ object RemovalMath {
             out[y * cw + x] = (0xFF shl 24) or ((rgb[i].toInt() and 255) shl 16) or ((rgb[n + i].toInt() and 255) shl 8) or (rgb[2 * n + i].toInt() and 255)
         }
         return out
+    }
+
+    /**
+     * A [w] × [h] hole (255 = remove) from a selection [mask] laid out like the source at any size: nearest sample at the
+     * same uv, set where the mask is ≥ [threshold] (0..255).
+     */
+    fun holeFromMask(mask: Mask, w: Int, h: Int, threshold: Int = 128): ByteArray {
+        val out = ByteArray(w * h)
+        for (y in 0 until h) {
+            val my = ((y + 0.5f) * mask.height / h).toInt().coerceIn(0, mask.height - 1)
+            for (x in 0 until w) {
+                val mx = ((x + 0.5f) * mask.width / w).toInt().coerceIn(0, mask.width - 1)
+                if ((mask.alpha[my * mask.width + mx].toInt() and 255) >= threshold) out[y * w + x] = 255.toByte()
+            }
+        }
+        return out
+    }
+
+    /** Per-pixel max of two selections of the same photo (SAM masks of one photo always share a size). */
+    fun unionMasks(a: Mask, b: Mask): Mask {
+        require(a.width == b.width && a.height == b.height) { "masks must have the same size" }
+        val out = ByteArray(a.alpha.size) { i -> max(a.alpha[i].toInt() and 255, b.alpha[i].toInt() and 255).toByte() }
+        return Mask(a.width, a.height, out)
+    }
+
+    /**
+     * SAM prompts for people who are not the main subject: every face smaller than [mainShare] × the largest face's area.
+     * Each prompt is (face centre, keep) + (body point 1.5 face heights below the chin, keep), so SAM picks the whole person
+     * rather than only the face; the body point stays inside the photo.
+     */
+    fun bystanderPrompts(faces: List<Face>, mainShare: Float = 0.5f): List<List<Float>> {
+        fun area(f: Face) = (f.right - f.left) * (f.bottom - f.top)
+        val main = faces.maxOfOrNull(::area) ?: return emptyList()
+        return faces.filter { area(it) < mainShare * main }.map { f ->
+            val cx = (f.left + f.right) / 2
+            val cy = (f.top + f.bottom) / 2
+            val body = min(f.bottom + 1.5f * (f.bottom - f.top), 0.99f)
+            listOf(cx, cy, 1f, cx, body, 1f)
+        }
     }
 }
