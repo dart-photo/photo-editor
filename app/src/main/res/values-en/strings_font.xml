@@ -14,4 +14,7 @@
     <string name="pasted_move_hint">Drag to move, pinch to resize, twist with two fingers to turn. With several pictures, tap the one to adjust.</string>
     <string name="pasted_erase_hint">Paint over the parts of the pasted picture to remove. Undo brings them back.</string>
     <string name="pasted_brush">Brush size</string>
+    <string name="stack_raise">Bring up</string>
+    <string name="stack_lower">Send down</string>
+    <string name="stack_position">Layer %1$d of %2$d (1 = top)</string>
 </resources>

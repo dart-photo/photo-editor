@@ -63,6 +63,16 @@ object FreeLayout {
         return null
     }
 
+    /** One step up the stack (drawn later); returns the list and the photo's new index. The top photo stays. */
+    fun raise(images: List<CellImage>, index: Int): Pair<List<CellImage>, Int> =
+        if (index !in images.indices || index == images.lastIndex) images to index
+        else images.toMutableList().also { java.util.Collections.swap(it, index, index + 1) } to index + 1
+
+    /** One step down the stack; the bottom photo stays. */
+    fun lower(images: List<CellImage>, index: Int): Pair<List<CellImage>, Int> =
+        if (index !in images.indices || index == 0) images to index
+        else images.toMutableList().also { java.util.Collections.swap(it, index, index - 1) } to index - 1
+
     fun bringToFront(images: List<CellImage>, index: Int): List<CellImage> {
         if (index !in images.indices) return images
         return images.filterIndexed { i, _ -> i != index } + images[index]

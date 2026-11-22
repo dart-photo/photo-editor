@@ -139,6 +139,18 @@ object LayerMath {
         return null
     }
 
+    /** (position from the top, count): the last layer is drawn last, so it is 1; null when [id] is not there. */
+    fun stackPosition(layers: List<Layer>, id: String): Pair<Int, Int>? {
+        val i = layers.indexOfFirst { it.id == id }
+        return if (i < 0) null else (layers.size - i) to layers.size
+    }
+
+    /** One step up the stack ("Nổi lên"); the top layer stays. */
+    fun raise(layers: List<Layer>, id: String): List<Layer> = layers.indexOfFirst { it.id == id }.let { i -> if (i < 0) layers else reorder(layers, id, i + 1) }
+
+    /** One step down the stack ("Chìm xuống"); the bottom layer stays. */
+    fun lower(layers: List<Layer>, id: String): List<Layer> = layers.indexOfFirst { it.id == id }.let { i -> if (i <= 0) layers else reorder(layers, id, i - 1) }
+
     fun reorder(layers: List<Layer>, id: String, toIndex: Int): List<Layer> {
         val item = layers.firstOrNull { it.id == id } ?: return layers
         val rest = layers.filter { it.id != id }

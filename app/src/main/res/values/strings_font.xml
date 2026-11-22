@@ -14,4 +14,7 @@
     <string name="pasted_move_hint">Kéo ảnh để dời, chụm hai ngón để phóng to / thu nhỏ, xoay hai ngón để xoay. Có nhiều ảnh thì chạm vào ảnh muốn chỉnh.</string>
     <string name="pasted_erase_hint">Tô lên phần muốn xoá của ảnh đã thêm. Hoàn tác để lấy lại.</string>
     <string name="pasted_brush">Cỡ cọ</string>
+    <string name="stack_raise">Nổi lên</string>
+    <string name="stack_lower">Chìm xuống</string>
+    <string name="stack_position">Lớp %1$d/%2$d (1 = trên cùng)</string>
 </resources>

@@ -105,6 +105,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - **Bố cục chữ:** 12 mẫu phối nhiều lớp chữ (Bìa tạp chí, Chào hè, Giảm giá, Trích dẫn, Sinh nhật, Du lịch, Tối giản, Neon, Cảm ơn, Món ngon, Dễ thương, Tin nóng); thêm một chạm, mỗi dòng vẫn là lớp chữ sửa được.
   - Layer ảnh, hình khối, 12 sticker vector và sticker của bạn.
   - 7 chế độ hoà trộn, mask cho layer, watermark lặp.
+  - **Nổi lên / Chìm xuống:** chọn một lớp là thấy ngay hai nút và vị trí "Lớp 2/5 (1 = trên cùng)"; cũng có trong Tách nền → Ảnh đã thêm và trong Ghép ảnh tự do (chạm để chọn ảnh, không còn tự đưa lên trên).
   - **Sau chủ thể:** chữ / ảnh / hình khối nằm sau người (tự tách nền nếu chưa có).
   - **Viền sticker:** viền theo đường bao trong suốt của layer ảnh, chỉnh độ rộng và màu.
   - **Bong bóng thoại:** 6 dáng khung (bo tròn, bầu dục, vuông, mây, hét, suy nghĩ) có đuôi chỉnh được, và mũi tên chú thích; chữ cong theo cung; phát sáng quanh chữ.
@@ -203,7 +204,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 1189 unit test pass; `lintDebug` không có lỗi.
+- 1191 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 

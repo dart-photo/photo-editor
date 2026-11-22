@@ -178,7 +178,7 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
         Modifier.height(270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (pasted != null) PastedPictureBar(state, pasted)
+        if (pasted != null) PastedPictureBar(state, pasted, vm)
         if (pasted?.mode != null) return@Column
         if (!hasMask) {
             Row(
@@ -381,7 +381,7 @@ class PastedPictures(
  * Tẩy = erase parts of it with a brush; Xong = back to cutting this photo. Undo covers both.
  */
 @Composable
-private fun PastedPictureBar(state: EditState, p: PastedPictures) {
+private fun PastedPictureBar(state: EditState, p: PastedPictures, vm: EditorViewModel) {
     val pictures = state.layers.filterIsInstance<app.lumen.editor.model.ImageLayer>()
     if (pictures.isEmpty()) {
         if (p.mode != null) LaunchedEffect(Unit) { p.onMode(null) }
@@ -401,6 +401,15 @@ private fun PastedPictureBar(state: EditState, p: PastedPictures) {
         FilterChip(selected = p.mode == "move", onClick = { enter("move") }, label = { Text(stringResource(R.string.pasted_move)) })
         FilterChip(selected = p.mode == "erase", onClick = { enter("erase") }, label = { Text(stringResource(R.string.pasted_erase)) })
         if (p.mode != null) FilterChip(selected = false, onClick = { p.onMode(null) }, label = { Text(stringResource(R.string.pasted_done)) })
+    }
+    // Up / down among all layers (text, stickers, other pictures) for the picture being adjusted.
+    val sel = p.selected
+    if (p.mode != null && sel != null) app.lumen.editor.engine.LayerMath.stackPosition(state.layers, sel)?.let { pos ->
+        app.lumen.editor.ui.common.StackOrderRow(
+            pos,
+            onRaise = { vm.applyStep { s -> s.copy(layers = app.lumen.editor.engine.LayerMath.raise(s.layers, sel)) } },
+            onLower = { vm.applyStep { s -> s.copy(layers = app.lumen.editor.engine.LayerMath.lower(s.layers, sel)) } },
+        )
     }
     when (p.mode) {
         "move" -> Text(stringResource(R.string.pasted_move_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))

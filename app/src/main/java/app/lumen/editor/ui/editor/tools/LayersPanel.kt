@@ -296,6 +296,14 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
             }
         }
 
+        // Stack order first, so it is visible without scrolling past the layer's own controls.
+        if (layer != null) LayerMath.stackPosition(state.layers, layer.id)?.let { pos ->
+            app.lumen.editor.ui.common.StackOrderRow(
+                pos,
+                onRaise = { vm.applyStep { s -> s.copy(layers = LayerMath.raise(s.layers, layer.id)) } },
+                onLower = { vm.applyStep { s -> s.copy(layers = LayerMath.lower(s.layers, layer.id)) } },
+            )
+        }
         when (layer) {
             null -> Text(
                 if (state.layers.isEmpty()) stringResource(R.string.tb_layers_empty) else stringResource(R.string.tb_layers_tap_to_edit),
@@ -393,10 +401,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
         }
 
         if (layer != null) {
-            val index = state.layers.indexOfFirst { it.id == layer.id }
             Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.applyStep { s -> s.copy(layers = LayerMath.reorder(s.layers, layer.id, index + 1)) } }) { Text(stringResource(R.string.tb_layers_forward)) }
-                OutlinedButton(onClick = { vm.applyStep { s -> s.copy(layers = LayerMath.reorder(s.layers, layer.id, index - 1)) } }) { Text(stringResource(R.string.tb_layers_backward)) }
                 OutlinedButton(onClick = {
                     val id = UUID.randomUUID().toString()
                     val copy = LayerMath.move(

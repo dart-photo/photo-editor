@@ -224,6 +224,14 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
 
         if (state != null) {
             if (state.mode == CollageMode.Grid) HintBanner("collage-divider", stringResource(R.string.collage_hint_divider), Modifier.padding(horizontal = 16.dp))
+            if (state.mode == CollageMode.Free) vm.selected?.takeIf { it in state.images.indices }?.let { i ->
+                app.lumen.editor.ui.common.StackOrderRow(
+                    (state.images.size - i) to state.images.size,
+                    onRaise = { vm.raiseFree(i) },
+                    onLower = { vm.lowerFree(i) },
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 when (activeTool) {
                     CollageTool.Layout -> Column(Modifier.heightIn(max = 270.dp).verticalScroll(rememberScrollState())) {
@@ -406,11 +414,11 @@ private fun CollageCanvas(state: CollageState, vm: CollageViewModel, dragTarget:
                 val s = current
                 val grid = s.mode == CollageMode.Grid
                 if (s.mode == CollageMode.Free) {
-                    // Tap raises a photo to the top; one finger drags it, two fingers scale and turn it.
+                    // Tap selects a photo (its stack place stays; "Nổi lên / Chìm xuống" change it); one finger drags it, two fingers scale and turn it.
                     val aspects = s.images.indices.map { CollageRenderer.aspectOf(s, vm.bitmaps, it) }
                     val hit = FreeLayout.hitTest(s.images, aspects, down.position.x / w, down.position.y / h, w / h)
                     if (hit == null) { vm.selected = null; return@awaitEachGesture }
-                    val index = vm.bringToFront(hit)
+                    val index = hit
                     vm.selected = index
                     var moved = false
                     while (true) {

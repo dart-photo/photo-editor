@@ -218,13 +218,22 @@ class CollageViewModel(private val store: DraftStore, private val draftId: Strin
     /** Free mode: scatter the photos again from a clean grid. */
     fun rearrangeFree() = applyStep { it.copy(images = FreeLayout.arrange(it.images, it.aspect)) }
 
-    /** Free mode: raise a photo to the top; photos and previews stay index-aligned. Returns its new index. */
-    fun bringToFront(index: Int): Int {
-        val s = state ?: return index
-        if (index !in s.images.indices || index == s.images.lastIndex) return index
-        applyStep { it.copy(images = FreeLayout.bringToFront(it.images, index)) }
-        bitmaps = bitmaps.toMutableList().also { list -> if (index in list.indices) list.add(list.removeAt(index)) }
-        return s.images.lastIndex
+    /** Free mode "Nổi lên": the selected photo one step up; previews stay index-aligned and the selection follows it. */
+    fun raiseFree(index: Int) {
+        reorderFree(index, FreeLayout.raise(state?.images ?: return, index))
+    }
+
+    /** Free mode "Chìm xuống": one step down. */
+    fun lowerFree(index: Int) {
+        reorderFree(index, FreeLayout.lower(state?.images ?: return, index))
+    }
+
+    private fun reorderFree(index: Int, result: Pair<List<app.lumen.editor.model.CellImage>, Int>) {
+        val (images, to) = result
+        if (to == index) return
+        applyStep { it.copy(images = images) }
+        bitmaps = bitmaps.toMutableList().also { list -> if (index in list.indices && to in list.indices) java.util.Collections.swap(list, index, to) }
+        selected = to
     }
 
     /** Free mode: drag by ([dx], [dy]) canvas fractions, scale by [zoom], turn by [degrees]. */

@@ -44,4 +44,15 @@ class FreeLayoutTest {
         val r = FreeLayout.bringToFront(imgs(4), 1)
         assertEquals(listOf("s0", "s2", "s3", "s1"), r.map { it.source })
     }
+
+    // Free collage "Nổi lên / Chìm xuống": one step at a time; the moved photo's new index is returned for the selection.
+    @Test fun raiseAndLowerSwapWithTheNeighbour() {
+        val (up, upAt) = FreeLayout.raise(imgs(4), 1)
+        assertEquals(listOf("s0", "s2", "s1", "s3"), up.map { it.source }); assertEquals(2, upAt)
+        val (down, downAt) = FreeLayout.lower(imgs(4), 1)
+        assertEquals(listOf("s1", "s0", "s2", "s3"), down.map { it.source }); assertEquals(0, downAt)
+        // Already on top / at the bottom: unchanged.
+        assertEquals(imgs(4) to 3, FreeLayout.raise(imgs(4), 3))
+        assertEquals(imgs(4) to 0, FreeLayout.lower(imgs(4), 0))
+    }
 }

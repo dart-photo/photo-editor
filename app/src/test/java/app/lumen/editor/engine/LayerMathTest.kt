@@ -106,4 +106,17 @@ class LayerMathTest {
         val (u3, _) = LayerMath.toImage(flipped, 2f, 1000f, 800f, (500f - 250f) / 1000f, 0.5f)
         assertEquals(1f, u3, 1e-4f)
     }
+
+    // The list is drawn first to last, so the last layer is on top; users count from the top.
+    @Test fun stackPositionCountsFromTheTop() {
+        val l = listOf("a", "b", "c").map { app.lumen.editor.model.TextLayer(id = it, text = it) }
+        assertEquals(3 to 3, LayerMath.stackPosition(l, "a"))
+        assertEquals(1 to 3, LayerMath.stackPosition(l, "c"))
+        assertEquals(null, LayerMath.stackPosition(l, "x"))
+        // Raising "a" once puts it in the middle; raising the top layer changes nothing.
+        assertEquals(listOf("b", "a", "c"), LayerMath.raise(l, "a").map { it.id })
+        assertEquals(listOf("a", "b", "c"), LayerMath.raise(l, "c").map { it.id })
+        assertEquals(listOf("a", "c", "b"), LayerMath.lower(l, "c").map { it.id })
+        assertEquals(listOf("a", "b", "c"), LayerMath.lower(l, "a").map { it.id })
+    }
 }
