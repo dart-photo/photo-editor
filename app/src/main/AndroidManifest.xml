@@ -6,10 +6,18 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Package visibility (not a permission): lets ui/common/PhotoSource check that Google Photos can pick images. -->
+    <!-- Finding the phone's Gallery app for photo picks (package visibility, not a permission). -->
     <queries>
-        <package android:name="com.google.android.apps.photos" />
         <intent>
             <action android:name="android.intent.action.GET_CONTENT" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.PICK" />
+            <data android:mimeType="vnd.android.cursor.dir/image" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.PICK" />
             <data android:mimeType="image/*" />
         </intent>
     </queries>

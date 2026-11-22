@@ -44,10 +44,45 @@ object LayerRenderer {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Bitmap, Float>>?) = size > 6
     }
 
+    // Pictures with their eraser strokes applied, by source, size and strokes; the preview redraws every frame.
+    private val erasedCache = object : LinkedHashMap<String, Bitmap>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 4
+    }
+
+    /** [bmp] with [l]'s eraser strokes cleared to transparent; [bmp] itself when there are none. */
+    private fun erased(l: ImageLayer, bmp: Bitmap): Bitmap {
+        if (l.erase.isEmpty()) return bmp
+        val key = "${l.source}|${bmp.width}x${bmp.height}|${l.erase.hashCode()}"
+        synchronized(erasedCache) { erasedCache[key]?.let { if (!it.isRecycled) return it } }
+        val out = bmp.copy(Bitmap.Config.ARGB_8888, true) ?: return bmp
+        val c = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        }
+        for (st in l.erase) {
+            val p = st.points
+            if (p.size < 2) continue
+            paint.strokeWidth = st.width * out.width
+            val path = android.graphics.Path().apply {
+                moveTo(p[0] * out.width, p[1] * out.height)
+                // A tap is one point: a zero-length line still draws a round dot.
+                if (p.size == 2) lineTo(p[0] * out.width + 0.01f, p[1] * out.height)
+                var i = 2
+                while (i + 1 < p.size) { lineTo(p[i] * out.width, p[i + 1] * out.height); i += 2 }
+            }
+            c.drawPath(path, paint)
+        }
+        synchronized(erasedCache) { erasedCache[key] = out }
+        return out
+    }
+
     /** Outline bitmap for [l] drawn from [bmp] and its pad as a fraction of the image width; null when the layer has none. */
     private fun outline(l: ImageLayer, bmp: Bitmap): Pair<Bitmap, Float>? {
         if (l.outlineWidth <= 0f) return null
-        val key = "${l.source}|${bmp.width}x${bmp.height}|${l.outlineWidth}|${l.outlineColor}"
+        val key = "${l.source}|${bmp.width}x${bmp.height}|${l.outlineWidth}|${l.outlineColor}|${l.erase.hashCode()}"
         synchronized(outlineCache) { outlineCache[key]?.let { return it } }
         val k = StickerOutline.gridScale(bmp.width, bmp.height)
         val sw = max(1, (bmp.width * k).toInt())
@@ -86,20 +121,7 @@ object LayerRenderer {
         val halfH: Float get() = max(height / 2f + pad, bubbleHh)
     }
 
-    private fun typeface(l: TextLayer): Typeface {
-        val base = when (l.font) {
-            "serif" -> Typeface.SERIF
-            "mono" -> Typeface.MONOSPACE
-            else -> Typeface.SANS_SERIF
-        }
-        val style = when {
-            l.bold && l.italic -> Typeface.BOLD_ITALIC
-            l.bold -> Typeface.BOLD
-            l.italic -> Typeface.ITALIC
-            else -> Typeface.NORMAL
-        }
-        return Typeface.create(base, style)
-    }
+    private fun typeface(l: TextLayer): Typeface = FontTypefaces.get(l.font, l.bold, l.italic)
 
     private fun block(l: TextLayer, width: Float, height: Float): TextBlock? {
         if (l.text.isBlank()) return null
@@ -108,6 +130,7 @@ object LayerRenderer {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size
             typeface = typeface(l)
+            letterSpacing = l.letterSpacing.coerceIn(0f, 0.6f)
         }
         var maxLine = 1f
         for (line in l.text.split('\n')) maxLine = max(maxLine, Layout.getDesiredWidth(line, paint))
@@ -117,7 +140,7 @@ object LayerRenderer {
             2 -> Layout.Alignment.ALIGN_OPPOSITE
             else -> Layout.Alignment.ALIGN_CENTER
         }
-        val layout = StaticLayout.Builder.obtain(l.text, 0, l.text.length, paint, w).setAlignment(align).build()
+        val layout = StaticLayout.Builder.obtain(l.text, 0, l.text.length, paint, w).setAlignment(align).setLineSpacing(0f, l.lineSpacing.coerceIn(0.8f, 1.6f)).build()
         val pad = if (l.background != 0L) 0.25f * size else 0f
         // Arc text is one line: a bent paragraph would need one circle per line and reads badly.
         val line = l.text.replace('\n', ' ')
@@ -547,7 +570,7 @@ object LayerRenderer {
                     canvas.saveLayerAlpha(textBounds(layer, b), alpha)
                     drawText(canvas, layer, b)
                 }
-                is ImageLayer -> image(layer.source)?.let { bmp ->
+                is ImageLayer -> image(layer.source)?.let { erased(layer, it) }?.let { bmp ->
                     val w = layer.scale * width
                     val h = w * bmp.height / bmp.width
                     if (layer.flipH) canvas.scale(-1f, 1f)

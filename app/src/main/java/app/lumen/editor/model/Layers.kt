@@ -57,6 +57,10 @@ data class TextLayer(
     /** Outer glow strength, 0..1 (0 = off). */
     val glow: Float = 0f,
     val glowColor: Long = 0xFFFFEB3B,
+    /** Letter spacing in ems, 0..0.6 (typography layouts space out capitals); 0 = the font's own. */
+    val letterSpacing: Float = 0f,
+    /** Line height multiplier for multi-line text, 0.8..1.6. */
+    val lineSpacing: Float = 1f,
     override val cx: Float = 0.5f,
     override val cy: Float = 0.5f,
     /** Font size as a fraction of the output short side, 0.02..0.5. */
@@ -78,6 +82,11 @@ data class ImageLayer(
     /** Sticker outline (13 D3) along the alpha edge: width as a fraction of the image's long side, 0..0.15 (0 = off). */
     val outlineWidth: Float = 0f,
     val outlineColor: Long = 0xFFFFFFFF,
+    /**
+     * Eraser strokes on the picture (cut-out "Tẩy"): points in the picture's own 0..1 frame, width as a fraction of the
+     * picture width. Drawn as transparency, so the source file is never changed and undo / redo just edit this list.
+     */
+    val erase: List<Stroke> = emptyList(),
     override val cx: Float = 0.5f,
     override val cy: Float = 0.5f,
     /** Width as a fraction of the output width, 0.05..3. */

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="typo_title">Bố cục chữ</string>
+    <string name="typo_magazine">Bìa tạp chí</string>
+    <string name="typo_magazine_1">LUMEN</string>
+    <string name="typo_magazine_2">SỐ ĐẶC BIỆT · 2026</string>
+    <string name="typo_magazine_3">Những khoảnh khắc đẹp nhất</string>
+    <string name="typo_summer">Chào hè</string>
+    <string name="typo_summer_1">Chào</string>
+    <string name="typo_summer_2">MÙA HÈ</string>
+    <string name="typo_summer_3">cùng nhau rong chơi</string>
+    <string name="typo_sale">Giảm giá</string>
+    <string name="typo_sale_1">SALE</string>
+    <string name="typo_sale_2">-50%</string>
+    <string name="typo_sale_3">CHỈ HÔM NAY</string>
+    <string name="typo_quote">Trích dẫn</string>
+    <string name="typo_quote_1">“</string>
+    <string name="typo_quote_2">Hạnh phúc là hành trình,\nkhông phải đích đến.</string>
+    <string name="typo_quote_3">— Khuyết danh</string>
+    <string name="typo_birthday">Sinh nhật</string>
+    <string name="typo_birthday_1">Chúc mừng</string>
+    <string name="typo_birthday_2">SINH NHẬT</string>
+    <string name="typo_birthday_3">TUỔI MỚI RỰC RỠ</string>
+    <string name="typo_travel">Du lịch</string>
+    <string name="typo_travel_1">ĐÀ LẠT</string>
+    <string name="typo_travel_2">nơi ngàn hoa</string>
+    <string name="typo_travel_3">12 · 2026</string>
+    <string name="typo_minimal">Tối giản</string>
+    <string name="typo_minimal_1">một ngày bình yên</string>
+    <string name="typo_minimal_2">— chủ nhật —</string>
+    <string name="typo_neon">Neon</string>
+    <string name="typo_neon_1">Đêm nay</string>
+    <string name="typo_neon_2">NHẠC SỐNG</string>
+    <string name="typo_thanks">Cảm ơn</string>
+    <string name="typo_thanks_1">Cảm ơn</string>
+    <string name="typo_thanks_2">vì đã luôn bên cạnh</string>
+    <string name="typo_food">Món ngon</string>
+    <string name="typo_food_1">Bún bò Huế</string>
+    <string name="typo_food_2">CHỈ 45K</string>
+    <string name="typo_cute">Dễ thương</string>
+    <string name="typo_cute_1">Hôm nay</string>
+    <string name="typo_cute_2">dễ thương ghê!</string>
+    <string name="typo_news">Tin nóng</string>
+    <string name="typo_news_1">TIN NÓNG</string>
+    <string name="typo_news_2">Mèo nhà tôi đã học được\ncách mở tủ lạnh</string>
+</resources>

@@ -38,6 +38,8 @@ class LumenApp : Application() {
         super.onCreate()
         // View-model messages need strings before any activity exists (e.g. a restore after process death).
         app.lumen.editor.ui.i18n.Strings.init(app.lumen.editor.ui.i18n.AppLocale.wrap(this, settings.load().language))
+        // Bundled text fonts (FontCatalog) are read from assets on first use.
+        app.lumen.editor.engine.FontTypefaces.init(assets)
         // Imported LUTs must be in the look cache before the first render.
         for (e in luts.list()) luts.load(e.id)?.let { Looks.registerCustom(e.id, it.toLooksTexture()) }
     }

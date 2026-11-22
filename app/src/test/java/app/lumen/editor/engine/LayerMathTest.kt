@@ -88,4 +88,22 @@ class LayerMathTest {
         val grown = LayerMath.transform(MagnifierLayer(id = "m"), 2f, 45f) as MagnifierLayer
         assertEquals(0.32f, grown.scale, 1e-6f); assertEquals(0f, grown.rotation)
     }
+
+    // Cut-out eraser: a touch on the output maps into the picture's own 0..1 frame, through move, size, turn and flip.
+    @Test fun outputPointMapsIntoTheImageFrame() {
+        val l = app.lumen.editor.model.ImageLayer(id = "a", source = "s", cx = 0.5f, cy = 0.5f, scale = 0.5f)
+        // 1000 × 800 output, image 2:1 → drawn 500 × 250 px around the centre.
+        val (u0, v0) = LayerMath.toImage(l, 2f, 1000f, 800f, 0.5f, 0.5f)
+        assertEquals(0.5f, u0, 1e-4f); assertEquals(0.5f, v0, 1e-4f)
+        val (u1, v1) = LayerMath.toImage(l, 2f, 1000f, 800f, (500f + 250f) / 1000f, (400f + 125f) / 800f)
+        assertEquals(1f, u1, 1e-4f); assertEquals(1f, v1, 1e-4f)
+        // Turned 90° clockwise: the image's right edge now points down.
+        val turned = l.copy(rotation = 90f)
+        val (u2, v2) = LayerMath.toImage(turned, 2f, 1000f, 800f, 0.5f, (400f + 250f) / 800f)
+        assertEquals(1f, u2, 1e-4f); assertEquals(0.5f, v2, 1e-4f)
+        // Mirrored: the left of the screen is the image's right.
+        val flipped = l.copy(flipH = true)
+        val (u3, _) = LayerMath.toImage(flipped, 2f, 1000f, 800f, (500f - 250f) / 1000f, 0.5f)
+        assertEquals(1f, u3, 1e-4f)
+    }
 }

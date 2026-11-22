@@ -199,6 +199,9 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     var picking by remember { mutableStateOf(false) }
     var localSelected by remember { mutableStateOf<Int?>(null) }
     var layerSelected by remember { mutableStateOf<String?>(null) }
+    // Cut-out tool, pasted pictures: null = cut this photo, "move" = drag / pinch the picture, "erase" = eraser brush.
+    var pastedMode by remember { mutableStateOf<String?>(null) }
+    var eraseWidth by remember { mutableStateOf(0.06f) }
 
     val state = vm.state
     val preview = vm.preview
@@ -229,6 +232,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         vm.clearError()
         if (tool != Tool.Text) { textEditing = false; vm.clearTextLines() }
         if (tool != Tool.Body) { bodyTattoo = false; tattooStrokes = emptyList() }
+        if (tool != Tool.Cutout) pastedMode = null
     }
     LaunchedEffect(shown) { shown?.let(previewView::setImage) }
 
@@ -391,14 +395,15 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             if (preview != null) {
                 // Layer positions are relative to the cropped image, so hide them in the full-canvas crop view.
                 if (compositeBitmap != null) Image(compositeBitmap.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))  // opaque: a framed image has another aspect than the GL view behind it
-                if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers, hideLayers = compositeBitmap != null, photo = lensPhoto.takeIf { hasLens }, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
+                if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers || (tool == Tool.Cutout && pastedMode == "move"), hideLayers = compositeBitmap != null, photo = lensPhoto.takeIf { hasLens }, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Paint) PaintOverlay(state, vm, preview, brush, Modifier.fillMaxSize())
                 if (tool == Tool.Mosaic) MosaicOverlay(state, vm, preview, mosaicBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Liquify) LiquifyOverlay(state, vm, preview, warpBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Reshape) ReshapeOverlay(state, vm, preview, reshapeSelected, onSelect = { reshapeSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.LightFx) LightOverlay(state, vm, preview, lightTarget, onTarget = { lightTarget = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Stretch) StretchOverlay(state, vm, preview, Modifier.fillMaxSize())
-                if (tool == Tool.Cutout) CutoutOverlay(state, vm, preview, cutoutBrush, Modifier.fillMaxSize(), onLongPress = {
+                if (tool == Tool.Cutout && pastedMode == "erase") app.lumen.editor.ui.editor.tools.PictureEraseOverlay(state, vm, preview, layerSelected, eraseWidth, Modifier.fillMaxSize())
+                if (tool == Tool.Cutout && pastedMode == null) CutoutOverlay(state, vm, preview, cutoutBrush, Modifier.fillMaxSize(), onLongPress = {
                     scope.launch {
                         app.lumen.editor.ui.editor.tools.CutoutActions.copySubject(context, vm)?.let {
                             android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_SHORT).show()
@@ -461,7 +466,13 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.LightFx -> LightPanel(state, vm, lightTarget, onTarget = { lightTarget = it })
             Tool.Lens -> LensPanel(state, vm)
             Tool.Stretch -> StretchPanel(state, vm)
-            Tool.Cutout -> CutoutPanel(state, vm, cutoutBrush, onBrush = { cutoutBrush = it }, autoAddPicture = montage)
+            Tool.Cutout -> CutoutPanel(
+                state, vm, cutoutBrush, onBrush = { cutoutBrush = it }, autoAddPicture = montage,
+                pasted = app.lumen.editor.ui.editor.tools.PastedPictures(
+                    mode = pastedMode, eraseWidth = eraseWidth, selected = layerSelected,
+                    onMode = { pastedMode = it }, onEraseWidth = { eraseWidth = it }, onSelect = { layerSelected = it },
+                ),
+            )
             Tool.Bokeh -> BokehPanel(state, vm, bokehBrush, onBrush = { bokehBrush = it })
             Tool.Face -> FacePanel(state, vm, faceSelected, onSelect = { faceSelected = it })
             Tool.Hair -> HairPanel(state, vm, hairBrush, onBrush = { hairBrush = it })

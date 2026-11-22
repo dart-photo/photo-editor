@@ -115,6 +115,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
     val layer = state.layers.firstOrNull { it.id == selected }
     val defaultText = stringResource(R.string.tb_layers_default_text)
     var shapeRow by remember { mutableStateOf(false) }
+    var typoRow by remember { mutableStateOf(false) }
     var stickerRow by remember { mutableStateOf(false) }
     val library = remember { StickerLibrary(File(context.filesDir, CutoutActions.STICKER_DIR)) }
     var mine by remember { mutableStateOf<List<File>>(emptyList()) }
@@ -207,6 +208,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
             OutlinedButton(onClick = {
                 picker.launch()
             }) { Text(stringResource(R.string.tb_layers_add_image)) }
+            OutlinedButton(onClick = { typoRow = !typoRow }) { Text(stringResource(R.string.typo_title)) }
             OutlinedButton(onClick = { shapeRow = !shapeRow }) { Text(stringResource(R.string.tb_layers_add_shape)) }
             OutlinedButton(onClick = { stickerRow = !stickerRow }) { Text(stringResource(R.string.tb_layers_sticker)) }
             OutlinedButton(onClick = {
@@ -243,6 +245,20 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                         onSelect(sh.id)
                         stickerRow = false
                     }, label = { Text(st.name) }) // i18n: core Names
+                }
+            }
+        }
+        if (typoRow) {
+            // Typography layouts: several designed text layers in one step; each name is set in the layout's own font.
+            Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                app.lumen.editor.engine.TypographyLayouts.ALL.forEach { l ->
+                    val family = remember(l.id) { androidx.compose.ui.text.font.FontFamily(app.lumen.editor.engine.FontTypefaces.get(l.sampleFont)) }
+                    OutlinedButton(onClick = {
+                        val added = l.build(l.texts.map { app.lumen.editor.ui.i18n.Strings.t(it) }) { UUID.randomUUID().toString() }
+                        vm.applyStep { it.copy(layers = it.layers + added) }
+                        onSelect(added.first().id)
+                        typoRow = false
+                    }) { Text(stringResource(l.nameRes), fontFamily = family) }
                 }
             }
         }
@@ -453,10 +469,8 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
         label = { Text(stringResource(R.string.tb_layers_content)) },
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
     )
+    app.lumen.editor.ui.common.FontPicker(layer.font, onPick = { step(layer.copy(font = it)) })
     Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("sans" to stringResource(R.string.tb_layers_font_sans), "serif" to stringResource(R.string.tb_layers_font_serif), "mono" to stringResource(R.string.tb_layers_font_mono)).forEach { (id, name) ->
-            FilterChip(selected = layer.font == id, onClick = { step(layer.copy(font = id)) }, label = { Text(name) })
-        }
         FilterChip(selected = layer.bold, onClick = { step(layer.copy(bold = !layer.bold)) }, label = { Text(stringResource(R.string.tb_layers_bold)) })
         FilterChip(selected = layer.italic, onClick = { step(layer.copy(italic = !layer.italic)) }, label = { Text(stringResource(R.string.tb_layers_italic)) })
         listOf(0 to stringResource(R.string.tb_layers_align_left), 1 to stringResource(R.string.tb_layers_align_center), 2 to stringResource(R.string.tb_layers_align_right)).forEach { (a, name) ->
@@ -481,6 +495,8 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
     LabeledSlider(stringResource(R.string.tb_layers_text_size), layer.scale, 0.02f..0.5f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.08f)
     LabeledSlider(stringResource(R.string.tb_outline), layer.strokeWidth, 0f..0.2f, { edit(layer.copy(strokeWidth = it)) }, vm::commit)
     LabeledSlider(stringResource(R.string.tb_layers_shadow), layer.shadow, 0f..1f, { edit(layer.copy(shadow = it)) }, vm::commit)
+    LabeledSlider(stringResource(R.string.tb_text_spacing), layer.letterSpacing, 0f..0.6f, { edit(layer.copy(letterSpacing = it)) }, vm::commit, reset = 0f)
+    LabeledSlider(stringResource(R.string.tb_text_line_spacing), layer.lineSpacing, 0.8f..1.6f, { edit(layer.copy(lineSpacing = it)) }, vm::commit, reset = 1f)
     LabeledSlider(stringResource(R.string.tb_opacity), layer.opacity, 0f..1f, { edit(layer.copy(opacity = it)) }, vm::commit, reset = 1f)
     // 13 D2: arc, outer glow and speech-bubble frame.
     LabeledSlider(stringResource(R.string.tb_text_arc), layer.arc, -1f..1f, { edit(layer.copy(arc = it)) }, vm::commit, reset = 0f)

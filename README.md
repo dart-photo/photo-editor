@@ -1,6 +1,6 @@
 # Lumen
 
-App chỉnh ảnh, làm đẹp chân dung và ghép ảnh cho Android. Phiên bản **0.2.1** (versionCode 4).
+App chỉnh ảnh, làm đẹp chân dung và ghép ảnh cho Android. Phiên bản **0.3.0** (versionCode 5).
 
 - **Xử lý ngay trên máy:** ảnh vào qua Photo Picker của hệ thống, ra qua MediaStore, không gửi đi đâu.
 - **Quyền:** `INTERNET` chỉ để tải gói model AI khi bạn cần (link cố định, kiểm SHA-256 trước khi cài); `CAMERA` chỉ xin khi bạn mở màn Máy ảnh, khung hình xử lý ngay trên máy. Không quảng cáo, không thu thập dữ liệu, không giới hạn hay trả phí.
@@ -13,7 +13,7 @@ Kotlin + Jetpack Compose (Material 3), engine OpenGL ES 3.0, ONNX Runtime và Me
 ### Trang chủ
 Gọn trong một màn hình, chạy theo giao diện sáng / tối và tiếng Việt / tiếng Anh:
 - **Thanh trên:** logo, chữ Lumen, nút Cài đặt (icon).
-- **Chọn ảnh từ:** mỗi lần chọn ảnh (trang chủ, bố cục, các công cụ trong màn sửa) đều hỏi nguồn: **Thư viện ảnh** (Photo Picker của hệ thống) hoặc **Google Photos** (cả ảnh chỉ có trên mây; Google Photos tự tải về, Lumen không dùng mạng); máy chưa cài Google Photos thì là **Ứng dụng khác…**. Ảnh được chép vào app ngay, không cần quyền đọc bộ nhớ.
+- **Chọn ảnh:** mỗi lần chọn ảnh (trang chủ, bố cục, các công cụ trong màn sửa) mở thẳng **app Thư viện của máy** (Samsung, Xiaomi, Oppo / Realme / OnePlus, Vivo, Huawei, Honor…), không qua Google Photos hay trình chọn file, nên không lẫn ảnh trên mây hay ảnh rác của các app khác. Máy không có app Thư viện riêng (Pixel…) thì dùng Photo Picker của hệ thống. Ảnh được chép vào app ngay, không cần quyền đọc bộ nhớ.
 - **Ba thẻ lớn:** **Chỉnh ảnh**, **Làm đẹp** (chọn ảnh rồi mở thẳng công cụ Khuôn mặt), **Bố cục** (ghép 2–9 ảnh).
 - **Công cụ:** hàng icon tròn vuốt ngang: **Máy ảnh** (chụp với bộ lọc và làm đẹp xem trực tiếp: chọn một trong 8 preset làm màu, làm mịn và sáng da theo vùng màu da; bấm chụp là ảnh độ phân giải đầy đủ mở thẳng màn sửa, bộ lọc thành thông số màu và làm đẹp thành chỉnh sửa khuôn mặt, đều chỉnh lại được; camera trước hiện như gương), **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Ảnh thẻ**, **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, tách nền cả lô: PNG trong suốt hoặc nền trắng / xám, và đóng watermark đã lưu lên mọi ảnh), Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong, Xoá vật thể, Tách nền, Meme (chọn 1–9 ảnh, mở thẳng màn ghép ở chế độ Meme với mẫu chữ trên – dưới), **Ghép ảnh chụp màn hình** (chọn 2–9 ảnh chụp màn hình, mở ghép dọc đã tự cắt phần trùng), **Trình chiếu** (2–20 ảnh thành video MP4 hoặc GIF). Công cụ sửa ảnh: chọn ảnh rồi mở thẳng công cụ đó.
 - **Ảnh thẻ:** chọn một ảnh chân dung và quy cách (2×3, 3×4, 4×6 cm, hộ chiếu VN 4×6, visa Mỹ 2×2 in, Schengen 3,5×4,5, Trung Quốc 33×48, Nhật 45×45, hoặc tự nhập mm; 300 DPI). App tách người, đổi nền (trắng / xanh / đỏ / xám và vài màu khác), tự căn: đầu chiếm đúng tỉ lệ chiều cao, mắt nằm trên đường mắt, xoay cho hai mắt ngang; chỉnh cỡ đầu và dịch lên / xuống. Làm đẹp nhẹ (chỉ da, có kiểu nam). Kiểm tra: một khuôn mặt, nhìn thẳng, đầu thẳng, hai mắt mở, đủ sáng, đầu nằm trọn khung. Lưu ảnh đơn (JPEG ghi sẵn DPI) hoặc bản in 10×15 (4×6 in) xếp nhiều ảnh có đường cắt. Quy cách là gợi ý; cần kiểm tra yêu cầu chính thức.
@@ -87,7 +87,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - Tinh chỉnh: cọ thêm / bớt / cọ nhanh, đảo vùng, mềm biên, nở / co, làm mượt biên, tinh chỉnh tóc.
   - Nền: giữ nguyên / **ảnh khác** (phóng 1–4×, dịch ngang / dọc) / trong suốt / màu / chuyển màu / làm mờ.
   - Viền (6 kiểu + viền thứ hai) và bóng (lệch, mềm, đổi màu).
-  - "Thành sticker" và "Thêm ảnh tách nền" (tách người từ ảnh khác rồi ghép vào).
+  - "Thành sticker" và "Thêm ảnh tách nền" (tách người từ ảnh khác rồi ghép vào). Ảnh đã thêm chỉnh ngay trong Tách nền: **Dời & phóng to** (kéo, chụm hai ngón để phóng to / thu nhỏ, xoay hai ngón) và **Tẩy** (tô để xoá bớt chi tiết, chỉnh cỡ cọ; nét tẩy lưu trong nháp, hoàn tác được, ảnh gốc không bị sửa).
   - **Sản phẩm / Nhiều nền:** chủ thể đặt giữa khung vuông (lề 8 %), bóng dưới chân; xem cùng lúc nền trắng / xám / studio / ấm / mát / trong suốt và lưu những nền đã chọn.
   - **Clipboard:** nhấn giữ lên ảnh để copy chủ thể (PNG nền trong suốt) vào clipboard; nút "Dán từ clipboard" tách nền ảnh vừa copy rồi ghép vào.
 - **Xoá phông:** kiểu DSLR (theo độ sâu ảnh) hoặc cổ điển; chạm để đổi điểm nét, 7 kiểu đốm sáng, cọ giữ nét / làm mờ.
@@ -101,7 +101,8 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 
 **Chữ & vẽ**
 - **Chữ & ảnh:**
-  - Layer chữ: font, kiểu chữ mẫu, viền, bóng, nền.
+  - Layer chữ: **22 font** (3 font hệ thống + 19 font tiếng Việt đầy đủ dấu: Be Vietnam Pro, Montserrat, Nunito, Lexend, Quicksand, Chakra Petch, Playfair Display, Lora, Charm, Oswald, Anton, Bungee, Lobster, Pattaya, Pacifico, Dancing Script, Itim, Mali, Sriracha; chọn theo nhóm Hiện đại / Thanh lịch / Nổi bật / Viết tay, tên font hiện bằng chính font đó), kiểu chữ mẫu, giãn chữ, giãn dòng, viền, bóng, nền.
+  - **Bố cục chữ:** 12 mẫu phối nhiều lớp chữ (Bìa tạp chí, Chào hè, Giảm giá, Trích dẫn, Sinh nhật, Du lịch, Tối giản, Neon, Cảm ơn, Món ngon, Dễ thương, Tin nóng); thêm một chạm, mỗi dòng vẫn là lớp chữ sửa được.
   - Layer ảnh, hình khối, 12 sticker vector và sticker của bạn.
   - 7 chế độ hoà trộn, mask cho layer, watermark lặp.
   - **Sau chủ thể:** chữ / ảnh / hình khối nằm sau người (tự tách nền nếu chưa có).
@@ -202,7 +203,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 1177 unit test pass; `lintDebug` không có lỗi.
+- 1189 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 
@@ -218,6 +219,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 
 ## Giấy phép và nguồn
 - **Model AI:** xem bảng trên và [`MODELS.md`](app/src/main/assets/models/MODELS.md). GFPGAN có thành phần chỉ cho dùng phi thương mại (StyleGAN2, DFDNet); dùng được vì Lumen miễn phí và phi thương mại. Toàn văn giấy phép nằm trong `model-packs/GFPGAN-ONNX-README.md`.
+- **Font:** 19 font từ [google/fonts](https://github.com/google/fonts) (commit `06bfe0d6`), giấy phép SIL Open Font License 1.1; file trong `app/src/main/assets/fonts/`, toàn văn giấy phép từng font trong `assets/fonts/licenses/`. Font được nhúng nguyên bản, không sửa.
 - **Icon:** Material Icons (`material-icons-extended` 1.7.8, Apache-2.0), có sẵn trong app.
 - **Ảnh demo:** "Ara ararauna portrait Rhodes" của Jebulon, Wikimedia Commons, CC0. Cắt còn 256 px tại `res/drawable-nodpi/demo_macaw.jpg` (26 KB). App tự dựng ảnh demo cho bộ lọc / hiệu ứng / preset từ ảnh này bằng chính engine của nó.
 - **Logo:** `logo.png` (tối) và `logo-light.png` (sáng) của dự án.

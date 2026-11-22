@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="font_group_system">Hệ thống</string>
+    <string name="font_group_modern">Hiện đại</string>
+    <string name="font_group_elegant">Thanh lịch</string>
+    <string name="font_group_display">Nổi bật</string>
+    <string name="font_group_script">Viết tay</string>
+    <string name="tb_text_spacing">Giãn chữ</string>
+    <string name="tb_text_line_spacing">Giãn dòng</string>
+    <string name="pasted_title">Ảnh đã thêm:</string>
+    <string name="pasted_move">Dời &amp; phóng to</string>
+    <string name="pasted_erase">Tẩy</string>
+    <string name="pasted_done">Xong</string>
+    <string name="pasted_move_hint">Kéo ảnh để dời, chụm hai ngón để phóng to / thu nhỏ, xoay hai ngón để xoay. Có nhiều ảnh thì chạm vào ảnh muốn chỉnh.</string>
+    <string name="pasted_erase_hint">Tô lên phần muốn xoá của ảnh đã thêm. Hoàn tác để lấy lại.</string>
+    <string name="pasted_brush">Cỡ cọ</string>
+</resources>

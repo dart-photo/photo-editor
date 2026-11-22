@@ -114,7 +114,7 @@ private fun SwatchRow(selected: Long, label: String, colors: List<Long> = SWATCH
 
 /** Background removal: run the model, refine with brushes and edge sliders, pick the new background, outline and shadow. */
 @Composable
-fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (Stroke) -> Unit, autoAddPicture: Boolean = false) {
+fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (Stroke) -> Unit, autoAddPicture: Boolean = false, pasted: PastedPictures? = null) {
     val c = state.cutout
     val hasMask = vm.cutoutMask != null
     val busy = vm.cutoutBusy
@@ -178,6 +178,8 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
         Modifier.height(270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (pasted != null) PastedPictureBar(state, pasted)
+        if (pasted?.mode != null) return@Column
         if (!hasMask) {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -360,6 +362,54 @@ fun CutoutPanel(state: EditState, vm: EditorViewModel, brush: Stroke, onBrush: (
         }
         status?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        }
+    }
+}
+
+/** Pasted-picture controls of the cut-out tool, hoisted to EditorScreen because the overlays live there. */
+class PastedPictures(
+    val mode: String?,
+    val eraseWidth: Float,
+    val selected: String?,
+    val onMode: (String?) -> Unit,
+    val onEraseWidth: (Float) -> Unit,
+    val onSelect: (String?) -> Unit,
+)
+
+/**
+ * "Ảnh đã thêm": shown once a cut-out picture is pasted. Dời & phóng to = drag, pinch to resize, twist to turn;
+ * Tẩy = erase parts of it with a brush; Xong = back to cutting this photo. Undo covers both.
+ */
+@Composable
+private fun PastedPictureBar(state: EditState, p: PastedPictures) {
+    val pictures = state.layers.filterIsInstance<app.lumen.editor.model.ImageLayer>()
+    if (pictures.isEmpty()) {
+        if (p.mode != null) LaunchedEffect(Unit) { p.onMode(null) }
+        return
+    }
+    fun enter(mode: String) {
+        // Act on the selected picture, or on the last one pasted.
+        if (pictures.none { it.id == p.selected }) p.onSelect(pictures.last().id)
+        p.onMode(mode)
+    }
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.pasted_title), style = MaterialTheme.typography.labelLarge)
+        FilterChip(selected = p.mode == "move", onClick = { enter("move") }, label = { Text(stringResource(R.string.pasted_move)) })
+        FilterChip(selected = p.mode == "erase", onClick = { enter("erase") }, label = { Text(stringResource(R.string.pasted_erase)) })
+        if (p.mode != null) FilterChip(selected = false, onClick = { p.onMode(null) }, label = { Text(stringResource(R.string.pasted_done)) })
+    }
+    when (p.mode) {
+        "move" -> Text(stringResource(R.string.pasted_move_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+        "erase" -> {
+            Text(stringResource(R.string.pasted_erase_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.pasted_brush), style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.Slider(value = p.eraseWidth, onValueChange = p.onEraseWidth, valueRange = 0.015f..0.15f, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            }
         }
     }
 }

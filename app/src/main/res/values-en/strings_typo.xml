@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="typo_title">Text layouts</string>
+    <string name="typo_magazine">Magazine</string>
+    <string name="typo_magazine_1">LUMEN</string>
+    <string name="typo_magazine_2">SPECIAL ISSUE · 2026</string>
+    <string name="typo_magazine_3">Our finest moments</string>
+    <string name="typo_summer">Summer</string>
+    <string name="typo_summer_1">Hello</string>
+    <string name="typo_summer_2">SUMMER</string>
+    <string name="typo_summer_3">let’s go explore</string>
+    <string name="typo_sale">Sale</string>
+    <string name="typo_sale_1">SALE</string>
+    <string name="typo_sale_2">-50%</string>
+    <string name="typo_sale_3">TODAY ONLY</string>
+    <string name="typo_quote">Quote</string>
+    <string name="typo_quote_1">“</string>
+    <string name="typo_quote_2">Happiness is a journey,\nnot a destination.</string>
+    <string name="typo_quote_3">— Anonymous</string>
+    <string name="typo_birthday">Birthday</string>
+    <string name="typo_birthday_1">Happy</string>
+    <string name="typo_birthday_2">BIRTHDAY</string>
+    <string name="typo_birthday_3">MAKE A WISH</string>
+    <string name="typo_travel">Travel</string>
+    <string name="typo_travel_1">DA LAT</string>
+    <string name="typo_travel_2">city of flowers</string>
+    <string name="typo_travel_3">12 · 2026</string>
+    <string name="typo_minimal">Minimal</string>
+    <string name="typo_minimal_1">a quiet day</string>
+    <string name="typo_minimal_2">— sunday —</string>
+    <string name="typo_neon">Neon</string>
+    <string name="typo_neon_1">Tonight</string>
+    <string name="typo_neon_2">LIVE MUSIC</string>
+    <string name="typo_thanks">Thank you</string>
+    <string name="typo_thanks_1">Thank you</string>
+    <string name="typo_thanks_2">for always being there</string>
+    <string name="typo_food">Food</string>
+    <string name="typo_food_1">Beef noodles</string>
+    <string name="typo_food_2">ONLY 45K</string>
+    <string name="typo_cute">Cute</string>
+    <string name="typo_cute_1">Today I am</string>
+    <string name="typo_cute_2">so cute!</string>
+    <string name="typo_news">Breaking</string>
+    <string name="typo_news_1">BREAKING</string>
+    <string name="typo_news_2">My cat has learned\nto open the fridge</string>
+</resources>

@@ -145,6 +145,26 @@ object LayerMath {
         return rest.toMutableList().apply { add(toIndex.coerceIn(0, rest.size), item) }
     }
 
+    /**
+     * A point of the output (0..1 on both axes, [outW] × [outH] px) in the image layer's own frame (0..1 across the
+     * picture), undoing its position, size (width = scale × outW), turn and mirror; [imageAspect] = picture width / height.
+     * Outside the picture gives values outside 0..1.
+     */
+    fun toImage(l: app.lumen.editor.model.ImageLayer, imageAspect: Float, outW: Float, outH: Float, x: Float, y: Float): Pair<Float, Float> {
+        val w = l.scale * outW
+        val h = w / imageAspect.coerceAtLeast(1e-3f)
+        val dx = (x - l.cx) * outW
+        val dy = (y - l.cy) * outH
+        val r = Math.toRadians(l.rotation.toDouble())
+        val c = kotlin.math.cos(r).toFloat()
+        val s = kotlin.math.sin(r).toFloat()
+        // Inverse of the renderer's rotate(rotation), then of its inner horizontal mirror.
+        var lx = dx * c + dy * s
+        val ly = -dx * s + dy * c
+        if (l.flipH) lx = -lx
+        return (lx / w + 0.5f) to (ly / h + 0.5f)
+    }
+
     fun replace(layers: List<Layer>, layer: Layer): List<Layer> =
         if (layers.any { it.id == layer.id }) layers.map { if (it.id == layer.id) layer else it } else layers + layer
 }
