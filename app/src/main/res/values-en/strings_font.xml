@@ -17,4 +17,12 @@
     <string name="stack_raise">Bring up</string>
     <string name="stack_lower">Send down</string>
     <string name="stack_position">Layer %1$d of %2$d (1 = top)</string>
+    <string name="pasted_tone">Colour</string>
+    <string name="tone_match">Match the background</string>
+    <string name="tone_remove">Remove match</string>
+    <string name="tone_strength">Match strength</string>
+    <string name="tone_brightness">Brightness</string>
+    <string name="tone_warmth">Warm / cool</string>
+    <string name="tone_hint">Measures the light and colour of the photo around the pasted picture and adjusts the picture to fit.</string>
+    <string name="tone_nothing">The pasted picture is almost fully transparent; there is nothing to match.</string>
 </resources>

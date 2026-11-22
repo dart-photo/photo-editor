@@ -17,4 +17,12 @@
     <string name="stack_raise">Nổi lên</string>
     <string name="stack_lower">Chìm xuống</string>
     <string name="stack_position">Lớp %1$d/%2$d (1 = trên cùng)</string>
+    <string name="pasted_tone">Màu</string>
+    <string name="tone_match">Khớp màu với ảnh nền</string>
+    <string name="tone_remove">Bỏ khớp màu</string>
+    <string name="tone_strength">Mức khớp</string>
+    <string name="tone_brightness">Sáng</string>
+    <string name="tone_warmth">Ấm / lạnh</string>
+    <string name="tone_hint">Đo độ sáng và tông màu của vùng ảnh nền quanh chỗ dán, rồi chỉnh ảnh dán cho hợp.</string>
+    <string name="tone_nothing">Ảnh dán gần như trong suốt, không có gì để khớp màu.</string>
 </resources>

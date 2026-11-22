@@ -400,6 +400,7 @@ private fun PastedPictureBar(state: EditState, p: PastedPictures, vm: EditorView
         Text(stringResource(R.string.pasted_title), style = MaterialTheme.typography.labelLarge)
         FilterChip(selected = p.mode == "move", onClick = { enter("move") }, label = { Text(stringResource(R.string.pasted_move)) })
         FilterChip(selected = p.mode == "erase", onClick = { enter("erase") }, label = { Text(stringResource(R.string.pasted_erase)) })
+        FilterChip(selected = p.mode == "tone", onClick = { enter("tone") }, label = { Text(stringResource(R.string.pasted_tone)) })
         if (p.mode != null) FilterChip(selected = false, onClick = { p.onMode(null) }, label = { Text(stringResource(R.string.pasted_done)) })
     }
     // Up / down among all layers (text, stickers, other pictures) for the picture being adjusted.
@@ -412,6 +413,7 @@ private fun PastedPictureBar(state: EditState, p: PastedPictures, vm: EditorView
         )
     }
     when (p.mode) {
+        "tone" -> (state.layers.firstOrNull { it.id == p.selected } as? app.lumen.editor.model.ImageLayer)?.let { PictureToneControls(it, vm) }
         "move" -> Text(stringResource(R.string.pasted_move_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
         "erase" -> {
             Text(stringResource(R.string.pasted_erase_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))

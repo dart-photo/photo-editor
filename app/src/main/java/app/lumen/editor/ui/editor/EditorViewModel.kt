@@ -444,6 +444,60 @@ class EditorViewModel(
         }
     }
 
+    var toneBusy by mutableStateOf(false); private set
+
+    /**
+     * Cut-out "Khớp màu với ảnh nền": measures the pasted picture [layerId] (visible pixels only) and the photo around
+     * where it sits, and sets the picture's tone to move toward the background at 70 % (one step; strength adjustable).
+     */
+    fun matchPictureTone(layerId: String) {
+        val photo = preview ?: return
+        val layer = history.current.layers.firstOrNull { it.id == layerId } as? ImageLayer ?: return
+        val picture = layerBitmap(layer.source) ?: return
+        if (toneBusy) return
+        toneBusy = true
+        val crop = history.current.crop
+        viewModelScope.launch {
+            try {
+                val stats = withContext(Dispatchers.Default) {
+                    val pw = picture.width
+                    val ph = picture.height
+                    val src = app.lumen.editor.engine.PictureTone.opaqueStats(IntArray(pw * ph).also { picture.getPixels(it, 0, pw, 0, 0, pw, ph) }, pw, ph)
+                        ?: return@withContext null
+                    val w = photo.width
+                    val h = photo.height
+                    val px = IntArray(w * h).also { photo.getPixels(it, 0, w, 0, 0, w, h) }
+                    // Layer positions are in the cropped output; map the area around it back onto the photo. A turned
+                    // canvas (quarter turns) is not mapped: then the whole photo is the reference.
+                    val ref = if (crop.quarterTurns % 4 != 0) {
+                        app.lumen.editor.engine.ColorTransfer.stats(px, w, h)
+                    } else {
+                        val ow = ((crop.right - crop.left) * w).roundToInt().coerceAtLeast(1)
+                        val oh = ((crop.bottom - crop.top) * h).roundToInt().coerceAtLeast(1)
+                        val r = app.lumen.editor.engine.PictureTone.around(layer, pw.toFloat() / ph, ow, oh)
+                        val x0 = (crop.left * w).roundToInt() + r[0]
+                        val y0 = (crop.top * h).roundToInt() + r[1]
+                        val rw = (r[2] - r[0]).coerceAtMost(w - x0).coerceAtLeast(1)
+                        val rh = (r[3] - r[1]).coerceAtMost(h - y0).coerceAtLeast(1)
+                        val sub = IntArray(rw * rh) { i -> px[((y0 + i / rw).coerceIn(0, h - 1)) * w + (x0 + i % rw).coerceIn(0, w - 1)] }
+                        app.lumen.editor.engine.ColorTransfer.stats(sub, rw, rh)
+                    }
+                    src to ref
+                }
+                if (stats == null) {
+                    error = Strings.t(R.string.tone_nothing)
+                    return@launch
+                }
+                applyStep { s ->
+                    val l = s.layers.firstOrNull { it.id == layerId } as? ImageLayer ?: return@applyStep s
+                    s.copy(layers = app.lumen.editor.engine.LayerMath.replace(s.layers, l.copy(tone = app.lumen.editor.model.ColorMatch(stats.first.toList(), stats.second.toList(), TONE_STRENGTH))))
+                }
+            } finally {
+                toneBusy = false
+            }
+        }
+    }
+
     var copyMakeupBusy by mutableStateOf(false); private set
 
     /**
@@ -2099,6 +2153,8 @@ class EditorViewModel(
         private const val BODY_SKIN_AMOUNT = 0.7f
         // Colour match starts a little under full so skin keeps some of its own warmth (13 A4).
         private const val MATCH_STRENGTH = 0.8f
+        // A pasted picture matched fully often takes on the background tint on skin; 70 % looks natural, the slider goes to 100.
+        private const val TONE_STRENGTH = 0.7f
         // Review focus: under 0.5 % of pixels is "no subject", not worth saving.
         private const val MIN_SUBJECT_COVERAGE = 0.005f
         private const val MIN_HAIR_COVERAGE = 0.002f

@@ -87,7 +87,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
   - Tinh chỉnh: cọ thêm / bớt / cọ nhanh, đảo vùng, mềm biên, nở / co, làm mượt biên, tinh chỉnh tóc.
   - Nền: giữ nguyên / **ảnh khác** (phóng 1–4×, dịch ngang / dọc) / trong suốt / màu / chuyển màu / làm mờ.
   - Viền (6 kiểu + viền thứ hai) và bóng (lệch, mềm, đổi màu).
-  - "Thành sticker" và "Thêm ảnh tách nền" (tách người từ ảnh khác rồi ghép vào). Ảnh đã thêm chỉnh ngay trong Tách nền: **Dời & phóng to** (kéo, chụm hai ngón để phóng to / thu nhỏ, xoay hai ngón) và **Tẩy** (tô để xoá bớt chi tiết, chỉnh cỡ cọ; nét tẩy lưu trong nháp, hoàn tác được, ảnh gốc không bị sửa).
+  - "Thành sticker" và "Thêm ảnh tách nền" (tách người từ ảnh khác rồi ghép vào). Ảnh đã thêm chỉnh ngay trong Tách nền: **Dời & phóng to** (kéo, chụm hai ngón để phóng to / thu nhỏ, xoay hai ngón) và **Tẩy** (tô để xoá bớt chi tiết, chỉnh cỡ cọ; nét tẩy lưu trong nháp, hoàn tác được, ảnh gốc không bị sửa), **Màu** (khớp màu với vùng ảnh nền quanh chỗ dán, chỉnh mức khớp, sáng, ấm / lạnh; cũng có trong lớp ảnh của Chữ & ảnh).
   - **Sản phẩm / Nhiều nền:** chủ thể đặt giữa khung vuông (lề 8 %), bóng dưới chân; xem cùng lúc nền trắng / xám / studio / ấm / mát / trong suốt và lưu những nền đã chọn.
   - **Clipboard:** nhấn giữ lên ảnh để copy chủ thể (PNG nền trong suốt) vào clipboard; nút "Dán từ clipboard" tách nền ảnh vừa copy rồi ghép vào.
 - **Xoá phông:** kiểu DSLR (theo độ sâu ảnh) hoặc cổ điển; chạm để đổi điểm nét, 7 kiểu đốm sáng, cọ giữ nét / làm mờ.
@@ -204,7 +204,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 1191 unit test pass; `lintDebug` không có lỗi.
+- 1196 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 

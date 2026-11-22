@@ -79,6 +79,23 @@ object LayerRenderer {
         return out
     }
 
+    // Pictures with their tone ("Khớp màu", brightness, warmth) applied, by source, size, strokes and tone.
+    private val tonedCache = object : LinkedHashMap<String, Bitmap>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 4
+    }
+
+    /** [bmp] (already erased) through [l]'s tone look-up table; [bmp] itself when the tone changes nothing. */
+    private fun toned(l: ImageLayer, bmp: Bitmap): Bitmap {
+        val lut = PictureTone.lut(l.tone, l.toneBrightness, l.toneWarmth) ?: return bmp
+        val key = "${l.source}|${bmp.width}x${bmp.height}|${l.erase.hashCode()}|${l.tone.hashCode()}|${l.toneBrightness}|${l.toneWarmth}"
+        synchronized(tonedCache) { tonedCache[key]?.let { if (!it.isRecycled) return it } }
+        val px = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        val out = Bitmap.createBitmap(PictureTone.apply(px, lut), bmp.width, bmp.height, Bitmap.Config.ARGB_8888)
+        synchronized(tonedCache) { tonedCache[key] = out }
+        return out
+    }
+
     /** Outline bitmap for [l] drawn from [bmp] and its pad as a fraction of the image width; null when the layer has none. */
     private fun outline(l: ImageLayer, bmp: Bitmap): Pair<Bitmap, Float>? {
         if (l.outlineWidth <= 0f) return null
@@ -570,7 +587,7 @@ object LayerRenderer {
                     canvas.saveLayerAlpha(textBounds(layer, b), alpha)
                     drawText(canvas, layer, b)
                 }
-                is ImageLayer -> image(layer.source)?.let { erased(layer, it) }?.let { bmp ->
+                is ImageLayer -> image(layer.source)?.let { toned(layer, erased(layer, it)) }?.let { bmp ->
                     val w = layer.scale * width
                     val h = w * bmp.height / bmp.width
                     if (layer.flipH) canvas.scale(-1f, 1f)

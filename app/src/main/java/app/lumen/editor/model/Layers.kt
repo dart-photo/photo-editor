@@ -87,6 +87,13 @@ data class ImageLayer(
      * picture width. Drawn as transparency, so the source file is never changed and undo / redo just edit this list.
      */
     val erase: List<Stroke> = emptyList(),
+    /**
+     * Cut-out "Khớp màu": colour transfer from the picture's own statistics to the background's around it (strength =
+     * how much), then [toneBrightness] and [toneWarmth], each −1..1; null / 0 = the picture as it is.
+     */
+    val tone: ColorMatch? = null,
+    val toneBrightness: Float = 0f,
+    val toneWarmth: Float = 0f,
     override val cx: Float = 0.5f,
     override val cy: Float = 0.5f,
     /** Width as a fraction of the output width, 0.05..3. */

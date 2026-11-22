@@ -317,6 +317,7 @@ fun LayersPanel(state: EditState, vm: EditorViewModel, selected: String?, onSele
                 Row(Modifier.padding(horizontal = 16.dp)) {
                     OutlinedButton(onClick = { step(layer.copy(flipH = !layer.flipH)) }) { Text(stringResource(R.string.tb_layers_flip)) }
                 }
+                PictureToneControls(layer, vm)
                 // Sticker outline (13 D3) along the image's alpha edge.
                 LabeledSlider(stringResource(R.string.tb_layers_sticker_outline), layer.outlineWidth, 0f..LayerMath.MAX_OUTLINE, { edit(layer.copy(outlineWidth = it)) }, vm::commit, reset = 0f)
                 if (layer.outlineWidth > 0f) {
