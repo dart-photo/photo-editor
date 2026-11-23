@@ -12,8 +12,8 @@ android {
         applicationId = "app.lumen.editor"
         minSdk = 29
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.4.0"
+        versionCode = 8
+        versionName = "0.5.0"
         // 64-bit ARM only: ONNX Runtime adds 26–45 MB per ABI, and nearly every current phone (and the Apple-silicon emulator) is arm64.
         ndk {
             abiFilters += listOf("arm64-v8a")
