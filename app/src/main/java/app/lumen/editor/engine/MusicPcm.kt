@@ -20,4 +20,7 @@ object MusicPcm {
         val left = total - index
         return if (left >= f) 1f else left.toFloat() / f
     }
+
+    /** Gain of frame [index] when the first [fade] frames ramp up from silence (a clip that starts mid-song). */
+    fun fadeInGain(index: Long, fade: Long): Float = if (fade <= 0) 1f else minOf(1f, (index + 1).toFloat() / fade)
 }

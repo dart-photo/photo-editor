@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -71,6 +73,7 @@ import app.lumen.editor.engine.BeatFx
 import app.lumen.editor.engine.BeatFxPixels
 import app.lumen.editor.engine.BeatStyle
 import app.lumen.editor.engine.BeatTiming
+import app.lumen.editor.engine.MusicTrim
 import app.lumen.editor.engine.SlideshowFrame
 import app.lumen.editor.engine.Transition
 import app.lumen.editor.ui.common.formatPackSize
@@ -185,7 +188,7 @@ private fun MusicSection(vm: SlideshowViewModel) {
     val music = vm.music
     val pending = vm.pendingMusic
     val busy = vm.musicProgress
-    val name = music?.name ?: pending?.second ?: vm.analysingName
+    val name = vm.source?.second ?: vm.analysingName
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { pick.launch("audio/*") }, enabled = busy == null) { Text(stringResource(R.string.slide_music_pick)) }
         if (name != null || busy != null) {
@@ -194,6 +197,11 @@ private fun MusicSection(vm: SlideshowViewModel) {
         }
     }
     if (name == null && busy == null) Text(stringResource(R.string.slide_music_hint), style = MaterialTheme.typography.bodySmall)
+    if (busy != null) {
+        Text(stringResource(if (vm.readingSong) R.string.slide_music_reading else R.string.slide_music_analysing, (busy * 100).toInt()), style = MaterialTheme.typography.bodySmall)
+        LinearProgressIndicator(progress = { busy }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+    }
+    TrimSection(vm, enabled = busy == null)
     if (pending != null && busy == null) {
         val progress by (vm.downloadProgress ?: return).collectAsState()
         val p = progress[ModelPacks.BEAT.id]
@@ -202,10 +210,6 @@ private fun MusicSection(vm: SlideshowViewModel) {
         } else {
             OutlinedButton(onClick = vm::downloadBeatModel) { Text(stringResource(R.string.slide_music_download, formatPackSize(ModelPacks.BEAT.bytes))) }
         }
-    }
-    if (busy != null) {
-        Text(stringResource(R.string.slide_music_analysing, (busy * 100).toInt()), style = MaterialTheme.typography.bodySmall)
-        LinearProgressIndicator(progress = { busy }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
     }
     vm.musicError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     if (music != null) {
@@ -219,6 +223,39 @@ private fun MusicSection(vm: SlideshowViewModel) {
         ChipRow(stringResource(R.string.slide_beat_style)) {
             BEAT_STYLES.forEach { (st, label) -> FilterChip(selected = vm.beatStyle == st, onClick = { vm.beatStyle = st }, label = { Text(stringResource(label)) }) }
         }
+    }
+}
+
+/** Waveform of the whole song with the chosen part lit, a two-handle slider for it, and "find the beat" after a change. */
+@Composable
+private fun TrimSection(vm: SlideshowViewModel, enabled: Boolean) {
+    val o = vm.overview ?: return
+    val t = vm.trim ?: return
+    val accent = MaterialTheme.colorScheme.primary
+    val dim = MaterialTheme.colorScheme.outlineVariant
+    val bars = remember(o) { MusicTrim.bars(o.peaks, 80) }
+    val cd = stringResource(R.string.slide_trim_cd)
+    Canvas(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 10.dp).semantics { contentDescription = cd }) {
+        val bw = size.width / bars.size
+        bars.forEachIndexed { i, v ->
+            val at = (i + 0.5f) / bars.size * o.seconds
+            val on = at >= t.start && at <= t.end
+            val hgt = maxOf(2f, v * size.height)
+            drawRect(if (on) accent else dim, androidx.compose.ui.geometry.Offset(i * bw + bw * 0.15f, (size.height - hgt) / 2f), androidx.compose.ui.geometry.Size(bw * 0.7f, hgt))
+        }
+    }
+    androidx.compose.material3.RangeSlider(
+        value = t.start..t.end,
+        onValueChange = { r -> vm.setTrimRange(r.start, r.endInclusive, movedEnd = kotlin.math.abs(r.start - t.start) < 1e-3f) },
+        valueRange = 0f..maxOf(o.seconds, 0.1f),
+        enabled = enabled,
+        // The handles reach the screen edges, where a drag would otherwise be taken as the system Back gesture.
+        modifier = Modifier.systemGestureExclusion(),
+    )
+    Text(stringResource(R.string.slide_trim, MusicTrim.label(t.start), MusicTrim.label(t.end), MusicTrim.label(t.length)), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.slide_trim_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (vm.trimChanged && enabled) {
+        androidx.compose.material3.Button(onClick = vm::applyTrim, modifier = Modifier.padding(top = 4.dp)) { Text(stringResource(R.string.slide_trim_apply)) }
     }
 }
 
@@ -242,18 +279,20 @@ private fun SlideshowPreview(vm: SlideshowViewModel, modifier: Modifier) {
     var frame by remember { mutableIntStateOf(0) }
     val player = remember(music, exporting) {
         if (music == null || exporting) null
-        else runCatching { MediaPlayer().apply { setDataSource(context, music.uri); prepare(); isLooping = false; start() } }.getOrNull()
+        else runCatching { MediaPlayer().apply { setDataSource(context, music.uri); prepare(); isLooping = false; seekTo((music.decoded.startSeconds * 1000).toInt()); start() } }.getOrNull()
     }
     DisposableEffect(player) { onDispose { player?.release() } }
     LaunchedEffect(plan, player) {
         val start = withFrameNanos { it }
-        player?.seekTo(0)
+        // The clip starts mid-song when trimmed: the player runs from there and loops back to it.
+        val startMs = ((music?.decoded?.startSeconds ?: 0f) * 1000).toInt()
+        player?.seekTo(startMs)
         while (true) {
             withFrameNanos { now ->
-                val f = if (player != null) (player.currentPosition / 1000.0 * vm.fps).toInt()
+                val f = if (player != null) ((player.currentPosition - startMs) / 1000.0 * vm.fps).toInt()
                 else ((now - start) / 1_000_000_000.0 * vm.fps).toInt()
-                if (player != null && (f >= plan.frameCount || !player.isPlaying)) { player.seekTo(0); if (!player.isPlaying) player.start() }
-                frame = if (plan.frameCount > 0) f % plan.frameCount else 0
+                if (player != null && (f >= plan.frameCount || f < -vm.fps || !player.isPlaying)) { player.seekTo(startMs); if (!player.isPlaying) player.start() }
+                frame = if (plan.frameCount > 0) f.coerceAtLeast(0) % plan.frameCount else 0
             }
         }
     }

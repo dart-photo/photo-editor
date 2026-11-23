@@ -9,7 +9,7 @@
     <string name="slide_music_nobeat">No beat found; photos are timed evenly</string>
     <string name="slide_music_failed">Could not read the music file: %1$s</string>
     <string name="slide_music_gif">GIFs have no sound; photos still change on the beat</string>
-    <string name="slide_music_hint">Photos change on the beat, with effects that hit each beat (uses the first 2 minutes of the song)</string>
+    <string name="slide_music_hint">Photos change on the beat, with effects that hit each beat (trim it to the part you want, up to 2 minutes)</string>
     <string name="slide_beat_style">Beat effect</string>
     <string name="slide_beat_cuts">Cuts only</string>
     <string name="slide_beat_punch">Punch zoom</string>
@@ -29,4 +29,9 @@
     <string name="slp_memories">Memories</string>
     <string name="slp_cinematic">Cinematic</string>
     <string name="slp_gentle">Gentle</string>
+    <string name="slide_music_reading">Reading the song… %1$d%%</string>
+    <string name="slide_trim">Music part: %1$s – %2$s (%3$s)</string>
+    <string name="slide_trim_hint">Drag both ends to choose the part, 5 seconds to 2 minutes</string>
+    <string name="slide_trim_apply">Find the beat in this part</string>
+    <string name="slide_trim_cd">Waveform of the song with the chosen part highlighted</string>
 </resources>

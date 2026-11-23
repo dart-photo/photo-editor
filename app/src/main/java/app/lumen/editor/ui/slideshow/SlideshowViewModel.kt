@@ -27,6 +27,8 @@ import app.lumen.editor.engine.DecodedMusic
 import app.lumen.editor.engine.GifEncoder
 import app.lumen.editor.engine.Mp4Slideshow
 import app.lumen.editor.engine.MusicDecoder
+import app.lumen.editor.engine.MusicOverview
+import app.lumen.editor.engine.MusicTrim
 import app.lumen.editor.engine.MusicTrack
 import app.lumen.editor.engine.SlidePlan
 import app.lumen.editor.engine.SlideshowFrame
@@ -88,7 +90,22 @@ class SlideshowViewModel(
     var pendingMusic by mutableStateOf<Pair<Uri, String>?>(null); private set
     /** Name of the song being analysed. */
     var analysingName by mutableStateOf<String?>(null); private set
+    /** True while the whole song is read for the trim waveform (before the beat analysis). */
+    var readingSong by mutableStateOf(false); private set
+    /** The picked song (uri, name), kept to re-analyse another part of it. */
+    var source by mutableStateOf<Pair<Uri, String>?>(null); private set
+    /** Length and loudness of the whole picked song, for the trim tool. */
+    var overview by mutableStateOf<MusicOverview?>(null); private set
+    /** The part of the song in use (or about to be, once [applyTrim] runs). */
+    var trim by mutableStateOf<MusicTrim.Window?>(null)
     private var musicJob: Job? = null
+
+    /** The trim window differs from the part that was analysed. */
+    val trimChanged: Boolean get() {
+        val m = music ?: return false
+        val t = trim ?: return false
+        return kotlin.math.abs(m.decoded.startSeconds - t.start) > 0.05f || kotlin.math.abs(m.decoded.seconds - t.length) > 0.1f
+    }
 
     /** The last preset applied; shown as selected while the settings still match it. */
     var presetId by mutableStateOf<String?>(null); private set
@@ -136,7 +153,7 @@ class SlideshowViewModel(
                 d.outcomes.collect { o ->
                     if (o.pack.id != ModelPacks.BEAT.id) return@collect
                     when (o) {
-                        is ModelDownloader.Outcome.Installed -> pendingMusic?.let { (uri, name) -> analyse(uri, name) }
+                        is ModelDownloader.Outcome.Installed -> if (pendingMusic != null) analyse()
                         is ModelDownloader.Outcome.Corrupt -> musicError = Strings.t(R.string.pack_download_corrupt)
                         is ModelDownloader.Outcome.Failed -> musicError = app.lumen.editor.ui.common.downloadFailureMessage(o)
                         is ModelDownloader.Outcome.Cancelled -> Unit
@@ -164,14 +181,47 @@ class SlideshowViewModel(
         photos = photos.toMutableList().also { it.removeAt(index) }
     }
 
-    /** Uses the song at [uri]: analyses it now, or after the beat model is downloaded. */
+    /**
+     * Uses the song at [uri]: reads it whole for the trim waveform, picks its first two minutes, then finds the beat in
+     * that part now, or after the beat model is downloaded.
+     */
     fun pickMusic(uri: Uri, name: String) {
-        musicError = null
-        if (store != null && !store.isInstalled(ModelPacks.BEAT)) {
-            pendingMusic = uri to name
-            return
+        val context = appContext ?: return
+        removeMusic()
+        source = uri to name
+        musicJob = viewModelScope.launch {
+            readingSong = true
+            musicProgress = 0f
+            analysingName = name
+            try {
+                val o = withContext(Dispatchers.IO) { MusicDecoder.overview(context, uri, onProgress = { musicProgress = it }) }
+                overview = o
+                trim = MusicTrim.default(o.seconds)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                source = null
+                musicError = Strings.t(R.string.slide_music_failed, e.message ?: e.javaClass.simpleName)
+                return@launch
+            } finally {
+                readingSong = false
+                musicProgress = null
+                analysingName = null
+            }
+            if (store != null && !store.isInstalled(ModelPacks.BEAT)) pendingMusic = source else analyse()
         }
-        analyse(uri, name)
+    }
+
+    /** Moves the trim window from a range slider's handles. */
+    fun setTrimRange(start: Float, end: Float, movedEnd: Boolean) {
+        val o = overview ?: return
+        trim = MusicTrim.fromRange(start, end, o.seconds, movedEnd)
+    }
+
+    /** Finds the beat again in the chosen part of the song. */
+    fun applyTrim() {
+        if (store != null && !store.isInstalled(ModelPacks.BEAT)) { pendingMusic = source; return }
+        analyse()
     }
 
     fun downloadBeatModel() {
@@ -184,7 +234,11 @@ class SlideshowViewModel(
         musicJob = null
         music = null
         pendingMusic = null
+        source = null
+        overview = null
+        trim = null
         musicProgress = null
+        readingSong = false
         analysingName = null
         musicError = null
         musicFile()?.delete()
@@ -192,17 +246,20 @@ class SlideshowViewModel(
 
     private fun musicFile(): File? = appContext?.let { File(it.cacheDir, "slideshow_music.pcm") }
 
-    private fun analyse(uri: Uri, name: String) {
+    private fun analyse() {
         val context = appContext ?: return
         val r = runner ?: return
+        val (uri, name) = source ?: return
+        val window = trim ?: MusicTrim.Window(0f, MusicTrim.MAX_SECONDS)
         musicJob?.cancel()
         pendingMusic = null
+        musicError = null
         musicJob = viewModelScope.launch {
             musicProgress = 0f
             analysingName = name
             try {
                 val decoded = withContext(Dispatchers.IO) {
-                    MusicDecoder.decode(context, uri, musicFile()!!, onProgress = { musicProgress = 0.3f * it })
+                    MusicDecoder.decode(context, uri, musicFile()!!, window.start, window.length, onProgress = { musicProgress = 0.3f * it })
                 }
                 val (beats, downs) = BeatTracker.track(r, decoded.mono, decoded.sampleRate) { musicProgress = 0.3f + 0.7f * it }
                 music = SlideMusic(uri, name, decoded, beats, downs)

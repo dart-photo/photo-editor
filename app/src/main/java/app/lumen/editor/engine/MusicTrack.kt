@@ -10,16 +10,19 @@ class EncodedAudio(val format: MediaFormat, val samples: List<Sample>) {
     class Sample(val data: ByteArray, val ptsUs: Long, val flags: Int)
 }
 
-/** The slideshow's sound: the decoded music cut to the video length with a fade-out, encoded as AAC-LC. */
+/** The slideshow's sound: the decoded clip cut to the video length with a fade-out (and a fade-in mid-song), encoded as AAC-LC. */
 object MusicTrack {
     private const val TIMEOUT_US = 10_000L
     const val FADE_SECONDS = 1f
+    /** Fade-in when the clip starts mid-song, so it does not open with a click. */
+    const val FADE_IN_SECONDS = 0.3f
 
     fun encode(music: DecodedMusic, seconds: Float, cancelled: () -> Boolean = { false }): EncodedAudio {
         val rate = music.sampleRate
         val ch = music.channels
         val total = minOf(music.frames, (seconds * rate).toLong())
         val fade = (FADE_SECONDS * rate).toLong()
+        val fadeIn = if (music.startSeconds > 0f) (FADE_IN_SECONDS * rate).toLong() else 0L
         val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, ch).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, 64_000 * ch)
@@ -52,7 +55,7 @@ object MusicTrack {
                                 input.readFully(raw, 0, n * bytesPerFrame)
                                 // Apply the end fade in place (16-bit little endian).
                                 for (k in 0 until n) {
-                                    val g = MusicPcm.fadeGain(frame + k, total, fade)
+                                    val g = MusicPcm.fadeGain(frame + k, total, fade) * MusicPcm.fadeInGain(frame + k, fadeIn)
                                     if (g >= 1f) continue
                                     for (c in 0 until ch) {
                                         val p = (k * ch + c) * 2

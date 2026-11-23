@@ -129,7 +129,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 ### Trình chiếu
 - Ghép 2–20 ảnh thành **video MP4** (H.264, 720p / 1080p, 30 hình/giây) hoặc **GIF động** (320 / 480 px, 10 hình/giây, bộ mã hoá GIF tự viết, khuếch tán màu tuỳ chọn).
 - Chuyển cảnh mờ dần, trượt hoặc zoom Ken Burns; 1–6 giây mỗi ảnh; tỉ lệ 16:9, 9:16, 1:1, 4:5; đổi thứ tự, bỏ ảnh; xem trước chạy lặp.
-- **Khớp nhạc (kiểu CapCut):** chọn **một file nhạc** trong máy (MP3, M4A, OGG, FLAC, WAV…); app bắt nhịp và nhịp mạnh bằng mô hình **Beat This!** (CPJKU, MIT, tải một lần 3,5 MB, chạy offline), hiện BPM, rồi đổi ảnh **đúng nhịp** (1, 2, 4 hoặc 8 nhịp mỗi ảnh, gần nhất với số giây đã chọn). Hiệu ứng nhịp: Tổng hợp, Zoom giật, Rung, Glitch (tách màu RGB), Chớp sáng, Chỉ cắt; nhịp đổi ảnh và nhịp mạnh đánh mạnh hơn. Xem trước phát nhạc và chạy theo nhạc; video MP4 có tiếng (AAC, cắt đúng độ dài video, nhỏ dần 1 giây cuối). Dùng 2 phút đầu bài; GIF không có tiếng nhưng vẫn đổi ảnh theo nhịp.
+- **Khớp nhạc (kiểu CapCut):** chọn **một file nhạc** trong máy (MP3, M4A, OGG, FLAC, WAV…); app bắt nhịp và nhịp mạnh bằng mô hình **Beat This!** (CPJKU, MIT, tải một lần 3,5 MB, chạy offline), hiện BPM, rồi đổi ảnh **đúng nhịp** (1, 2, 4 hoặc 8 nhịp mỗi ảnh, gần nhất với số giây đã chọn). Hiệu ứng nhịp: Tổng hợp, Zoom giật, Rung, Glitch (tách màu RGB), Chớp sáng, Chỉ cắt; nhịp đổi ảnh và nhịp mạnh đánh mạnh hơn. Xem trước phát nhạc và chạy theo nhạc; video MP4 có tiếng (AAC, cắt đúng độ dài video, nhỏ dần 1 giây cuối). **Cắt nhạc:** app đọc cả bài và vẽ dạng sóng; kéo hai đầu để chọn đoạn từ 5 giây đến 2 phút (mặc định 2 phút đầu), bấm "Bắt nhịp đoạn này" để phân tích lại đúng đoạn đó; xem trước và video dùng đoạn đã chọn (vào nhỏ dần 0,3 giây nếu không bắt đầu từ đầu bài). GIF không có tiếng nhưng vẫn đổi ảnh theo nhịp.
 - **Preset trình chiếu** (quản lý như preset ảnh): 9 preset có sẵn (Giật theo nhạc, Quẩy, Glitch, Chớp nháy, Story 4:5, Du lịch, Kỷ niệm, Điện ảnh, Nhẹ nhàng), mỗi preset đặt chuyển cảnh, số giây mỗi ảnh, hiệu ứng nhịp và tỉ lệ khung. "Lưu preset" giữ kiểu đang chỉnh vào "Của tôi"; giữ một preset để chia sẻ thành file hoặc xoá; "Nhập từ file" thêm preset người khác gửi.
 - Video lưu vào `Phim/Lumen`, GIF vào `Ảnh/Lumen`.
 
@@ -209,7 +209,7 @@ Bố cục (ghép ảnh, meme, poster, ảnh chụp màn hình)
 Trình chiếu
   ui/slideshow/         SlideshowScreen (xem trước có nhạc), SlideshowViewModel, SlideshowPresetSection
   engine/               SlideshowTiming (chuyển cảnh), BeatTiming + BeatFxPixels (khớp nhịp, hiệu ứng), BeatMath
-                        (log-mel, chia đoạn, lọc nhịp), MusicDecoder / MusicTrack (nhạc → PCM → AAC), Mp4Slideshow,
+                        (log-mel, chia đoạn, lọc nhịp), MusicDecoder / MusicTrack (nhạc → PCM → AAC), MusicTrim (chọn đoạn), Mp4Slideshow,
                         GifEncoder, SlideshowFrame
   data/                 SlideshowPresets (preset có sẵn + của tôi)
 
