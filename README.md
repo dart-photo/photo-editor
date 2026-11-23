@@ -171,17 +171,57 @@ Nguồn, SHA-256 và giấy phép chi tiết của từng file nằm trong [`app
 CI hằng tuần ([`.github/workflows/model-packs.yml`](.github/workflows/model-packs.yml), script `scripts/check-model-packs.py`) làm hai việc. Nó kiểm tra từng link còn trả về đúng file; nếu không, lượt chạy báo đỏ. Nó cũng kiểm tra nguồn có model mới hơn không; nếu có, CI mở một issue. Cập nhật model vẫn làm tay: kiểm tra đầu vào / đầu ra, thử trên máy, rồi đổi URL, SHA và cỡ file.
 
 ## Cấu trúc mã
+
+Theo tính năng, gốc `app/src/main/java/app/lumen/editor/` (màn hình ở `ui/`, logic thuần ở `engine/` · `collage/` · `camera/`, có test):
+
 ```
-app/src/main/java/app/lumen/editor/
-  model/     EditState và các phần (cắt, chỉnh, bộ lọc, mặt, trang điểm, tóc, dáng, tách nền, xoá vật thể…), Layers, Collage, History
-  data/      DraftStore, ImageIO, PresetStore + Presets (preset có sẵn, tự động), LUT, mask, mặt, patch,
-             ModelPacks + ModelStore + ModelDownloader (gói model), SettingsStore
-  engine/    Shaders (1 pass "develop"), EditRenderer, PreviewView, bộ lọc, mặt, trang điểm, tóc, dáng, xoá phông,
-             tách nền, BackgroundPlate (nền bằng ảnh), layer, khung…
-  engine/ai/ ModelRunner (ONNX Runtime), nhận diện mặt / tóc / dáng, tách nền, MobileSAM, độ sâu, siêu nét, phục hồi mặt
-  collage/   bố cục lưới / đa giác / tự do / nối dài, gợi ý bố cục
-  ui/        home, editor (+ tools/: một file cho mỗi công cụ, ToolIcons, DemoThumbs), collage, batch, settings,
-             common (dialog lưu ảnh, gói model, chia sẻ preset), i18n, theme (màu theo logo, logo sáng / tối)
+Trang chủ & nháp
+  ui/home/              HomeScreen, HomeEntries (thẻ lớn, hàng công cụ), DraftsScreen
+  data/                 DraftStore (tự lưu, nháp hỏng), ImageIO (đọc / lưu MediaStore)
+  ui/common/            PhotoSource (mở app Thư viện), ExportDialog, CustomSizeSection
+
+Màn sửa ảnh
+  ui/editor/            EditorScreen, EditorViewModel, PreviewBox (vị trí ảnh + zoom), CropOverlay
+  ui/editor/tools/      mỗi công cụ một Panel (+ Overlay để tô / kéo): Adjust, Color, Filter, Curves, Local,
+                        Face, Makeup, Hair, Body, Cutout, Bokeh, Remove, Clone, Text, Paint, Mosaic, Frame…
+  model/                EditState (mọi thông số), Layers, Makeup, Hair, Body, Removal, History (undo / redo)
+  engine/               EditRenderer + Shaders (một pass "develop"), PreviewView, LayerRenderer, Looks (bộ lọc),
+                        FaceRender / Makeup* / Hair* / BodyWarp, Bokeh*, Region* / Local*, ObjectRemoval, ViewZoom
+  data/                 PresetStore + Presets (preset ảnh), LutStore + CubeLut, MaskStore, FaceStore, PatchStore
+
+AI (chạy trên máy)
+  engine/ai/            ModelRunner (ONNX Runtime); FaceDetector, LiveFaceTracker (MediaPipe); Segmenter, MaskRefine,
+                        HairSegmenter, PoseDetector, SamSegmenter, DepthEstimator, Upscaler, FaceRestorer, Colorizer,
+                        TextOcr, BeatTracker
+  data/                 ModelPacks (link + SHA cố định) → ModelDownloader → ModelStore
+
+Máy ảnh
+  ui/camera/            CameraScreen (CameraX, thẻ Làm đẹp / Preset / Bộ lọc / Vui nhộn / Sticker), CameraViewModel
+  camera/               CameraLooks (tỉ lệ, bộ lọc, hiệu ứng), FaceStickers (đặt sticker theo landmark)
+  data/                 StickerAssets (gói sticker tải về)
+
+Bố cục (ghép ảnh, meme, poster, ảnh chụp màn hình)
+  ui/collage/           CollageScreen, CollageViewModel
+  collage/              CollageLayout / PolyLayout / FreeLayout / StitchLayout, MemeLayout, PosterTemplates,
+                        ScreenshotStitch, CollageRenderer (vẽ chung cho xem trước và ảnh xuất)
+  data/                 CollageTemplateStore, PosterTemplateStore
+
+Trình chiếu
+  ui/slideshow/         SlideshowScreen (xem trước có nhạc), SlideshowViewModel, SlideshowPresetSection
+  engine/               SlideshowTiming (chuyển cảnh), BeatTiming + BeatFxPixels (khớp nhịp, hiệu ứng), BeatMath
+                        (log-mel, chia đoạn, lọc nhịp), MusicDecoder / MusicTrack (nhạc → PCM → AAC), Mp4Slideshow,
+                        GifEncoder, SlideshowFrame
+  data/                 SlideshowPresets (preset có sẵn + của tôi)
+
+Ảnh thẻ · Sửa hàng loạt · Cài đặt
+  ui/idphoto/ + engine/IdPhoto*      quy cách, căn đầu, kiểm tra, bản in
+  ui/batch/ + data/BatchPlan         một preset / tách nền / watermark cho nhiều ảnh
+  ui/settings/ + data/SettingsStore  giao diện, ngôn ngữ, gói model
+
+Dùng chung
+  ui/common/            ZoomFrame (khung vừa vùng hiển thị, cắt tràn, zoom 1–8×) + ZoomButtons, ModelPackDialog,
+                        PresetShare, FontPicker, StackOrderRow, HintBanner
+  ui/i18n/, ui/theme/   chuỗi Việt / Anh, màu và logo
 ```
 
 Thứ tự xử lý trong shader:
