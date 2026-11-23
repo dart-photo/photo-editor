@@ -25,6 +25,7 @@ Gọn trong một màn hình, chạy theo giao diện sáng / tối và tiếng 
 
 ### Màn sửa ảnh
 Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các **công cụ** của nhóm đang chọn, đều có icon. Giữ tay trên ảnh để so với ảnh gốc. Có undo/redo, chép / dán chỉnh sửa sang ảnh khác, histogram.
+Ở các công cụ chỉnh sửa (khuôn mặt, trang điểm, tóc, dáng, tách nền, xoá phông, xoá vật thể, xoá chữ, sao chép, cục bộ, theo vùng, chữ & ảnh, vẽ, che, biến dạng, kéo dài, ánh sáng) có thể **phóng to / thu nhỏ ảnh**: chụm hai ngón (đến 8×), kéo hai ngón để di chuyển, hoặc nút ＋ / − / ⤢ (vừa màn hình) ở góc ảnh; một ngón vẫn để tô / xoá. Các công cụ chỉnh màu giữ ảnh vừa màn hình.
 
 **Preset**
 - **Tự động:** phân tích ảnh trên máy (có mặt không, sáng hay tối, có phải phong cảnh), chọn preset hợp rồi chỉnh thêm độ sáng cho đúng ảnh.
@@ -204,7 +205,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Emulator: AVD `lumen37` (Pixel 7, API 37, arm64), chạy bằng `~/Library/Android/sdk/emulator/emulator -avd lumen37`. CA công ty đã được cài làm CA người dùng trên emulator, để bản debug tải được model.
 
 ## Kiểm thử
-- 1196 unit test pass; `lintDebug` không có lỗi.
+- 1202 unit test pass; `lintDebug` không có lỗi.
 - Đã chạy tay trên emulator, cả tiếng Việt / English và sáng / tối. **Chưa thử trên máy thật.**
 - Chi tiết từng tính năng (đã thử gì, chưa thử gì, unit test nào): [../spec/STATUS.md](../spec/STATUS.md).
 

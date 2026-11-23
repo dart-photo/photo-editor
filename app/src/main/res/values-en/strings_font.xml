@@ -25,4 +25,7 @@
     <string name="tone_warmth">Warm / cool</string>
     <string name="tone_hint">Measures the light and colour of the photo around the pasted picture and adjusts the picture to fit.</string>
     <string name="tone_nothing">The pasted picture is almost fully transparent; there is nothing to match.</string>
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="zoom_fit">Fit to screen</string>
 </resources>

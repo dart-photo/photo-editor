@@ -37,6 +37,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
@@ -135,6 +142,12 @@ private enum class Tool(@StringRes val labelRes: Int) {
     Text(R.string.tx_tool), OldPhoto(R.string.op_tool),
 }
 
+/** Tools whose preview can be zoomed (pinch, two-finger pan, + / −): the editing tools, not the colour / whole-photo ones. */
+private val ZOOM_TOOLS = setOf(
+    Tool.Face, Tool.Makeup, Tool.Hair, Tool.Body, Tool.FaceRestore, Tool.Cutout, Tool.Bokeh, Tool.Remove, Tool.Text, Tool.Clone,
+    Tool.Local, Tool.Region, Tool.Layers, Tool.Paint, Tool.Mosaic, Tool.Liquify, Tool.Reshape, Tool.Stretch, Tool.LightFx,
+)
+
 /** Tool bar groups (two rows: groups, then the tools of the selected group). */
 private enum class ToolGroup(@StringRes val labelRes: Int, val tools: List<Tool>) {
     Presets(R.string.preset_group_preset, listOf(Tool.Preset)),
@@ -230,11 +243,15 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     LaunchedEffect(tool) {
         // A message belongs to the tool that raised it; it must not follow the user to other tools.
         vm.clearError()
+        // Each tool starts fitted; colour tools never zoom.
+        EditorZoom.state = app.lumen.editor.engine.ViewZoom.State()
         if (tool != Tool.Text) { textEditing = false; vm.clearTextLines() }
         if (tool != Tool.Body) { bodyTattoo = false; tattooStrokes = emptyList() }
         if (tool != Tool.Cutout) pastedMode = null
     }
     LaunchedEffect(shown) { shown?.let(previewView::setImage) }
+    LaunchedEffect(previewView) { androidx.compose.runtime.snapshotFlow { EditorZoom.state }.collect(previewView::setViewZoom) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { EditorZoom.state = app.lumen.editor.engine.ViewZoom.State() } }
 
     // "Nền: Ảnh": the render leaves the background transparent; the chosen photo goes underneath.
     fun underlayBackground(rendered: Bitmap, s: EditState): Bitmap {
@@ -351,7 +368,40 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         }
 
         val clearArgb = MaterialTheme.colorScheme.background.toArgb()
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val zoomable = tool in ZOOM_TOOLS && preview != null
+        var previewSize by remember { mutableStateOf(0f to 0f) }
+        // Where two fingers already mean something (moving / pinching a layer), the canvas zoom yields.
+        val twoFingerOwned = (tool == Tool.Layers && layerSelected != null) || (tool == Tool.Cutout && pastedMode == "move")
+        val currentZoomable by androidx.compose.runtime.rememberUpdatedState(zoomable && !twoFingerOwned)
+        val currentPreview by androidx.compose.runtime.rememberUpdatedState(preview)
+        val currentCrop by androidx.compose.runtime.rememberUpdatedState(state.crop)
+        Box(
+            Modifier.weight(1f).fillMaxWidth()
+                // Zoomed overlays (layers, brushes) must not spill over the panels around the preview.
+                .clipToBounds()
+                .onSizeChanged { previewSize = it.width.toFloat() to it.height.toFloat() }
+                .pointerInput(Unit) {
+                // Seen before the overlays (Initial pass): two fingers zoom and pan the view; brush overlays cancel a
+                // stroke when a second finger lands, so nothing is painted by the pinch.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    do {
+                        val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        val photo = currentPreview
+                        if (currentZoomable && photo != null && event.changes.count { it.pressed } >= 2) {
+                            val w = size.width.toFloat()
+                            val h = size.height.toFloat()
+                            val fit = previewFit(w, h, photo.width, photo.height, currentCrop, fullCanvas = false)
+                            val c = event.calculateCentroid(useCurrent = false)
+                            val pan = event.calculatePan()
+                            EditorZoom.state = app.lumen.editor.engine.ViewZoom.pinch(fit, w, h, EditorZoom.state, c.x, c.y, event.calculateZoom(), pan.x, pan.y)
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
             AndroidView(
                 factory = { previewView },
                 update = { v ->
@@ -394,8 +444,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             }
             if (preview != null) {
                 // Layer positions are relative to the cropped image, so hide them in the full-canvas crop view.
-                if (compositeBitmap != null) Image(compositeBitmap.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))  // opaque: a framed image has another aspect than the GL view behind it
-                if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers || (tool == Tool.Cutout && pastedMode == "move"), hideLayers = compositeBitmap != null, photo = lensPhoto.takeIf { hasLens }, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
+                if (compositeBitmap != null && EditorZoom.state.isIdentity) Image(compositeBitmap.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))  // opaque: a framed image has another aspect than the GL view behind it
+                if (tool != Tool.Crop) LayerOverlay(state, vm, preview, interactive = tool == Tool.Layers || (tool == Tool.Cutout && pastedMode == "move"), hideLayers = compositeBitmap != null && EditorZoom.state.isIdentity, photo = lensPhoto.takeIf { hasLens }, selected = layerSelected, onSelect = { layerSelected = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Paint) PaintOverlay(state, vm, preview, brush, Modifier.fillMaxSize())
                 if (tool == Tool.Mosaic) MosaicOverlay(state, vm, preview, mosaicBrush, Modifier.fillMaxSize())
                 if (tool == Tool.Liquify) LiquifyOverlay(state, vm, preview, warpBrush, Modifier.fillMaxSize())
@@ -432,6 +482,18 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 }
             }
             if (preview == null || busy) CircularProgressIndicator()
+            if (zoomable) ZoomButtons(
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                zoomed = !EditorZoom.state.isIdentity,
+                onStep = { factor ->
+                    val photo = preview ?: return@ZoomButtons
+                    val (w, h) = previewSize
+                    if (w <= 0f || h <= 0f) return@ZoomButtons
+                    val fit = previewFit(w, h, photo.width, photo.height, state.crop, fullCanvas = false)
+                    EditorZoom.state = app.lumen.editor.engine.ViewZoom.step(fit, w, h, EditorZoom.state, factor)
+                },
+                onReset = { EditorZoom.state = app.lumen.editor.engine.ViewZoom.State() },
+            )
         }
 
         when (tool) {
@@ -565,3 +627,26 @@ private fun EditorNotice(text: String, onDismiss: () -> Unit) {
         }
     }
 }
+
+/** Zoom controls over the preview of an editing tool: +, −, and back to fit while zoomed. */
+@Composable
+private fun ZoomButtons(modifier: Modifier, zoomed: Boolean, onStep: (Float) -> Unit, onReset: () -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        @Composable
+        fun btn(label: String, desc: String, onClick: () -> Unit) {
+            androidx.compose.material3.Surface(
+                onClick = onClick,
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                shadowElevation = 2.dp,
+                modifier = Modifier.size(40.dp).semantics { contentDescription = desc },
+            ) {
+                Box(contentAlignment = Alignment.Center) { Text(label, style = MaterialTheme.typography.titleMedium) }
+            }
+        }
+        btn("+", stringResource(R.string.zoom_in)) { onStep(1.5f) }
+        btn("−", stringResource(R.string.zoom_out)) { onStep(1f / 1.5f) }
+        if (zoomed) btn("⤢", stringResource(R.string.zoom_fit), onReset)
+    }
+}
+

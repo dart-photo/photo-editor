@@ -45,6 +45,8 @@ fun StretchOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, modif
             var changed = false
             do {
                 val event = awaitPointerEvent()
+                // A second finger is a pinch-zoom of the view: drop the half-done drag.
+                if (event.changes.count { it.pressed } >= 2) { if (changed) vm.revert(); changed = false; break }
                 val change = event.changes[0]
                 if (change.pressed) {
                     // Back to unstretched output coordinates: the band is defined on the cropped, unstretched image.

@@ -55,20 +55,25 @@ fun PictureEraseOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, 
             }
             add(down.position)
             down.consume()
+            var cancelled = false
             do {
                 val event = awaitPointerEvent()
+                // A second finger is a pinch-zoom of the view: drop the stroke.
+                if (event.changes.count { it.pressed } >= 2) { cancelled = true; break }
                 event.changes.forEach { ch ->
                     if (ch.pressed) { add(ch.position); ch.consume() }
                 }
             } while (event.changes.any { it.pressed })
             finger = null
-            vm.commit()
+            if (cancelled) vm.revert() else vm.commit()
         }
     }
 
     Canvas(modifier.then(gestures)) {
         val p = finger ?: return@Canvas
-        val r = brush * minOf(size.width, size.height) / 2f
+        // Same scale as the stroke (the photo's box), so the ring matches what is erased at any zoom.
+        val b = box(size.width, size.height)
+        val r = brush * minOf(b.width, b.height) / 2f
         drawCircle(Color.Black, r, p, style = DrawStroke(3f))
         drawCircle(Color.White, r, p, style = DrawStroke(1.5f))
     }

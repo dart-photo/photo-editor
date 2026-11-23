@@ -95,6 +95,13 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    /** Preview zoom of the editing tools (ViewZoom). */
+    fun setViewZoom(z: ViewZoom.State) {
+        if (renderer.viewZoom == z) return
+        renderer.viewZoom = z
+        requestRender()
+    }
+
     /** Camera live beauty (smooth, bright), 0..1 each. */
     fun setLiveBeauty(smooth: Float, bright: Float) {
         if (renderer.liveBeauty == (smooth to bright)) return

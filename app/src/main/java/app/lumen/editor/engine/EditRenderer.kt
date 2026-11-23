@@ -24,6 +24,9 @@ class EditRenderer {
 
     /** Camera live beauty strengths (smooth, bright), 0..1; 0 outside the camera screen. */
     @Volatile var liveBeauty: Pair<Float, Float> = 0f to 0f
+
+    /** Preview zoom (ViewZoom); never applied to the full-canvas crop view or to offscreen renders. */
+    @Volatile var viewZoom: ViewZoom.State = ViewZoom.State()
     @Volatile var cutoutMask: Mask? = null
     // On-screen only: tint what lies outside the mask while the cutout tool is open.
     @Volatile var showCutoutMask: Boolean = false
@@ -113,7 +116,8 @@ class EditRenderer {
         val s = state
         val crop = if (showFullCanvas) s.crop.fullCanvas() else s.crop
         val (outW, outH) = Geometry.outputSize(srcW, srcH, crop)
-        val box = Geometry.fit(viewW.toFloat(), viewH.toFloat(), outW.toFloat() / outH)
+        val fit = Geometry.fit(viewW.toFloat(), viewH.toFloat(), outW.toFloat() / outH)
+        val box = if (showFullCanvas) fit else ViewZoom.box(fit, viewW.toFloat(), viewH.toFloat(), viewZoom)
         // GL viewport origin is bottom-left.
         GLES30.glViewport(
             box.left.toInt(), (viewH - box.top - box.height).toInt(),

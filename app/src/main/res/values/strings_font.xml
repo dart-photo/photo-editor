@@ -25,4 +25,7 @@
     <string name="tone_warmth">Ấm / lạnh</string>
     <string name="tone_hint">Đo độ sáng và tông màu của vùng ảnh nền quanh chỗ dán, rồi chỉnh ảnh dán cho hợp.</string>
     <string name="tone_nothing">Ảnh dán gần như trong suốt, không có gì để khớp màu.</string>
+    <string name="zoom_in">Phóng to</string>
+    <string name="zoom_out">Thu nhỏ</string>
+    <string name="zoom_fit">Vừa màn hình</string>
 </resources>
