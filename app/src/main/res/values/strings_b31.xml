@@ -17,4 +17,16 @@
     <string name="slide_beat_glitch">Glitch</string>
     <string name="slide_beat_flash">Chớp sáng</string>
     <string name="slide_beat_mix">Tổng hợp</string>
+    <string name="slp_section">Preset trình chiếu</string>
+    <string name="slp_mine_empty">Chỉnh xong kiểu trình chiếu, bấm “Lưu preset” để dùng lại lần sau.</string>
+    <string name="slp_save_note">Preset giữ chuyển cảnh, số giây mỗi ảnh, hiệu ứng nhịp và tỉ lệ khung. Ảnh và nhạc không nằm trong preset.</string>
+    <string name="slp_beat_drop">Giật theo nhạc</string>
+    <string name="slp_hype">Quẩy</string>
+    <string name="slp_glitch">Glitch</string>
+    <string name="slp_flash">Chớp nháy</string>
+    <string name="slp_story">Story 4:5</string>
+    <string name="slp_travel">Du lịch</string>
+    <string name="slp_memories">Kỷ niệm</string>
+    <string name="slp_cinematic">Điện ảnh</string>
+    <string name="slp_gentle">Nhẹ nhàng</string>
 </resources>

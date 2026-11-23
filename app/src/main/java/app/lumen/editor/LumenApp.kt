@@ -18,6 +18,7 @@ class LumenApp : Application() {
     val luts: LutStore by lazy { LutStore(File(filesDir, "luts")) }
     val settings: SettingsStore by lazy { SettingsStore(File(filesDir, "settings")) }
     val presets: PresetStore by lazy { PresetStore(File(filesDir, "presets")) }
+    val slideshowPresets: app.lumen.editor.data.SlideshowPresetStore by lazy { app.lumen.editor.data.SlideshowPresetStore(File(filesDir, "slideshow_presets")) }
     val collageTemplates: CollageTemplateStore by lazy { CollageTemplateStore(File(filesDir, "collage-templates")) }
     val posterTemplates: app.lumen.editor.data.PosterTemplateStore by lazy { app.lumen.editor.data.PosterTemplateStore(File(filesDir, "poster-templates")) }
     val masks: MaskStore by lazy { MaskStore(File(filesDir, "masks")) }

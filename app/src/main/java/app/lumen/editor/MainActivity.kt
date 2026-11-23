@@ -233,7 +233,7 @@ private fun AppRoot(store: DraftStore) {
         }
         is Screen.Slideshow -> ScreenScope(s) {
             val app = LocalContext.current.applicationContext as LumenApp
-            val vm = viewModel { SlideshowViewModel(s.paths, app, app.models, app.modelStore, app.modelDownloads) }
+            val vm = viewModel { SlideshowViewModel(s.paths, app, app.models, app.modelStore, app.modelDownloads, app.slideshowPresets) }
             SlideshowScreen(vm, onClose = { screen = Screen.Home })
         }
         Screen.Camera -> ScreenScope(s) {

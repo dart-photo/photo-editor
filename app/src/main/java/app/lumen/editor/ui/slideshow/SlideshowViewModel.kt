@@ -17,6 +17,9 @@ import app.lumen.editor.data.ImageIO
 import app.lumen.editor.data.ModelDownloader
 import app.lumen.editor.data.ModelPacks
 import app.lumen.editor.data.ModelStore
+import app.lumen.editor.data.SlideshowLook
+import app.lumen.editor.data.SlideshowPreset
+import app.lumen.editor.data.SlideshowPresetStore
 import app.lumen.editor.engine.BeatFxPixels
 import app.lumen.editor.engine.BeatStyle
 import app.lumen.editor.engine.BeatTiming
@@ -61,6 +64,7 @@ class SlideshowViewModel(
     private val runner: ModelRunner? = null,
     private val store: ModelStore? = null,
     private val downloads: ModelDownloader? = null,
+    val presetStore: SlideshowPresetStore? = null,
 ) : ViewModel() {
     var photos by mutableStateOf(paths); private set
     var previews by mutableStateOf<Map<String, Bitmap>>(emptyMap()); private set
@@ -85,6 +89,34 @@ class SlideshowViewModel(
     /** Name of the song being analysed. */
     var analysingName by mutableStateOf<String?>(null); private set
     private var musicJob: Job? = null
+
+    /** The last preset applied; shown as selected while the settings still match it. */
+    var presetId by mutableStateOf<String?>(null); private set
+    /** Saved presets ("Của tôi"); reloaded after a save, import or delete. */
+    var myPresets by mutableStateOf(presetStore?.list().orEmpty()); private set
+
+    fun look() = SlideshowLook(transition, seconds, beatStyle, ratio)
+
+    fun isApplied(p: SlideshowPreset) = presetId == p.id && look() == p.look
+
+    fun applyPreset(p: SlideshowPreset) {
+        transition = p.look.transition
+        seconds = p.look.seconds.coerceIn(SlideshowLook.MIN_SECONDS, SlideshowLook.MAX_SECONDS)
+        beatStyle = p.look.beatStyle
+        ratio = p.look.ratio
+        presetId = p.id
+    }
+
+    fun savePreset(name: String): SlideshowPreset? = presetStore?.save(name, look())?.also { myPresets = presetStore.list(); presetId = it.id }
+
+    fun importPreset(text: String): Result<SlideshowPreset> =
+        (presetStore ?: return Result.failure(IllegalStateException())).importJson(text).onSuccess { myPresets = presetStore.list() }
+
+    fun deletePreset(id: String) {
+        presetStore?.delete(id)
+        myPresets = presetStore?.list().orEmpty()
+        if (presetId == id) presetId = null
+    }
 
     val aspect get() = ratio.first.toFloat() / ratio.second
     val fps get() = if (format == SlideFormat.Gif) GIF_FPS else VIDEO_FPS
@@ -262,6 +294,6 @@ class SlideshowViewModel(
         private const val MAX_ZOOM = 1.12f
         val VIDEO_SIDES = listOf(1280, 1920)
         val GIF_SIDES = listOf(320, 480)
-        val RATIOS = listOf(16 to 9, 9 to 16, 1 to 1, 4 to 5)
+        val RATIOS = SlideshowLook.RATIOS
     }
 }

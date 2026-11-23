@@ -17,21 +17,24 @@ import java.io.File
 const val PRESET_EXTENSION = "lumenpreset"
 
 /** Sends [preset] as a small .lumenpreset file through the Android share sheet (Zalo, Messenger, Drive…). */
-fun sharePreset(context: Context, store: PresetStore, preset: Preset) {
+fun sharePreset(context: Context, store: PresetStore, preset: Preset) = sharePresetText(context, preset.name, store.exportJson(preset))
+
+/** Shares a preset file body (photo or slideshow preset) named after [name]. */
+fun sharePresetText(context: Context, name: String, body: String) {
     val dir = File(context.cacheDir, "shared").apply { mkdirs() }
     // Old shared presets are not needed once sent; keep the folder small (the clipboard image lives in shared/clip).
     dir.listFiles()?.filter { it.isFile && it.name.endsWith(".$PRESET_EXTENSION") }?.forEach { it.delete() }
-    val safe = preset.name.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "preset" }.take(40)
+    val safe = name.replace(Regex("[\\\\/:*?\"<>|]"), "").trim().ifEmpty { "preset" }.take(40)
     val file = File(dir, "$safe.$PRESET_EXTENSION")
-    file.writeText(store.exportJson(preset), Charsets.UTF_8)
+    file.writeText(body, Charsets.UTF_8)
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND)
         .setType("application/octet-stream")
         .putExtra(Intent.EXTRA_STREAM, uri)
-        .putExtra(Intent.EXTRA_SUBJECT, preset.name)
+        .putExtra(Intent.EXTRA_SUBJECT, name)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     try {
-        context.startActivity(Intent.createChooser(send, context.getString(R.string.preset_share_title, preset.name)))
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.preset_share_title, name)))
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, context.getString(R.string.preset_share_none), Toast.LENGTH_SHORT).show()
     }

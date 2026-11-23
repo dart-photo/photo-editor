@@ -128,7 +128,8 @@ fun SlideshowScreen(vm: SlideshowViewModel, onClose: () -> Unit) {
 
         PhotoStrip(vm, selected) { selected = it }
 
-        Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+            SlideshowPresetSection(vm)
             ChipRow(stringResource(R.string.slide_format)) {
                 FilterChip(selected = vm.format == SlideFormat.Mp4, onClick = { vm.format = SlideFormat.Mp4; vm.sizeIndex = 0 }, label = { Text(stringResource(R.string.slide_mp4)) })
                 FilterChip(selected = vm.format == SlideFormat.Gif, onClick = { vm.format = SlideFormat.Gif; vm.sizeIndex = 0 }, label = { Text("GIF") })

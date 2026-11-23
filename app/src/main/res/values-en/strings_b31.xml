@@ -17,4 +17,16 @@
     <string name="slide_beat_glitch">Glitch</string>
     <string name="slide_beat_flash">Flash</string>
     <string name="slide_beat_mix">Mix</string>
+    <string name="slp_section">Slideshow presets</string>
+    <string name="slp_mine_empty">Once the show looks right, tap “Save preset” to reuse it next time.</string>
+    <string name="slp_save_note">A preset keeps the transition, seconds per photo, beat effect and frame ratio. Photos and music are not part of it.</string>
+    <string name="slp_beat_drop">Beat drop</string>
+    <string name="slp_hype">Hype</string>
+    <string name="slp_glitch">Glitch</string>
+    <string name="slp_flash">Flash</string>
+    <string name="slp_story">Story 4:5</string>
+    <string name="slp_travel">Travel</string>
+    <string name="slp_memories">Memories</string>
+    <string name="slp_cinematic">Cinematic</string>
+    <string name="slp_gentle">Gentle</string>
 </resources>
