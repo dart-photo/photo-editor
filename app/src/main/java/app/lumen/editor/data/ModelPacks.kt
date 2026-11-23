@@ -132,11 +132,12 @@ object ModelPacks {
     )
 
     // Beat This! small0 (Foscarin, Schlüter & Widmer, ISMIR 2024; code and weights MIT): beat and downbeat tracking for
-    // the music slideshow. Exported to ONNX from the official checkpoint (max logit difference 5e-5 against PyTorch).
+    // the music slideshow. ONNX export of the official checkpoint with int8 weights (10.5 → 3.5 MB); on real music its beats
+    // match the fp32 model (F ≥ 0.98 at ±20 ms) and it is as accurate against true beats (see MODELS.md).
     val BEAT = ModelPack(
         "beat",
-        listOf(ModelFile("beat_this_small0.onnx", "a0eff41db5a464dfc35a636bf89dd35cf9298b992d9d64e950165cbf508bce6d", 10_499_002)),
-        "https://github.com/thanhngochoang/image-generator-model/releases/download/beat-2026.11.23/beat_this_small0.onnx",
+        listOf(ModelFile("beat_this_small0_int8w.onnx", "30816a35c7bde6b43186d492a150d03677262e4b96c3381c0629e2a510b32e9d", 3_549_603)),
+        "https://github.com/thanhngochoang/image-generator-model/releases/download/beat-2026.11.23/beat_this_small0_int8w.onnx",
         "MIT",
     )
 

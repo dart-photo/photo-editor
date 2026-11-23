@@ -6,7 +6,7 @@ import kotlinx.coroutines.withContext
 
 /** Beats and downbeats of a song with Beat This! small0 (CPJKU, MIT; ModelPacks.BEAT). The maths lives in [BeatMath]. */
 object BeatTracker {
-    const val MODEL = "beat_this_small0.onnx"
+    const val MODEL = "beat_this_small0_int8w.onnx"
 
     /** Beat and downbeat times (seconds) of mono [wave] at [sampleRate]; [onProgress] gets 0..1. */
     suspend fun track(runner: ModelRunner, wave: FloatArray, sampleRate: Int, onProgress: (Float) -> Unit = {}): Pair<FloatArray, FloatArray> {

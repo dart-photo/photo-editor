@@ -35,6 +35,13 @@ class ModelPacksTest {
         for (p in ModelPacks.ALL) assertTrue(p.id + ": " + p.sourceUrl, isPinned(p.sourceUrl) || p.id == "hair" || p.id == "pose")
     }
 
+    @Test fun beatPackIsTheInt8ModelOnItsOwnRelease() {
+        val beat = ModelPacks.byId("beat")!!
+        assertEquals("https://github.com/thanhngochoang/image-generator-model/releases/download/beat-2026.11.23/beat_this_small0_int8w.onnx", beat.sourceUrl)
+        assertEquals(ModelFile("beat_this_small0_int8w.onnx", "30816a35c7bde6b43186d492a150d03677262e4b96c3381c0629e2a510b32e9d", 3_549_603), beat.files.single())
+        assertEquals(app.lumen.editor.engine.ai.BeatTracker.MODEL, beat.files.single().name)
+    }
+
     @Test fun int8PacksComeFromTheModelRelease() {
         val repo = "https://github.com/thanhngochoang/image-generator-model/releases/download/models-2026.11.21/"
         val face = ModelPacks.byId("face")!!
