@@ -209,7 +209,10 @@ fun CollageScreen(vm: CollageViewModel, onClose: () -> Unit) {
                 CircularProgressIndicator()
             } else {
                 when (state.mode) {
-                    CollageMode.Grid, CollageMode.Free, CollageMode.Meme, CollageMode.Poster -> CollageCanvas(state, vm, dragTarget, Modifier.aspectRatio(state.aspect)) { box -> vm.selected = null; editCaption = box }
+                    // Two fingers already move and scale photos inside cells, so the frame zooms with its buttons only.
+                    CollageMode.Grid, CollageMode.Free, CollageMode.Meme, CollageMode.Poster -> app.lumen.editor.ui.common.ZoomFrame(state.aspect, Modifier.fillMaxSize(), pinch = false) {
+                        CollageCanvas(state, vm, dragTarget, Modifier.fillMaxSize()) { box -> vm.selected = null; editCaption = box }
+                    }
                     // The strip is as long as it needs to be; the preview scrolls along it.
                     CollageMode.StitchVertical -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         CollageCanvas(state, vm, dragTarget, Modifier.fillMaxWidth().aspectRatio(CollageRenderer.stitchAspect(state, vm.bitmaps)))

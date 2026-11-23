@@ -482,7 +482,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 }
             }
             if (preview == null || busy) CircularProgressIndicator()
-            if (zoomable) ZoomButtons(
+            if (zoomable) app.lumen.editor.ui.common.ZoomButtons(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                 zoomed = !EditorZoom.state.isIdentity,
                 onStep = { factor ->
@@ -628,25 +628,4 @@ private fun EditorNotice(text: String, onDismiss: () -> Unit) {
     }
 }
 
-/** Zoom controls over the preview of an editing tool: +, −, and back to fit while zoomed. */
-@Composable
-private fun ZoomButtons(modifier: Modifier, zoomed: Boolean, onStep: (Float) -> Unit, onReset: () -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        @Composable
-        fun btn(label: String, desc: String, onClick: () -> Unit) {
-            androidx.compose.material3.Surface(
-                onClick = onClick,
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                shadowElevation = 2.dp,
-                modifier = Modifier.size(40.dp).semantics { contentDescription = desc },
-            ) {
-                Box(contentAlignment = Alignment.Center) { Text(label, style = MaterialTheme.typography.titleMedium) }
-            }
-        }
-        btn("+", stringResource(R.string.zoom_in)) { onStep(1.5f) }
-        btn("−", stringResource(R.string.zoom_out)) { onStep(1f / 1.5f) }
-        if (zoomed) btn("⤢", stringResource(R.string.zoom_fit), onReset)
-    }
-}
 

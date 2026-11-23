@@ -152,12 +152,14 @@ private fun IdPhotoBody(vm: IdPhotoViewModel) {
         val photo = vm.result
         Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
             if (photo != null) {
-                Image(
-                    photo.asImageBitmap(),
-                    contentDescription = stringResource(R.string.id_preview_desc),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.heightIn(max = 280.dp).aspectRatio(spec.widthMm / spec.heightMm).border(1.dp, MaterialTheme.colorScheme.outline),
-                )
+                app.lumen.editor.ui.common.ZoomFrame(
+                    spec.widthMm / spec.heightMm,
+                    Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                    buttons = false,
+                    frameModifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                    Image(photo.asImageBitmap(), contentDescription = stringResource(R.string.id_preview_desc), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                }
             }
         }
         Text(stringResource(R.string.id_size_info, mm(spec.widthMm), mm(spec.heightMm), spec.widthPx, spec.heightPx, spec.dpi), style = MaterialTheme.typography.bodySmall)

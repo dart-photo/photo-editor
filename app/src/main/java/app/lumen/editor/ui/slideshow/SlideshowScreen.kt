@@ -65,8 +65,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.draw.clipToBounds
 import app.lumen.editor.R
 import app.lumen.editor.data.ModelPacks
 import app.lumen.editor.engine.BeatFx
@@ -116,11 +114,10 @@ fun SlideshowScreen(vm: SlideshowViewModel, onClose: () -> Unit) {
         }
 
         Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-            if (vm.previews.isEmpty()) CircularProgressIndicator() else BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                // The output frame, as large as fits this area for any ratio (9:16 must not grow past the box), and
-                // nothing drawn outside it: photos are cover-fitted and zoomed, so they are larger than the frame.
-                val (fw, fh) = fitFrame(maxWidth.value, maxHeight.value, vm.aspect)
-                SlideshowPreview(vm, Modifier.size(fw.dp, fh.dp).clipToBounds())
+            if (vm.previews.isEmpty()) CircularProgressIndicator() else app.lumen.editor.ui.common.ZoomFrame(vm.aspect, Modifier.fillMaxSize()) {
+                // The output frame fits this area for any ratio; photos are cover-fitted and beat-zoomed, so they are
+                // larger than the frame and ZoomFrame clips them.
+                SlideshowPreview(vm, Modifier.fillMaxSize())
             }
         }
 
@@ -311,8 +308,3 @@ private fun PhotoStrip(vm: SlideshowViewModel, selected: Int?, onSelect: (Int?) 
     }
 }
 
-/** The largest [aspect] (width / height) frame inside [w] × [h]. */
-internal fun fitFrame(w: Float, h: Float, aspect: Float): Pair<Float, Float> {
-    val a = if (aspect.isFinite() && aspect > 0f) aspect else 1f
-    return if (w / h > a) h * a to h else w to w / a
-}
