@@ -51,4 +51,6 @@
     <string name="pack_for_text">Finds text lines and watermarks in the photo so they can be removed.</string>
     <string name="pack_for_textread">Reads text so you can copy or replace it. Latin script only: Vietnamese tone marks (ạ, ả, ế…) are not recognised.</string>
     <string name="pack_for_color">Natural colours for black-and-white photos. Large file, takes a few seconds.</string>
+    <string name="pack_name_stickers">Face stickers</string>
+    <string name="pack_for_stickers">Cat ears, heart glasses, a crown… that follow the face in the Camera.</string>
 </resources>

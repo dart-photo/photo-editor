@@ -101,7 +101,37 @@ object ModelPacks {
         "Apache-2.0",
     )
 
-    val ALL = listOf(PORTRAIT, DEPTH, HAIR, POSE, SAM, INPAINT, FACE, TEXT, TEXT_READ, COLOR)
+    /** Installed names of face-sticker files: the manifest's own names with this prefix, apart from the models. */
+    const val STICKER_PREFIX = "fs_"
+
+    // Face stickers for the camera (original art, CC0): a zip on the model repo's own release; the manifest
+    // (stickers.json) says where each picture sits on the face (camera/FaceStickers).
+    val STICKERS = ModelPack(
+        "stickers",
+        listOf(
+            ModelFile(STICKER_PREFIX + "stickers.json", "b6ad4661248ebbd2a4a713f7ebf44b5cfa9afc0abcf6833a088552a64b5f8276", 3_627),
+            ModelFile(STICKER_PREFIX + "blush.png", "1263213ec792aeefa86b1d5a7280e47899c83d08390fa9390c0c4ef9d15c04b4", 43_393),
+            ModelFile(STICKER_PREFIX + "bunny_ears.png", "91a9fbbe658a133e4609cb7bd5df04001c6f32f38ab400a337ccbcfb9bf1ccf8", 51_691),
+            ModelFile(STICKER_PREFIX + "cat_ears.png", "bf1601227c221724ab9d08fe38a635cd996d87fdf107fd281dfa0c01550e6bdd", 20_768),
+            ModelFile(STICKER_PREFIX + "cat_nose.png", "35e19ebd610552d00274c2cfe5dc12ea7144cc5af6510b2f89f34eae81c43866", 3_788),
+            ModelFile(STICKER_PREFIX + "crown.png", "7be83527f843659c478cb49186ccafe0dcd3bd379516ab1f154319fb471380ca", 23_171),
+            ModelFile(STICKER_PREFIX + "devil_horns.png", "c972ae497ecd2f86f7a0155cde3638599466e253c6525c29d57e9d9b29ed9a7d", 14_908),
+            ModelFile(STICKER_PREFIX + "flower_crown.png", "433c8706fab95ed9999150e87b066f16239cb59e65a0c77a2f93b4cadf838f0b", 58_041),
+            ModelFile(STICKER_PREFIX + "halo.png", "88f01844acbf047a13d705b3aaeddbb19523cc4c858d4c27d2ecf52fb98afda5", 46_832),
+            ModelFile(STICKER_PREFIX + "heart_glasses.png", "0394f8f3b9d8fc0f8c632e8c54e3c386db456157e344071b9bc9848c98dabe09", 21_691),
+            ModelFile(STICKER_PREFIX + "mustache.png", "1e724ee6953e4eb833eafd6214356c99a198033f75d431991b6edb88797d5e0c", 7_259),
+            ModelFile(STICKER_PREFIX + "party_hat.png", "480383732aaf233b63891bb1486923e12b39b2ded661232cd96eed12459cb336", 20_227),
+            ModelFile(STICKER_PREFIX + "puppy_ears.png", "8fa65638b4e0e11e9c3ac07dabdf026d2a65e00e9207865bc9b1deab5db93634", 45_696),
+            ModelFile(STICKER_PREFIX + "puppy_nose.png", "ec661ad01f4920c0a59556341d83f49b14bd497f3f52413b5a2b66f756e68b64", 6_792),
+            ModelFile(STICKER_PREFIX + "puppy_tongue.png", "5778596fed7257a1a7fa1da8e571ac5895d89ed1082095a2651995dcd99aa1c6", 9_372),
+            ModelFile(STICKER_PREFIX + "sunglasses.png", "584bfb39bfc0173387e9002928cb3629fa1d04270fe56ce5c509220c2ca8a12a", 9_433),
+        ),
+        "https://github.com/thanhngochoang/image-generator-model/releases/download/stickers-2026.11.23/face_stickers.zip",
+        "CC0-1.0",
+        zipSha256 = "6287b361962fbeb311226c745e336cf73161b8e845eb64bbfca416d431d4f030",
+    )
+
+    val ALL = listOf(PORTRAIT, DEPTH, HAIR, POSE, SAM, INPAINT, FACE, TEXT, TEXT_READ, COLOR, STICKERS)
 
     fun byId(id: String): ModelPack? = ALL.firstOrNull { it.id == id }
 

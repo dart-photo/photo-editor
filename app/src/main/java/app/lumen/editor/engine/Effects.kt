@@ -22,6 +22,12 @@ object Effects {
         Effect("sketch", R.string.core_effect_sketch, 5, R.string.core_effect_amount_sketch),
         Effect("pixel", R.string.core_effect_pixel, 6, R.string.core_effect_amount_pixel),
         Effect("mirror", R.string.core_effect_mirror, 7, null),
+        // Playful camera effects (13 D / 10 §10.3).
+        Effect("kaleido", R.string.core_effect_kaleido, 8, R.string.core_effect_amount_kaleido),
+        Effect("vhs", R.string.core_effect_vhs, 9, R.string.core_effect_amount_vhs),
+        Effect("comic", R.string.core_effect_comic, 10, R.string.core_effect_amount_comic),
+        Effect("colorpop", R.string.core_effect_colorpop, 11, R.string.core_effect_amount_colorpop),
+        Effect("neon", R.string.core_effect_neon, 12, R.string.core_effect_amount_neon),
     )
 
     private val none = all.first()

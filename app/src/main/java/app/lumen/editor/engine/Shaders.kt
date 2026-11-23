@@ -389,6 +389,57 @@ vec3 artEffect(vec3 c, vec2 o, vec2 outPx) {
         return regrade(textureLod(uSrc, outToSrc(min(centre, vec2(1.0))), lodFor(cell / outShort)).rgb);
     } else if (uEffect == 7) {
         return regrade(textureLod(uSrc, outToSrc(vec2(min(o.x, 1.0 - o.x), o.y)), 0.0).rgb);
+    } else if (uEffect == 8) {
+        // Kaleidoscope: N mirrored wedges around the centre (amount = 4..12 wedges), in square units.
+        vec2 asp = outPx / outShort;
+        vec2 p = (o - 0.5) * asp;
+        float n = floor(mix(4.0, 12.0, uEffectAmount) + 0.5);
+        float seg = 6.2831853 / n;
+        float a = mod(atan(p.y, p.x), seg);
+        a = min(a, seg - a);
+        vec2 q = vec2(cos(a), sin(a)) * length(p) / asp + 0.5;
+        return regrade(textureLod(uSrc, outToSrc(clamp(q, 0.0, 1.0)), 0.0).rgb);
+    } else if (uEffect == 9) {
+        // VHS: colour bleed, scan lines, a wobbling band and soft noise; amount = strength.
+        float k = uEffectAmount;
+        float wob = 0.004 * k * sin(o.y * 40.0 + hash(vec2(floor(o.y * 30.0), 7.0)) * 6.0);
+        vec3 base = regrade(textureLod(uSrc, outToSrc(o + vec2(wob, 0.0)), 0.0).rgb);
+        float r = regrade(textureLod(uSrc, outToSrc(o + vec2(wob + 0.006 * k, 0.0)), lodFor(0.002)).rgb).r;
+        float b = regrade(textureLod(uSrc, outToSrc(o + vec2(wob - 0.006 * k, 0.0)), lodFor(0.002)).rgb).b;
+        vec3 v = vec3(r, base.g, b);
+        v *= 1.0 - 0.18 * k * step(0.5, fract(o.y * outPx.y / 3.0));
+        v += (hash(o * outPx) - 0.5) * 0.08 * k;
+        return clamp(mix(v, vec3(dot(v, LUMA)), 0.15), 0.0, 1.0);
+    } else if (uEffect == 10) {
+        // Comic: flat colour bands and dark ink lines (amount = line weight).
+        vec2 d = vec2(0.002 * outShort) / outPx;
+        float lod = lodFor(0.002);
+        float lx = dot(regrade(textureLod(uSrc, outToSrc(o + vec2(d.x, 0.0)), lod).rgb), LUMA)
+                 - dot(regrade(textureLod(uSrc, outToSrc(o - vec2(d.x, 0.0)), lod).rgb), LUMA);
+        float ly = dot(regrade(textureLod(uSrc, outToSrc(o + vec2(0.0, d.y)), lod).rgb), LUMA)
+                 - dot(regrade(textureLod(uSrc, outToSrc(o - vec2(0.0, d.y)), lod).rgb), LUMA);
+        float ink = smoothstep(0.05, mix(0.25, 0.08, uEffectAmount), abs(lx) + abs(ly));
+        vec3 hsv = rgb2hsv(c);
+        hsv.y = min(hsv.y * 1.3, 1.0);
+        hsv.z = floor(hsv.z * 4.0 + 0.5) / 4.0;
+        return mix(hsv2rgb(hsv), vec3(0.05), ink);
+    } else if (uEffect == 11) {
+        // Colour pop: one hue (amount picks it; 0 = red) keeps its colour, the rest turns black and white.
+        vec3 hsv = rgb2hsv(c);
+        float dh = abs(fract(hsv.x - uEffectAmount + 0.5) - 0.5);
+        float keep = (1.0 - smoothstep(0.04, 0.09, dh)) * smoothstep(0.15, 0.3, hsv.y);
+        return mix(vec3(L), c, keep);
+    } else if (uEffect == 12) {
+        // Neon: glowing coloured edges on a dark photo (amount = hue of the glow).
+        vec2 d = vec2(0.002 * outShort) / outPx;
+        float lod = lodFor(0.003);
+        float lx = dot(regrade(textureLod(uSrc, outToSrc(o + vec2(d.x, 0.0)), lod).rgb), LUMA)
+                 - dot(regrade(textureLod(uSrc, outToSrc(o - vec2(d.x, 0.0)), lod).rgb), LUMA);
+        float ly = dot(regrade(textureLod(uSrc, outToSrc(o + vec2(0.0, d.y)), lod).rgb), LUMA)
+                 - dot(regrade(textureLod(uSrc, outToSrc(o - vec2(0.0, d.y)), lod).rgb), LUMA);
+        float e = smoothstep(0.02, 0.15, abs(lx) + abs(ly));
+        vec3 glow = hsv2rgb(vec3(uEffectAmount, 0.8, 1.0));
+        return clamp(c * 0.18 + glow * e * 1.3, 0.0, 1.0);
     }
     return c;
 }

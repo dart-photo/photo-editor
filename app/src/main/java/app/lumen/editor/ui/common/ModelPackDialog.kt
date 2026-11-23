@@ -30,6 +30,7 @@ fun packNameRes(id: String): Int = when (id) {
     "text" -> R.string.pack_name_text
     "textread" -> R.string.pack_name_textread
     "color" -> R.string.pack_name_color
+    "stickers" -> R.string.pack_name_stickers
     else -> R.string.pack_name_inpaint
 }
 
@@ -44,10 +45,13 @@ fun packPurposeRes(id: String): Int = when (id) {
     "text" -> R.string.pack_for_text
     "textread" -> R.string.pack_for_textread
     "color" -> R.string.pack_for_color
+    "stickers" -> R.string.pack_for_stickers
     else -> R.string.pack_for_inpaint
 }
 
-fun formatPackSize(bytes: Long): String = String.format(Locale.US, "%.0f MB", bytes / 1_048_576.0)
+/** "82 MB", or "380 KB" under 1 MB (a sticker pack is not "0 MB"). */
+fun formatPackSize(bytes: Long): String =
+    if (bytes < 1_048_576L) String.format(Locale.US, "%.0f KB", bytes / 1024.0) else String.format(Locale.US, "%.0f MB", bytes / 1_048_576.0)
 
 /** Packs above this size get a "use Wi-Fi" hint before downloading. */
 private const val WIFI_HINT_BYTES = 100L * 1024 * 1024

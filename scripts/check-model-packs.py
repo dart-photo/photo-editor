@@ -33,8 +33,12 @@ def parse_catalog(text):
         block = block.split("\n    )")[0]
         pid = re.search(r'"([a-z_]+)"', block).group(1)
         files = [(n, s, int(b.replace("_", ""))) for n, s, b in re.findall(r'ModelFile\("([^"]+)", "([0-9a-f]{64})", ([0-9_]+)\)', block)]
-        joined = re.search(r'\b([A-Z_]+) \+ "([^"]+)"', block)
-        if joined and joined.group(1) in consts:
+        # Only a constant that is itself a URL joins into the pack URL (STICKER_PREFIX + "x" is a file name, not a URL).
+        joined = next(
+            (m for m in re.finditer(r'\b([A-Z_]+) \+ "([^"]+)"', block) if consts.get(m.group(1), "").startswith("https://")),
+            None,
+        )
+        if joined:
             url = consts[joined.group(1)] + joined.group(2)
         else:
             url = re.search(r'"(https://[^"]+)"', block).group(1)

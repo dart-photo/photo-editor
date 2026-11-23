@@ -115,4 +115,17 @@ class LooksTest {
         assertEquals(Looks.lutKey(plain), Looks.lutKey(off))
         assertTrue(!Looks.needsComposite(off))
     }
+
+    // Camera filters: 10 more looks, every one a real change from "none" and with its own name.
+    @Test fun cameraLooksAreThereAndDifferent() {
+        val ids = listOf("kodak", "fuji", "seoul", "cream", "ocean", "sakura", "forest", "sunset", "retro", "contrast_bw")
+        assertTrue(Looks.all.map { it.id }.containsAll(ids))
+        assertEquals(Looks.all.size, Looks.all.map { it.id }.toSet().size)
+        val grey = floatArrayOf(0.5f, 0.45f, 0.4f)
+        for (id in ids) {
+            val c = grey.copyOf().also { Looks.byId(id).transform(it) }
+            assertTrue(id, kotlin.math.abs(c[0] - grey[0]) + kotlin.math.abs(c[1] - grey[1]) + kotlin.math.abs(c[2] - grey[2]) > 0.02f)
+            assertTrue(id, c.all { it in -0.05f..1.05f })
+        }
+    }
 }

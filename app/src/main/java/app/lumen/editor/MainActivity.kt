@@ -1,5 +1,6 @@
 package app.lumen.editor
 
+import app.lumen.editor.data.StickerAssets
 import app.lumen.editor.ui.camera.CameraScreen
 import app.lumen.editor.ui.camera.CameraViewModel
 
@@ -237,8 +238,8 @@ private fun AppRoot(store: DraftStore) {
         Screen.Camera -> ScreenScope(s) {
             BackHandler { screen = Screen.Home }
             val app = LocalContext.current.applicationContext as LumenApp
-            val vm = viewModel { CameraViewModel(store, app.faceDetector, app.faces) }
-            CameraScreen(vm, onClose = { screen = Screen.Home }, onCaptured = { id -> screen = Screen.Editor(id, null) })
+            val vm = viewModel { CameraViewModel(store, app.faceDetector, app.faces, StickerAssets(app.modelStore), app.modelDownloads) }
+            CameraScreen(vm, onClose = { screen = Screen.Home }, onCaptured = { id -> screen = Screen.Editor(id, null) }, onBooth = { id -> screen = Screen.Collage(id) })
         }
         is Screen.Collage -> ScreenScope(s) {
             val vm = viewModel { CollageViewModel(store, s.draftId) }

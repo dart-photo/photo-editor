@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.graphics.RectF
 import android.net.Uri
 import android.provider.Settings
 import android.util.Size
@@ -18,6 +19,8 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,6 +31,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -35,48 +39,75 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.lumen.editor.R
 import app.lumen.editor.camera.CameraLooks
+import app.lumen.editor.camera.CameraRatio
+import app.lumen.editor.camera.FaceStickers
 import app.lumen.editor.data.BuiltinPresets
+import app.lumen.editor.data.ModelPacks
+import app.lumen.editor.engine.Effects
+import app.lumen.editor.engine.Geometry
+import app.lumen.editor.engine.Looks
 import app.lumen.editor.engine.PreviewView
+import app.lumen.editor.engine.ai.LiveFaceTracker
+import app.lumen.editor.ui.common.formatPackSize
 import app.lumen.editor.ui.editor.tools.builtinPresetNameRes
 import app.lumen.editor.ui.i18n.Strings
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.Executors
+import kotlin.coroutines.resume
+import kotlin.math.max
 
 /**
- * Camera (10 §10.3): frames from CameraX go through the editor's develop shader, so the chosen look (a built-in preset)
- * and live skin smoothing / brightening show as you frame. The shutter takes a full-resolution photo, which opens in the
- * editor with the same look as editable values.
+ * Camera (10 §10.3): frames from CameraX go through the editor's develop shader, so the chosen look (preset, filter,
+ * fun effect) and live skin smoothing / brightening show as you frame; face stickers from the downloadable pack follow
+ * the faces live. The shutter (now or after a timer) takes a full-resolution photo that opens in the editor with
+ * everything editable; the 4-shot booth bakes four photos and opens them as a collage.
  */
 @Composable
-fun CameraScreen(vm: CameraViewModel, onClose: () -> Unit, onCaptured: (String) -> Unit) {
+fun CameraScreen(vm: CameraViewModel, onClose: () -> Unit, onCaptured: (String) -> Unit, onBooth: (String) -> Unit = {}) {
     val context = LocalContext.current
     var granted by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
@@ -91,7 +122,7 @@ fun CameraScreen(vm: CameraViewModel, onClose: () -> Unit, onCaptured: (String) 
 
     Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         if (granted) {
-            CameraContent(vm, onClose, onCaptured)
+            CameraContent(vm, onClose, onCaptured, onBooth)
         } else if (asked) {
             PermissionNeeded(
                 onAsk = { request.launch(Manifest.permission.CAMERA) },
@@ -117,18 +148,29 @@ private fun PermissionNeeded(onAsk: () -> Unit, onSettings: () -> Unit, onClose:
     }
 }
 
+private enum class CamTab(val label: Int) { Beauty(R.string.cam_tab_beauty), Preset(R.string.cam_tab_preset), Filter(R.string.cam_tab_filter), Fun(R.string.cam_tab_fun), Sticker(R.string.cam_tab_sticker) }
+
 @Composable
-private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: (String) -> Unit) {
+private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: (String) -> Unit, onBooth: (String) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     val preview = remember { PreviewView(context).apply { setClearColor(0xFF000000.toInt()) } }
     val look = vm.look
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     var capture by remember { mutableStateOf<ImageCapture?>(null) }
     var canFlip by remember { mutableStateOf(false) }
+    var tab by remember { mutableStateOf(CamTab.Preset) }
+    // Last frame size (upright) and the faces found in it (landmark uv), for the live sticker overlay.
+    var frameSize by remember { mutableStateOf(0 to 0) }
+    var faces by remember { mutableStateOf<List<FloatArray>>(emptyList()) }
+    val stickerOn by rememberUpdatedState(look.stickerId != null && vm.stickersInstalled)
+    val tracker = remember { LiveFaceTracker(context) }
 
-    LaunchedEffect(look) {
-        preview.setState(CameraLooks.previewState(look), showFullCanvas = false)
+    val frameAspect = if (frameSize.second > 0) frameSize.first.toFloat() / frameSize.second else 0.75f
+    val previewState = CameraLooks.previewState(look, frameAspect)
+    LaunchedEffect(previewState) { preview.setState(previewState, showFullCanvas = false) }
+    LaunchedEffect(look.smooth, look.bright) {
         val (smooth, bright) = CameraLooks.live(look)
         preview.setLiveBeauty(smooth, bright)
     }
@@ -160,7 +202,14 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
                     .setOutputImageRotationEnabled(true)
                     .build()
                 // A new bitmap per frame: the GL thread may still be uploading the previous one, so none is recycled here.
-                analysis.setAnalyzer(analysisExecutor) { frame -> frame.use { preview.setImage(it.toBitmap()) } }
+                analysis.setAnalyzer(analysisExecutor) { frame ->
+                    frame.use {
+                        val bmp = it.toBitmap()
+                        preview.setImage(bmp)
+                        if (frameSize != bmp.width to bmp.height) frameSize = bmp.width to bmp.height
+                        faces = if (stickerOn) trackFaces(tracker, bmp, it.imageInfo.timestamp / 1_000_000L) else emptyList()
+                    }
+                }
                 val still = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
                 p.unbindAll()
                 p.bindToLifecycle(owner, selector, analysis, still)
@@ -174,16 +223,55 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
             capture = null
         }
     }
-    DisposableEffect(Unit) { onDispose { analysisExecutor.shutdown() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            // The tracker belongs to the analysis thread: close it there, after the last frame.
+            analysisExecutor.execute { tracker.close() }
+            analysisExecutor.shutdown()
+        }
+    }
+
+    fun shoot() {
+        val still = capture ?: return
+        scope.launch {
+            val shots = if (vm.booth) CameraViewModel.BOOTH_SHOTS - vm.boothShots.size else 1
+            repeat(shots) {
+                val wait = if (vm.booth && vm.timer == 0) 3 else vm.timer
+                for (n in wait downTo 1) { vm.countdown = n; delay(1000) }
+                vm.countdown = null
+                val photo = takeUpright(context, still) ?: run { vm.showError(Strings.t(R.string.cam_capture_failed, "?")); return@launch }
+                if (vm.booth) {
+                    // Booth photos are baked now (colour, effect, beauty, ratio, mirror) by the same GL view.
+                    val baked = runCatching { preview.render(photo, BOOTH_SIDE) }.getOrNull()
+                    photo.recycle()
+                    val mutable = baked?.let { if (it.isMutable) it else it.copy(Bitmap.Config.ARGB_8888, true).also { _ -> it.recycle() } }
+                    if (mutable != null) vm.onBoothShot(mutable, onBooth)
+                    while (vm.saving) delay(50)
+                } else {
+                    vm.onCaptured(photo, onCaptured)
+                }
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) { Text("‹ " + stringResource(R.string.cam_close), color = Color.White) }
             Spacer(Modifier.weight(1f))
-            if (canFlip) TextButton(onClick = vm::flip) { Text(stringResource(R.string.cam_flip), color = Color.White) }
+            TopChip(ratioLabel(look.ratio)) { vm.nextRatio() }
+            TopChip(if (vm.timer == 0) "⏱ " + stringResource(R.string.cam_timer_off) else "⏱ ${vm.timer}s") { vm.nextTimer() }
+            TopChip(stringResource(R.string.cam_booth), selected = vm.booth) { vm.toggleBooth() }
+            if (canFlip) TopChip("⟲") { vm.flip() }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
+            if (look.stickerId != null && faces.isNotEmpty()) StickerOverlay(vm, look.stickerId, faces, frameSize, previewState.crop, Modifier.fillMaxSize())
+            vm.countdown?.let { Text("$it", color = Color.White, fontSize = 96.sp, style = MaterialTheme.typography.displayLarge) }
+            if (vm.booth) Text(
+                stringResource(R.string.cam_booth_progress, vm.boothShots.size, CameraViewModel.BOOTH_SHOTS),
+                color = Color.White, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+            )
             if (vm.saving) CircularProgressIndicator()
         }
         vm.error?.let {
@@ -192,44 +280,64 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
                 TextButton(onClick = vm::clearError) { Text("✕", color = Color.White) }
             }
         }
-        LookRow(look.presetId, vm::setPreset)
-        BeautySlider(stringResource(R.string.cam_smooth), look.smooth, vm::setSmooth)
-        BeautySlider(stringResource(R.string.cam_bright), look.bright, vm::setBright)
-        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(horizontal = 8.dp)) {
+            items(CamTab.entries) { t ->
+                TextButton(onClick = { tab = t }) {
+                    Text(stringResource(t.label), color = if (t == tab) Color.White else Color.White.copy(alpha = 0.55f), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(112.dp)) {
+            when (tab) {
+                CamTab.Beauty -> Column {
+                    BeautySlider(stringResource(R.string.cam_smooth), look.smooth, vm::setSmooth)
+                    BeautySlider(stringResource(R.string.cam_bright), look.bright, vm::setBright)
+                }
+                CamTab.Preset -> ChipRow(listOf<String?>(null) + BuiltinPresets.ALL.map { it.id }, look.presetId, vm::setPreset) { id ->
+                    if (id == null) stringResource(R.string.cam_none) else stringResource(builtinPresetNameRes(id))
+                }
+                CamTab.Filter -> ChipRow(Looks.all.map { it.id }, look.filterId, { vm.setFilter(it ?: "none") }) { id -> stringResource(Looks.byId(id!!).nameRes) }
+                CamTab.Fun -> Column {
+                    ChipRow(Effects.all.map { it.id }, look.effectId, { vm.setEffect(it ?: "none") }) { id -> stringResource(Effects.byId(id!!).nameRes) }
+                    Effects.byId(look.effectId).amountLabelRes?.let { label -> BeautySlider(stringResource(label), look.effectAmount, vm::setEffectAmount) }
+                }
+                CamTab.Sticker -> StickerTab(vm, look.stickerId)
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
             val shutterLabel = stringResource(R.string.cam_shutter)
             Box(
-                Modifier.size(72.dp).border(4.dp, Color.White, CircleShape).padding(6.dp).background(Color.White, CircleShape)
+                Modifier.size(72.dp).border(4.dp, Color.White, CircleShape).padding(6.dp)
+                    .background(if (vm.booth) Color(0xFFFF6E9C) else Color.White, CircleShape)
                     .semantics { role = Role.Button; contentDescription = shutterLabel }
-                    .clickable(enabled = capture != null && !vm.saving) {
-                        val still = capture ?: return@clickable
-                        takePhoto(context, still, vm, onCaptured)
-                    },
+                    .clickable(enabled = capture != null && !vm.saving && vm.countdown == null) { shoot() },
             )
         }
     }
 }
 
-private fun takePhoto(context: android.content.Context, still: ImageCapture, vm: CameraViewModel, onCaptured: (String) -> Unit) {
+private const val BOOTH_SIDE = 1600
+private const val TRACK_SIDE = 320
+
+/** Faces in [frame] on a ≤ 320 px copy (landmarks are uv, so the size does not change them). */
+private fun trackFaces(tracker: LiveFaceTracker, frame: Bitmap, timestampMs: Long): List<FloatArray> = runCatching {
+    val s = TRACK_SIDE.toFloat() / max(frame.width, frame.height)
+    val small = if (s < 1f) Bitmap.createScaledBitmap(frame, max(1, (frame.width * s).toInt()), max(1, (frame.height * s).toInt()), true) else frame
+    try { tracker.detect(small, timestampMs) } finally { if (small !== frame) small.recycle() }
+}.getOrDefault(emptyList())
+
+/** Full-resolution photo, turned upright (no EXIF in drafts), or null when the capture failed. */
+private suspend fun takeUpright(context: android.content.Context, still: ImageCapture): Bitmap? = suspendCancellableCoroutine { cont ->
     still.takePicture(ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageCapturedCallback() {
         override fun onCaptureSuccess(image: ImageProxy) {
-            val upright = try {
-                upright(image.toBitmap(), image.imageInfo.rotationDegrees)
-            } catch (e: Exception) {
-                vm.showError(Strings.t(R.string.cam_capture_failed, e.message ?: e.javaClass.simpleName))
-                null
-            } finally {
-                image.close()
-            }
-            upright?.let { vm.onCaptured(it, onCaptured) }
+            val out = try { upright(image.toBitmap(), image.imageInfo.rotationDegrees) } catch (e: Exception) { null } finally { image.close() }
+            cont.resume(out)
         }
 
-        override fun onError(exception: ImageCaptureException) {
-            vm.showError(Strings.t(R.string.cam_capture_failed, exception.message ?: exception.javaClass.simpleName))
-        }
+        override fun onError(exception: ImageCaptureException) = cont.resume(null)
     })
 }
 
-/** The sensor image turned upright (the draft stores pixels as seen, with no EXIF orientation). */
 private fun upright(bitmap: Bitmap, degrees: Int): Bitmap {
     if (degrees % 360 == 0) return bitmap
     val m = Matrix().apply { postRotate(degrees.toFloat()) }
@@ -237,13 +345,25 @@ private fun upright(bitmap: Bitmap, degrees: Int): Bitmap {
 }
 
 @Composable
-private fun LookRow(selected: String?, onPick: (String?) -> Unit) {
+private fun ratioLabel(r: CameraRatio): String = when (r) {
+    CameraRatio.Classic -> "3:4"
+    CameraRatio.Square -> "1:1"
+    CameraRatio.Tall -> "9:16"
+    CameraRatio.Full -> stringResource(R.string.cam_ratio_full)
+}
+
+@Composable
+private fun TopChip(label: String, selected: Boolean = false, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(label, color = if (selected) Color(0xFFFF6E9C) else Color.White, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun ChipRow(ids: List<String?>, selected: String?, onPick: (String?) -> Unit, label: @Composable (String?) -> String) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-        item(key = "none") {
-            FilterChip(selected = selected == null, onClick = { onPick(null) }, label = { Text(stringResource(R.string.cam_none)) })
-        }
-        items(BuiltinPresets.ALL, key = { it.id }) { p ->
-            FilterChip(selected = selected == p.id, onClick = { onPick(p.id) }, label = { Text(stringResource(builtinPresetNameRes(p.id))) })
+        items(ids, key = { it ?: "-" }) { id ->
+            FilterChip(selected = selected == id, onClick = { onPick(id) }, label = { Text(label(id)) })
         }
     }
 }
@@ -251,8 +371,88 @@ private fun LookRow(selected: String?, onPick: (String?) -> Unit) {
 @Composable
 private fun BeautySlider(label: String, value: Float, onChange: (Float) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(84.dp))
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(96.dp))
         Slider(value = value, onValueChange = onChange, modifier = Modifier.weight(1f))
         Text("${(value * 100).toInt()}", color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(36.dp).padding(start = 8.dp))
+    }
+}
+
+/** Sticker tab: download the pack once, then pick a sticker (thumbnails) or none. */
+@Composable
+private fun StickerTab(vm: CameraViewModel, selected: String?) {
+    val manifest = vm.stickerManifest
+    if (manifest == null) {
+        val progress by (vm.downloadProgress ?: kotlinx.coroutines.flow.MutableStateFlow(emptyMap())).collectAsState()
+        val p = progress[ModelPacks.STICKERS.id]
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.Center) {
+            Text(stringResource(R.string.pack_for_stickers), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.size(8.dp))
+            if (p != null) {
+                LinearProgressIndicator(progress = { p.fraction }, modifier = Modifier.fillMaxWidth())
+            } else {
+                OutlinedButton(onClick = vm::downloadStickers) {
+                    Text(stringResource(R.string.cam_sticker_download, formatPackSize(ModelPacks.STICKERS.bytes)), color = Color.White)
+                }
+            }
+        }
+        return
+    }
+    val language = LocalConfiguration.current.locales[0].language
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        item(key = "none") {
+            StickerCell(stringResource(R.string.cam_none), null, selected == null) { vm.setSticker(null) }
+        }
+        items(manifest.stickers, key = { it.id }) { s ->
+            StickerCell(s.displayName(language), vm.stickerBitmap(s.thumb), selected == s.id) { vm.setSticker(s.id) }
+        }
+    }
+}
+
+@Composable
+private fun StickerCell(name: String, thumb: Bitmap?, selected: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp).semantics { role = Role.Button }.clickable(onClick = onClick)) {
+        Box(
+            Modifier.size(60.dp).background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                .border(if (selected) 2.dp else 0.dp, if (selected) Color(0xFFFF6E9C) else Color.Transparent, RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (thumb != null) Image(thumb.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(50.dp))
+            else Text("∅", color = Color.White)
+        }
+        Text(name, color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * The chosen sticker on every tracked face, drawn over the GL preview: the same placement as the captured draft
+ * (FaceStickers.place), mapped through the ratio crop and the front camera's mirror.
+ */
+@Composable
+private fun StickerOverlay(vm: CameraViewModel, stickerId: String, faces: List<FloatArray>, frame: Pair<Int, Int>, crop: app.lumen.editor.model.CropState, modifier: Modifier) {
+    val sticker = vm.stickerManifest?.stickers?.firstOrNull { it.id == stickerId } ?: return
+    val (fw, fh) = frame
+    if (fw <= 0 || fh <= 0) return
+    Canvas(modifier) {
+        val (outW, outH) = Geometry.outputSize(fw, fh, crop)
+        val box = Geometry.fit(size.width, size.height, outW.toFloat() / outH)
+        drawIntoCanvas { c ->
+            val n = c.nativeCanvas
+            n.save()
+            n.clipRect(box.left, box.top, box.left + box.width, box.top + box.height)
+            for (pts in faces) for (part in sticker.parts) {
+                val bmp = vm.stickerBitmap(part.file) ?: continue
+                val p = FaceStickers.place(part, pts, fw, fh)
+                val (ox, oy) = Geometry.sourceToOutput(p.cx, p.cy, fw, fh, crop)
+                val w = p.width * fw / outW * box.width
+                val h = w * bmp.height / bmp.width
+                n.save()
+                n.translate(box.left + ox * box.width, box.top + oy * box.height)
+                n.rotate(if (crop.flipH) -p.rotation else p.rotation)
+                if (crop.flipH) n.scale(-1f, 1f)
+                n.drawBitmap(bmp, null, RectF(-w / 2f, -h / 2f, w / 2f, h / 2f), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                n.restore()
+            }
+            n.restore()
+        }
     }
 }

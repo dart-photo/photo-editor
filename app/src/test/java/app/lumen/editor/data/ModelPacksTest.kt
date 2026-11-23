@@ -63,4 +63,17 @@ class ModelPacksTest {
         assertEquals(names.size, names.toSet().size)
         assertEquals(ModelPacks.ALL.size, ModelPacks.ALL.map { it.id }.toSet().size)
     }
+
+    // Face stickers: original art (CC0) on the model repo's own release; every picture checked by hash on install.
+    @Test fun faceStickersComeFromTheirRelease() {
+        val p = ModelPacks.byId("stickers")!!
+        assertTrue(p in ModelPacks.ALL)
+        assertEquals("https://github.com/thanhngochoang/image-generator-model/releases/download/stickers-2026.11.23/face_stickers.zip", p.sourceUrl)
+        assertEquals("6287b361962fbeb311226c745e336cf73161b8e845eb64bbfca416d431d4f030", p.zipSha256)
+        assertEquals("CC0-1.0", p.licence)
+        assertEquals(16, p.files.size)
+        assertTrue(p.files.all { it.name.startsWith(ModelPacks.STICKER_PREFIX) })
+        assertTrue(p.files.any { it.name == ModelPacks.STICKER_PREFIX + "stickers.json" })
+        assertTrue(p.bytes < 600_000)
+    }
 }

@@ -67,6 +67,76 @@ object Looks {
             c[0] = l; c[1] = l; c[2] = l
             contrast(c, 1.45f)
         },
+        // Camera looks (all original colour functions).
+        Look("kodak", R.string.core_look_kodak) { c ->
+            val l = luma(c)
+            c[0] = c[0] * 1.05f + 0.03f * (1 - l)
+            c[1] = c[1] * 1.0f + 0.015f
+            c[2] = c[2] * 0.88f + 0.02f * (1 - l)
+            contrast(c, 1.06f)
+            saturate(c, 1.1f)
+        },
+        Look("fuji", R.string.core_look_fuji) { c ->
+            val l = luma(c)
+            c[0] = c[0] * 0.97f
+            c[1] = c[1] * 1.03f + 0.02f * (1 - l)
+            c[2] = c[2] * 1.02f + 0.03f * (1 - l)
+            lift(c, 0.03f)
+            saturate(c, 0.95f)
+        },
+        Look("seoul", R.string.core_look_seoul) { c ->
+            lift(c, 0.07f)
+            contrast(c, 0.9f)
+            c[0] = c[0] * 1.02f + 0.02f
+            c[2] = c[2] * 1.02f + 0.015f
+            saturate(c, 0.85f)
+        },
+        Look("cream", R.string.core_look_cream) { c ->
+            val l = luma(c)
+            mix(c, floatArrayOf(l * 1.04f + 0.04f, l * 0.98f + 0.035f, l * 0.88f + 0.02f), 0.25f)
+            lift(c, 0.05f)
+        },
+        Look("ocean", R.string.core_look_ocean) { c ->
+            val l = luma(c)
+            // Teal shadows, warm highlights.
+            c[0] += 0.06f * l - 0.05f * (1 - l)
+            c[1] += 0.01f * l + 0.03f * (1 - l)
+            c[2] += -0.05f * l + 0.07f * (1 - l)
+            contrast(c, 1.08f)
+        },
+        Look("sakura", R.string.core_look_sakura) { c ->
+            c[0] = c[0] * 1.04f + 0.03f
+            c[1] = c[1] * 0.97f + 0.01f
+            c[2] = c[2] * 1.01f + 0.03f
+            lift(c, 0.04f)
+            saturate(c, 0.95f)
+        },
+        Look("forest", R.string.core_look_forest) { c ->
+            c[0] *= 0.94f
+            c[1] = c[1] * 1.05f + 0.01f
+            c[2] *= 0.95f
+            contrast(c, 1.05f)
+            saturate(c, 1.05f)
+        },
+        Look("sunset", R.string.core_look_sunset) { c ->
+            val l = luma(c)
+            c[0] = c[0] * 1.08f + 0.04f * l
+            c[1] = c[1] * 0.98f + 0.01f
+            c[2] = c[2] * 0.84f + 0.04f * (1 - l)
+            saturate(c, 1.15f)
+        },
+        Look("retro", R.string.core_look_retro) { c ->
+            val l = luma(c)
+            mix(c, floatArrayOf(l * 1.1f + 0.04f, l * 0.96f + 0.03f, l * 0.7f + 0.05f), 0.3f)
+            contrast(c, 0.92f)
+            lift(c, 0.08f)
+        },
+        Look("contrast_bw", R.string.core_look_contrast_bw) { c ->
+            val l = luma(c)
+            val s = l * l * (3f - 2f * l)
+            c[0] = s; c[1] = s; c[2] = s
+            contrast(c, 1.25f)
+        },
     )
 
     fun byId(id: String): Look = all.firstOrNull { it.id == id } ?: all.first()

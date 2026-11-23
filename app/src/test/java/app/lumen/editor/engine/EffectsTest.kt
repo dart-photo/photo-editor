@@ -5,9 +5,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class EffectsTest {
-    @Test fun catalogueHasEightEffects() {
-        assertEquals(8, Effects.all.size)
-        assertEquals((0..7).toList(), Effects.all.map { it.code })
+    // 7 art effects plus 5 playful ones for the camera (kaleidoscope, VHS, comic, colour pop, neon).
+    @Test fun catalogueHasThirteenEffects() {
+        assertEquals(13, Effects.all.size)
+        assertEquals((0..12).toList(), Effects.all.map { it.code })
+        assertEquals(listOf("kaleido", "vhs", "comic", "colorpop", "neon"), Effects.all.drop(8).map { it.id })
         assertEquals(Effects.all.size, Effects.all.map { it.id }.toSet().size)
         assertEquals("none", Effects.all.first().id)
     }

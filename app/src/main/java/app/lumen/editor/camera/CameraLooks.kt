@@ -6,6 +6,8 @@ import app.lumen.editor.model.CropState
 import app.lumen.editor.model.EditState
 import app.lumen.editor.model.FaceEdit
 import app.lumen.editor.model.FaceState
+import app.lumen.editor.model.EffectState
+import app.lumen.editor.model.FilterState
 import kotlin.math.max
 
 /**
@@ -17,19 +19,47 @@ data class CameraLook(
     val smooth: Float = 0.4f,
     val bright: Float = 0.2f,
     val front: Boolean = true,
+    /** A filter look (Looks id) on top of, or instead of, the preset's own filter; "none" = the preset's. */
+    val filterId: String = "none",
+    /** A fun / art effect (Effects id) and its amount 0..1. */
+    val effectId: String = "none",
+    val effectAmount: Float = 0.5f,
+    val ratio: CameraRatio = CameraRatio.Classic,
+    /** Face sticker id from the downloaded sticker pack; null = none. */
+    val stickerId: String? = null,
 )
+
+/** Photo shape: a centred crop of the camera frame ([aspect] = width / height); Full keeps the whole frame. */
+enum class CameraRatio(val aspect: Float?) { Classic(3f / 4f), Square(1f), Tall(9f / 16f), Full(null) }
 
 /** Pure mapping from the camera's settings to the live preview state and to the editable draft a capture opens as. */
 object CameraLooks {
     private fun preset(look: CameraLook) = look.presetId?.let(BuiltinPresets::byId)
 
-    private fun base(look: CameraLook) = EditState(crop = CropState(flipH = look.front))
-
-    /** Live preview: the preset's colour (its face part needs detected faces, so the live beauty stands in for it). */
-    fun previewState(look: CameraLook): EditState {
-        val p = preset(look) ?: return base(look)
-        return Presets.apply(p.copy(face = null), base(look))
+    /** Centred crop of a frame of [frameAspect] (width / height) to [ratio]. */
+    fun crop(ratio: CameraRatio, frameAspect: Float, flipH: Boolean): CropState {
+        val a = ratio.aspect ?: return CropState(flipH = flipH)
+        if (frameAspect <= 0f) return CropState(flipH = flipH)
+        return if (frameAspect > a) {
+            val share = a / frameAspect
+            CropState(left = (1f - share) / 2f, right = (1f + share) / 2f, flipH = flipH, aspect = a)
+        } else {
+            val share = frameAspect / a
+            if (share >= 0.9999f) CropState(flipH = flipH) else CropState(top = (1f - share) / 2f, bottom = (1f + share) / 2f, flipH = flipH, aspect = a)
+        }
     }
+
+    private fun base(look: CameraLook, frameAspect: Float) = EditState(crop = crop(look.ratio, frameAspect, look.front))
+
+    /** Colour of [look] on [state]: preset colour, then the chosen filter look and effect replace the preset's. */
+    private fun colour(look: CameraLook, state: EditState): EditState {
+        val withPreset = preset(look)?.let { Presets.apply(it.copy(face = null), state) } ?: state
+        val filtered = if (look.filterId != "none") withPreset.copy(filter = FilterState(look.filterId, 1f)) else withPreset
+        return if (look.effectId != "none") filtered.copy(effect = EffectState(look.effectId, 1f, look.effectAmount.coerceIn(0f, 1f))) else filtered
+    }
+
+    /** Live preview: the colour look (a preset's face part needs detected faces, so the live beauty stands in for it). */
+    fun previewState(look: CameraLook, frameAspect: Float): EditState = colour(look, base(look, frameAspect))
 
     /** Strengths of the develop shader's live skin pass (smooth, bright), clamped to 0..1. */
     fun live(look: CameraLook): Pair<Float, Float> = look.smooth.coerceIn(0f, 1f) to look.bright.coerceIn(0f, 1f)
@@ -38,8 +68,8 @@ object CameraLooks {
      * The captured photo's draft: the same colour as the preview, and the beauty as real face edits on every detected
      * face (smooth, tone), on top of the preset's own face part (never lower than it), so everything stays adjustable.
      */
-    fun draftState(look: CameraLook, faceDataId: String?, faceCount: Int): EditState {
-        val colour = preset(look)?.let { Presets.apply(it.copy(face = null), base(look)) } ?: base(look)
+    fun draftState(look: CameraLook, frameAspect: Float, faceDataId: String?, faceCount: Int): EditState {
+        val colour = colour(look, base(look, frameAspect))
         val (smooth, bright) = live(look)
         val template = preset(look)?.face ?: FaceEdit()
         val face = template.copy(smooth = max(template.smooth, smooth), tone = max(template.tone, bright))
