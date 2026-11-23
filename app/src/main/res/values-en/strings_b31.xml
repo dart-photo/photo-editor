@@ -5,11 +5,10 @@
     <string name="slide_music_remove">Remove music</string>
     <string name="slide_music_download">Download the beat model (%1$s)</string>
     <string name="slide_music_analysing">Finding the beat… %1$d%%</string>
-    <string name="slide_music_bpm">%1$d BPM · new photo every %2$d beats</string>
     <string name="slide_music_nobeat">No beat found; photos are timed evenly</string>
     <string name="slide_music_failed">Could not read the music file: %1$s</string>
     <string name="slide_music_gif">GIFs have no sound; photos still change on the beat</string>
-    <string name="slide_music_hint">Photos change on the beat, with effects that hit each beat (trim it to the part you want, up to 2 minutes)</string>
+    <string name="slide_music_hint">Photos change on the beat, with effects that hit each beat (choose the part that fits the video)</string>
     <string name="slide_beat_style">Beat effect</string>
     <string name="slide_beat_cuts">Cuts only</string>
     <string name="slide_beat_punch">Punch zoom</string>
@@ -31,7 +30,9 @@
     <string name="slp_gentle">Gentle</string>
     <string name="slide_music_reading">Reading the song… %1$d%%</string>
     <string name="slide_trim">Music part: %1$s – %2$s (%3$s)</string>
-    <string name="slide_trim_hint">Drag both ends to choose the part, 5 seconds to 2 minutes</string>
-    <string name="slide_trim_apply">Find the beat in this part</string>
     <string name="slide_trim_cd">Waveform of the song with the chosen part highlighted</string>
+    <string name="slide_length">Video length</string>
+    <string name="slide_len_s">%1$d s</string>
+    <string name="slide_len_min">%1$d min</string>
+    <string name="slide_trim_drag">Drag the waveform to choose the part. Dots are beats (big dots are downbeats); lines are where photos change.</string>
 </resources>

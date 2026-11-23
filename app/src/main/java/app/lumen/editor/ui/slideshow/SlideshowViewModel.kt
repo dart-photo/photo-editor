@@ -23,7 +23,6 @@ import app.lumen.editor.data.SlideshowPresetStore
 import app.lumen.editor.engine.BeatFxPixels
 import app.lumen.editor.engine.BeatStyle
 import app.lumen.editor.engine.BeatTiming
-import app.lumen.editor.engine.DecodedMusic
 import app.lumen.editor.engine.GifEncoder
 import app.lumen.editor.engine.Mp4Slideshow
 import app.lumen.editor.engine.MusicDecoder
@@ -53,13 +52,23 @@ import kotlin.math.roundToInt
 
 enum class SlideFormat { Mp4, Gif }
 
-/** The song picked for the show and its beats (empty when none was found). */
-class SlideMusic(val uri: Uri, val name: String, val decoded: DecodedMusic, val beats: FloatArray, val downbeats: FloatArray) {
-    /** Beats per minute from the median beat gap, or null without beats. */
-    val bpm: Int? = if (beats.size < 2) null else beats.toList().zipWithNext { a, b -> b - a }.sorted()[(beats.size - 1) / 2].let { (60f / it).roundToInt() }
+/**
+ * The song picked for the show: its waveform, beats and downbeats over the first 4 minutes (song time), and the part in
+ * use ([window], as long as the video).
+ */
+class SlideMusic(val uri: Uri, val name: String, val overview: MusicOverview, val beats: FloatArray, val downbeats: FloatArray, val window: MusicTrim.Window) {
+    /** Beats per minute of the chosen part (median beat gap), or null without beats there. */
+    val bpm: Int? = MusicTrim.clip(beats, window).let { b ->
+        if (b.size < 2) null else b.toList().zipWithNext { x, y -> y - x }.sorted()[(b.size - 1) / 2].let { (60f / it).roundToInt() }
+    }
+    /** The longest part that can be chosen: the beat-tracked start of the song. */
+    val seconds: Float get() = minOf(overview.seconds, MusicDecoder.MAX_ANALYSE_SECONDS.toFloat())
 }
 
-/** Slideshow (10 §10.6, 13 E4): photo order, look and output choices, music with beat sync, and the MP4 / GIF export. */
+/**
+ * Slideshow (10 §10.6, 13 E4) for social posts: photos, a video length of 15 s, 30 s or 1 minute, music with beat sync,
+ * and the MP4 / GIF export.
+ */
 class SlideshowViewModel(
     paths: List<String>,
     private val appContext: Context? = null,
@@ -72,7 +81,8 @@ class SlideshowViewModel(
     var previews by mutableStateOf<Map<String, Bitmap>>(emptyMap()); private set
     var format by mutableStateOf(SlideFormat.Mp4)
     var transition by mutableStateOf(Transition.Fade)
-    var seconds by mutableFloatStateOf(2.5f)
+    /** Video length, one of [SlideshowLook.LENGTHS]. */
+    var length by mutableFloatStateOf(SlideshowLook.LENGTHS[0]); private set
     var ratio by mutableStateOf(RATIOS[0])
     /** Index into [VIDEO_SIDES] or [GIF_SIDES], depending on [format]. */
     var sizeIndex by mutableIntStateOf(0)
@@ -83,42 +93,29 @@ class SlideshowViewModel(
 
     var music by mutableStateOf<SlideMusic?>(null); private set
     var beatStyle by mutableStateOf(BeatStyle.Mix)
-    /** Beat analysis progress 0..1, null when idle. */
+    /** Reading or beat-tracking progress 0..1, null when idle. */
     var musicProgress by mutableStateOf<Float?>(null); private set
     var musicError by mutableStateOf<String?>(null); private set
-    /** A song waiting for the beat model download (uri, name). */
-    var pendingMusic by mutableStateOf<Pair<Uri, String>?>(null); private set
-    /** Name of the song being analysed. */
-    var analysingName by mutableStateOf<String?>(null); private set
-    /** True while the whole song is read for the trim waveform (before the beat analysis). */
+    /** True while the song is read (before its beats are tracked). */
     var readingSong by mutableStateOf(false); private set
-    /** The picked song (uri, name), kept to re-analyse another part of it. */
+    /** The picked song (uri, name) while it is read, analysed or waiting for the beat model. */
     var source by mutableStateOf<Pair<Uri, String>?>(null); private set
-    /** Length and loudness of the whole picked song, for the trim tool. */
-    var overview by mutableStateOf<MusicOverview?>(null); private set
-    /** The part of the song in use (or about to be, once [applyTrim] runs). */
-    var trim by mutableStateOf<MusicTrim.Window?>(null)
+    /** The read song waiting for the beat model download. */
+    var pendingOverview by mutableStateOf<MusicOverview?>(null); private set
     private var musicJob: Job? = null
-
-    /** The trim window differs from the part that was analysed. */
-    val trimChanged: Boolean get() {
-        val m = music ?: return false
-        val t = trim ?: return false
-        return kotlin.math.abs(m.decoded.startSeconds - t.start) > 0.05f || kotlin.math.abs(m.decoded.seconds - t.length) > 0.1f
-    }
 
     /** The last preset applied; shown as selected while the settings still match it. */
     var presetId by mutableStateOf<String?>(null); private set
     /** Saved presets ("Của tôi"); reloaded after a save, import or delete. */
     var myPresets by mutableStateOf(presetStore?.list().orEmpty()); private set
 
-    fun look() = SlideshowLook(transition, seconds, beatStyle, ratio)
+    fun look() = SlideshowLook(transition, length, beatStyle, ratio)
 
     fun isApplied(p: SlideshowPreset) = presetId == p.id && look() == p.look
 
     fun applyPreset(p: SlideshowPreset) {
         transition = p.look.transition
-        seconds = p.look.seconds.coerceIn(SlideshowLook.MIN_SECONDS, SlideshowLook.MAX_SECONDS)
+        setVideoLength(p.look.length)
         beatStyle = p.look.beatStyle
         ratio = p.look.ratio
         presetId = p.id
@@ -134,6 +131,20 @@ class SlideshowViewModel(
         myPresets = presetStore?.list().orEmpty()
         if (presetId == id) presetId = null
     }
+
+    /** Sets the video length; the music part keeps its start and takes the new length. */
+    fun setVideoLength(seconds: Float) {
+        length = SlideshowLook.nearestLength(seconds)
+        music?.let { m -> music = m.copyWindow(MusicTrim.resize(m.window, length, m.seconds)) }
+    }
+
+    /** Slides the music part by [seconds] (dragging the waveform). */
+    fun dragMusic(seconds: Float) {
+        val m = music ?: return
+        music = m.copyWindow(MusicTrim.drag(m.window, seconds, m.seconds))
+    }
+
+    private fun SlideMusic.copyWindow(w: MusicTrim.Window) = SlideMusic(uri, name, overview, beats, downbeats, w)
 
     val aspect get() = ratio.first.toFloat() / ratio.second
     val fps get() = if (format == SlideFormat.Gif) GIF_FPS else VIDEO_FPS
@@ -153,7 +164,7 @@ class SlideshowViewModel(
                 d.outcomes.collect { o ->
                     if (o.pack.id != ModelPacks.BEAT.id) return@collect
                     when (o) {
-                        is ModelDownloader.Outcome.Installed -> if (pendingMusic != null) analyse()
+                        is ModelDownloader.Outcome.Installed -> pendingOverview?.let { analyse(it) }
                         is ModelDownloader.Outcome.Corrupt -> musicError = Strings.t(R.string.pack_download_corrupt)
                         is ModelDownloader.Outcome.Failed -> musicError = app.lumen.editor.ui.common.downloadFailureMessage(o)
                         is ModelDownloader.Outcome.Cancelled -> Unit
@@ -163,10 +174,12 @@ class SlideshowViewModel(
         }
     }
 
-    /** Plain timing, or beat timing once a song is analysed. */
+    /** Timing for [length]: even cuts, or cuts on the beats of the chosen music part. */
     fun plan(fps: Int = this.fps): SlidePlan {
-        val m = music ?: return SlideshowTiming(photos.size, seconds, transition, fps)
-        return BeatTiming(photos.size, m.beats, m.downbeats, m.decoded.seconds, seconds, beatStyle, fps)
+        val n = photos.size
+        val m = music ?: return SlideshowTiming(n, length / n.coerceAtLeast(1), transition, fps)
+        val w = m.window
+        return BeatTiming(n, MusicTrim.clip(m.beats, w), MusicTrim.clip(m.downbeats, w), w.length, 0f, beatStyle, fps, totalSeconds = minOf(length, w.length.coerceAtLeast(1f)))
     }
 
     /** Moves photo [from] one place earlier (-1) or later (+1). */
@@ -181,10 +194,7 @@ class SlideshowViewModel(
         photos = photos.toMutableList().also { it.removeAt(index) }
     }
 
-    /**
-     * Uses the song at [uri]: reads it whole for the trim waveform, picks its first two minutes, then finds the beat in
-     * that part now, or after the beat model is downloaded.
-     */
+    /** Uses the song at [uri]: reads it once, then tracks the beats of its first 4 minutes (after the model download if needed). */
     fun pickMusic(uri: Uri, name: String) {
         val context = appContext ?: return
         removeMusic()
@@ -192,11 +202,8 @@ class SlideshowViewModel(
         musicJob = viewModelScope.launch {
             readingSong = true
             musicProgress = 0f
-            analysingName = name
-            try {
-                val o = withContext(Dispatchers.IO) { MusicDecoder.overview(context, uri, onProgress = { musicProgress = it }) }
-                overview = o
-                trim = MusicTrim.default(o.seconds)
+            val o = try {
+                withContext(Dispatchers.IO) { MusicDecoder.overview(context, uri, onProgress = { musicProgress = it }) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -206,22 +213,9 @@ class SlideshowViewModel(
             } finally {
                 readingSong = false
                 musicProgress = null
-                analysingName = null
             }
-            if (store != null && !store.isInstalled(ModelPacks.BEAT)) pendingMusic = source else analyse()
+            if (store != null && !store.isInstalled(ModelPacks.BEAT)) pendingOverview = o else analyse(o)
         }
-    }
-
-    /** Moves the trim window from a range slider's handles. */
-    fun setTrimRange(start: Float, end: Float, movedEnd: Boolean) {
-        val o = overview ?: return
-        trim = MusicTrim.fromRange(start, end, o.seconds, movedEnd)
-    }
-
-    /** Finds the beat again in the chosen part of the song. */
-    fun applyTrim() {
-        if (store != null && !store.isInstalled(ModelPacks.BEAT)) { pendingMusic = source; return }
-        analyse()
     }
 
     fun downloadBeatModel() {
@@ -233,44 +227,36 @@ class SlideshowViewModel(
         musicJob?.cancel()
         musicJob = null
         music = null
-        pendingMusic = null
         source = null
-        overview = null
-        trim = null
+        pendingOverview = null
         musicProgress = null
         readingSong = false
-        analysingName = null
         musicError = null
-        musicFile()?.delete()
     }
 
-    private fun musicFile(): File? = appContext?.let { File(it.cacheDir, "slideshow_music.pcm") }
+    private fun musicFile(context: Context): File = File(context.cacheDir, "slideshow_music.pcm")
 
-    private fun analyse() {
-        val context = appContext ?: return
+    private fun analyse(o: MusicOverview) {
         val r = runner ?: return
         val (uri, name) = source ?: return
-        val window = trim ?: MusicTrim.Window(0f, MusicTrim.MAX_SECONDS)
         musicJob?.cancel()
-        pendingMusic = null
+        pendingOverview = null
         musicError = null
         musicJob = viewModelScope.launch {
             musicProgress = 0f
-            analysingName = name
             try {
-                val decoded = withContext(Dispatchers.IO) {
-                    MusicDecoder.decode(context, uri, musicFile()!!, window.start, window.length, onProgress = { musicProgress = 0.3f * it })
-                }
-                val (beats, downs) = BeatTracker.track(r, decoded.mono, decoded.sampleRate) { musicProgress = 0.3f + 0.7f * it }
-                music = SlideMusic(uri, name, decoded, beats, downs)
+                val (beats, downs) = BeatTracker.track(r, o.mono, o.monoRate) { musicProgress = it }
+                val total = minOf(o.seconds, MusicDecoder.MAX_ANALYSE_SECONDS.toFloat())
+                music = SlideMusic(uri, name, o, beats, downs, MusicTrim.default(total, length))
+                source = null
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 music = null
+                source = null
                 musicError = Strings.t(R.string.slide_music_failed, e.message ?: e.javaClass.simpleName)
             } finally {
                 musicProgress = null
-                analysingName = null
             }
         }
     }
@@ -319,7 +305,12 @@ class SlideshowViewModel(
                     enc.finish()
                 }
             } else {
-                val audio = song?.let { MusicTrack.encode(it.decoded, plan.frameCount.toFloat() / fps) { cancelRequested } }
+                // The chosen part of the song is decoded only now, for the sound track.
+                val audio = song?.let { m ->
+                    // The video ends on a beat near the chosen length, so it can run slightly past the part: decode enough.
+                    val clip = MusicDecoder.decode(context, m.uri, musicFile(context), m.window.start, maxOf(m.window.length, plan.frameCount.toFloat() / fps + 0.1f)) { cancelRequested }
+                    MusicTrack.encode(clip, plan.frameCount.toFloat() / fps) { cancelRequested }
+                }
                 Mp4Slideshow.encode(file, w, h, fps, plan.frameCount, render, onProgress = { progress = it }, cancelled = { cancelRequested }, audio = audio)
             }
             if (cancelRequested) return@withContext null
@@ -331,13 +322,10 @@ class SlideshowViewModel(
             if (cancelRequested) null else throw e
         } finally {
             file.delete()
+            musicFile(context).delete()
             frame.recycle()
             progress = null
         }
-    }
-
-    override fun onCleared() {
-        musicFile()?.delete()
     }
 
     companion object {

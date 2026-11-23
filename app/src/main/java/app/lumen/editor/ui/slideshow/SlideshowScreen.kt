@@ -14,6 +14,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import app.lumen.editor.engine.MusicDecoder
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -141,14 +148,17 @@ fun SlideshowScreen(vm: SlideshowViewModel, onClose: () -> Unit) {
                 FilterChip(selected = vm.format == SlideFormat.Mp4, onClick = { vm.format = SlideFormat.Mp4; vm.sizeIndex = 0 }, label = { Text(stringResource(R.string.slide_mp4)) })
                 FilterChip(selected = vm.format == SlideFormat.Gif, onClick = { vm.format = SlideFormat.Gif; vm.sizeIndex = 0 }, label = { Text("GIF") })
             }
+            ChipRow(stringResource(R.string.slide_length)) {
+                app.lumen.editor.data.SlideshowLook.LENGTHS.forEach { len ->
+                    FilterChip(selected = vm.length == len, onClick = { vm.setVideoLength(len) }, label = { Text(lengthLabel(len)) })
+                }
+            }
             MusicSection(vm)
             if (vm.music == null) {
                 ChipRow(stringResource(R.string.slide_transition)) {
                     TRANSITIONS.forEach { (t, label) -> FilterChip(selected = vm.transition == t, onClick = { vm.transition = t }, label = { Text(stringResource(label)) }) }
                 }
             }
-            Text(stringResource(R.string.slide_seconds, String.format(Locale.ROOT, "%.1f", vm.seconds)), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
-            Slider(value = vm.seconds, onValueChange = { vm.seconds = (Math.round(it * 2f) / 2f) }, valueRange = 1f..6f, steps = 9)
             ChipRow(stringResource(R.string.slide_ratio)) {
                 SlideshowViewModel.RATIOS.forEach { r -> FilterChip(selected = vm.ratio == r, onClick = { vm.ratio = r }, label = { Text("${r.first}:${r.second}") }) }
             }
@@ -177,7 +187,12 @@ private fun ChipRow(label: String, content: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) { content() }
 }
 
-/** One song for the show: pick it, download the beat model if needed, see the tempo and choose the beat effect. */
+/** "15 giây", "30 giây", "1 phút". */
+@Composable
+internal fun lengthLabel(seconds: Float): String =
+    if (seconds >= 60f) stringResource(R.string.slide_len_min, (seconds / 60f).toInt()) else stringResource(R.string.slide_len_s, seconds.toInt())
+
+/** One song for the show: pick it, download the beat model if needed, choose its part on the beat waveform and the beat effect. */
 @Composable
 private fun MusicSection(vm: SlideshowViewModel) {
     val context = LocalContext.current
@@ -186,9 +201,8 @@ private fun MusicSection(vm: SlideshowViewModel) {
     }
     Text(stringResource(R.string.slide_music), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
     val music = vm.music
-    val pending = vm.pendingMusic
     val busy = vm.musicProgress
-    val name = vm.source?.second ?: vm.analysingName
+    val name = music?.name ?: vm.source?.second
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(onClick = { pick.launch("audio/*") }, enabled = busy == null) { Text(stringResource(R.string.slide_music_pick)) }
         if (name != null || busy != null) {
@@ -201,8 +215,7 @@ private fun MusicSection(vm: SlideshowViewModel) {
         Text(stringResource(if (vm.readingSong) R.string.slide_music_reading else R.string.slide_music_analysing, (busy * 100).toInt()), style = MaterialTheme.typography.bodySmall)
         LinearProgressIndicator(progress = { busy }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
     }
-    TrimSection(vm, enabled = busy == null)
-    if (pending != null && busy == null) {
+    if (vm.pendingOverview != null && busy == null) {
         val progress by (vm.downloadProgress ?: return).collectAsState()
         val p = progress[ModelPacks.BEAT.id]
         if (p != null) {
@@ -213,12 +226,7 @@ private fun MusicSection(vm: SlideshowViewModel) {
     }
     vm.musicError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     if (music != null) {
-        val plan = vm.plan() as BeatTiming
-        val bpm = music.bpm
-        Text(
-            if (bpm == null || plan.beatsPerPhoto == 0) stringResource(R.string.slide_music_nobeat) else stringResource(R.string.slide_music_bpm, bpm, plan.beatsPerPhoto),
-            style = MaterialTheme.typography.bodySmall,
-        )
+        BeatTrimmer(vm, music)
         if (vm.format == SlideFormat.Gif) Text(stringResource(R.string.slide_music_gif), style = MaterialTheme.typography.bodySmall)
         ChipRow(stringResource(R.string.slide_beat_style)) {
             BEAT_STYLES.forEach { (st, label) -> FilterChip(selected = vm.beatStyle == st, onClick = { vm.beatStyle = st }, label = { Text(stringResource(label)) }) }
@@ -226,37 +234,86 @@ private fun MusicSection(vm: SlideshowViewModel) {
     }
 }
 
-/** Waveform of the whole song with the chosen part lit, a two-handle slider for it, and "find the beat" after a change. */
+/**
+ * CapCut-style music trimmer: a frame as long as the video stays in the middle and the song's waveform slides under it.
+ * Dots under the waveform are the beats (bigger on downbeats) and the ticks inside the frame are where photos change.
+ */
 @Composable
-private fun TrimSection(vm: SlideshowViewModel, enabled: Boolean) {
-    val o = vm.overview ?: return
-    val t = vm.trim ?: return
-    val accent = MaterialTheme.colorScheme.primary
-    val dim = MaterialTheme.colorScheme.outlineVariant
-    val bars = remember(o) { MusicTrim.bars(o.peaks, 80) }
+private fun BeatTrimmer(vm: SlideshowViewModel, music: SlideMusic) {
+    val o = music.overview
+    val w = music.window
+    val colors = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+    val inset = with(density) { 36.dp.toPx() }
+    val cuts = (vm.plan() as? BeatTiming)?.cuts ?: FloatArray(0)
+    val loudest = remember(o) { o.peaks.maxOrNull()?.takeIf { it > 0f } ?: 1f }
+    var widthPx by remember { mutableFloatStateOf(1f) }
     val cd = stringResource(R.string.slide_trim_cd)
-    Canvas(Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 10.dp).semantics { contentDescription = cd }) {
-        val bw = size.width / bars.size
-        bars.forEachIndexed { i, v ->
-            val at = (i + 0.5f) / bars.size * o.seconds
-            val on = at >= t.start && at <= t.end
-            val hgt = maxOf(2f, v * size.height)
-            drawRect(if (on) accent else dim, androidx.compose.ui.geometry.Offset(i * bw + bw * 0.15f, (size.height - hgt) / 2f), androidx.compose.ui.geometry.Size(bw * 0.7f, hgt))
+    Canvas(
+        Modifier.fillMaxWidth().height(84.dp).padding(top = 6.dp)
+            .onSizeChanged { widthPx = it.width.toFloat() }
+            // The waveform reaches the screen edges, where a drag would otherwise be the system Back gesture.
+            .systemGestureExclusion()
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures { change, dx ->
+                    change.consume()
+                    val frameW = (widthPx - 2 * inset).coerceAtLeast(1f)
+                    val len = vm.music?.window?.length ?: return@detectHorizontalDragGestures
+                    vm.dragMusic(-dx / (frameW / len))
+                }
+            }
+            .semantics { contentDescription = cd },
+    ) {
+        val frameL = inset
+        val frameR = size.width - inset
+        val pxPerSec = (frameR - frameL) / w.length.coerceAtLeast(0.1f)
+        fun x(t: Float) = frameL + (t - w.start) * pxPerSec
+        val waveTop = 0f
+        val waveH = size.height * 0.62f
+        val mid = waveTop + waveH / 2f
+        // Waveform: one bar per 0.1 s.
+        val step = 1f / MusicDecoder.PEAKS_PER_SECOND
+        val barW = maxOf(1f, pxPerSec * step * 0.7f)
+        val first = maxOf(0, ((w.start - frameL / pxPerSec) / step).toInt())
+        val last = minOf(o.peaks.size - 1, ((w.start + (size.width - frameL) / pxPerSec) / step).toInt() + 1)
+        for (i in first..last) {
+            val t = i * step
+            val xx = x(t)
+            val inFrame = t >= w.start && t < w.end
+            val hgt = maxOf(2f, o.peaks[i] / loudest * waveH)
+            drawRect(if (inFrame) colors.primary else colors.outlineVariant, androidx.compose.ui.geometry.Offset(xx, mid - hgt / 2f), androidx.compose.ui.geometry.Size(barW, hgt))
         }
+        // Beats as dots under the waveform.
+        val dotY = waveH + (size.height - waveH) * 0.45f
+        val downs = music.downbeats
+        for (b in music.beats) {
+            val xx = x(b)
+            if (xx < 0f || xx > size.width) continue
+            val down = downs.any { kotlin.math.abs(it - b) < 0.03f }
+            val inFrame = b >= w.start && b < w.end
+            drawCircle(if (inFrame) (if (down) colors.tertiary else colors.primary) else colors.outline, radius = if (down) 5.dp.toPx() else 2.5f.dp.toPx(), center = androidx.compose.ui.geometry.Offset(xx, dotY))
+        }
+        // Where the photos change.
+        for (c in cuts.drop(1)) {
+            val xx = x(w.start + c)
+            drawLine(colors.tertiary, androidx.compose.ui.geometry.Offset(xx, waveTop), androidx.compose.ui.geometry.Offset(xx, waveH), strokeWidth = 2.dp.toPx())
+        }
+        // Dim outside the frame, then the frame itself.
+        drawRect(colors.surface.copy(alpha = 0.55f), size = androidx.compose.ui.geometry.Size(frameL, size.height))
+        drawRect(colors.surface.copy(alpha = 0.55f), topLeft = androidx.compose.ui.geometry.Offset(frameR, 0f), size = androidx.compose.ui.geometry.Size(size.width - frameR, size.height))
+        drawRoundRect(colors.primary, topLeft = androidx.compose.ui.geometry.Offset(frameL, 0f), size = androidx.compose.ui.geometry.Size(frameR - frameL, size.height),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()), style = Stroke(2.dp.toPx()))
     }
-    androidx.compose.material3.RangeSlider(
-        value = t.start..t.end,
-        onValueChange = { r -> vm.setTrimRange(r.start, r.endInclusive, movedEnd = kotlin.math.abs(r.start - t.start) < 1e-3f) },
-        valueRange = 0f..maxOf(o.seconds, 0.1f),
-        enabled = enabled,
-        // The handles reach the screen edges, where a drag would otherwise be taken as the system Back gesture.
-        modifier = Modifier.systemGestureExclusion(),
+    val bpm = music.bpm
+    Text(
+        stringResource(R.string.slide_trim, MusicTrim.label(w.start), MusicTrim.label(w.end), MusicTrim.label(w.length)) +
+            (if (bpm != null) " · $bpm BPM" else ""),
+        style = MaterialTheme.typography.bodyMedium,
     )
-    Text(stringResource(R.string.slide_trim, MusicTrim.label(t.start), MusicTrim.label(t.end), MusicTrim.label(t.length)), style = MaterialTheme.typography.bodySmall)
-    Text(stringResource(R.string.slide_trim_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (vm.trimChanged && enabled) {
-        androidx.compose.material3.Button(onClick = vm::applyTrim, modifier = Modifier.padding(top = 4.dp)) { Text(stringResource(R.string.slide_trim_apply)) }
-    }
+    Text(
+        stringResource(if (bpm == null) R.string.slide_music_nobeat else R.string.slide_trim_drag),
+        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+    )
 }
 
 private fun displayName(context: android.content.Context, uri: Uri): String =
@@ -275,17 +332,19 @@ private fun SlideshowPreview(vm: SlideshowViewModel, modifier: Modifier) {
     val context = LocalContext.current
     val music = vm.music
     val exporting = vm.progress != null
-    val plan = remember(vm.photos, vm.seconds, vm.transition, vm.format, music, vm.beatStyle) { vm.plan() }
+    val plan = remember(vm.photos, vm.length, vm.transition, vm.format, music, vm.beatStyle) { vm.plan() }
     var frame by remember { mutableIntStateOf(0) }
-    val player = remember(music, exporting) {
-        if (music == null || exporting) null
-        else runCatching { MediaPlayer().apply { setDataSource(context, music.uri); prepare(); isLooping = false; seekTo((music.decoded.startSeconds * 1000).toInt()); start() } }.getOrNull()
+    // One player per song: moving the music part only seeks it.
+    val songUri = music?.uri
+    val player = remember(songUri, exporting) {
+        if (songUri == null || exporting) null
+        else runCatching { MediaPlayer().apply { setDataSource(context, songUri); prepare(); isLooping = false; start() } }.getOrNull()
     }
     DisposableEffect(player) { onDispose { player?.release() } }
     LaunchedEffect(plan, player) {
         val start = withFrameNanos { it }
         // The clip starts mid-song when trimmed: the player runs from there and loops back to it.
-        val startMs = ((music?.decoded?.startSeconds ?: 0f) * 1000).toInt()
+        val startMs = ((music?.window?.start ?: 0f) * 1000).toInt()
         player?.seekTo(startMs)
         while (true) {
             withFrameNanos { now ->

@@ -19,7 +19,6 @@
     <string name="slide_format">Định dạng</string>
     <string name="slide_mp4">Video MP4</string>
     <string name="slide_transition">Chuyển cảnh</string>
-    <string name="slide_seconds">Mỗi ảnh: %1$s giây</string>
     <string name="slide_ratio">Tỉ lệ</string>
     <string name="slide_size">Độ phân giải</string>
     <string name="slide_dither">Khuếch tán màu (dithering)</string>

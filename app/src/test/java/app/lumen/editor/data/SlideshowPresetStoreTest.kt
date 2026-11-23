@@ -13,7 +13,7 @@ import java.io.File
 class SlideshowPresetStoreTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private val look = SlideshowLook(Transition.KenBurns, 3.5f, BeatStyle.Glitch, 9 to 16)
+    private val look = SlideshowLook(Transition.KenBurns, 30f, BeatStyle.Glitch, 9 to 16)
 
     @Test fun saveListDelete() {
         val store = SlideshowPresetStore(tmp.newFolder())
@@ -49,8 +49,13 @@ class SlideshowPresetStoreTest {
         assertTrue(s.importJson("""{"lumenSlideshowPreset":99,"name":"x"}""").isFailure)
         assertTrue(s.importJson("").isFailure)
         assertNull(s.peekName("""{"lumenPreset":1,"name":"photo"}"""))
-        val odd = s.importJson("""{"lumenSlideshowPreset":1,"name":"odd","transition":"Spin","seconds":99,"beatStyle":"Wobble","ratio":"0:5"}""").getOrThrow()
-        assertEquals(SlideshowLook(Transition.Fade, 6f, BeatStyle.Mix, 16 to 9), odd.look)
+        val odd = s.importJson("""{"lumenSlideshowPreset":1,"name":"odd","transition":"Spin","length":45,"beatStyle":"Wobble","ratio":"0:5"}""").getOrThrow()
+        // 45 s is not offered: the nearest offered length (60 s, ties go to the longer) or 30 s.
+        assertTrue(odd.look.length in SlideshowLook.LENGTHS)
+        assertEquals(Transition.Fade, odd.look.transition); assertEquals(BeatStyle.Mix, odd.look.beatStyle); assertEquals(16 to 9, odd.look.ratio)
+        // A 0.5.1 file carried seconds per photo and no length: the shortest video.
+        val old = s.importJson("""{"lumenSlideshowPreset":1,"name":"old","transition":"Slide","seconds":2.5,"beatStyle":"Punch","ratio":"9:16"}""").getOrThrow()
+        assertEquals(15f, old.look.length)
     }
 
     @Test fun builtinsAreUniqueAndInRange() {
@@ -59,7 +64,7 @@ class SlideshowPresetStoreTest {
         assertTrue(ids.size >= 6)
         for (p in BuiltinSlideshowPresets.ALL) {
             assertTrue(p.id.startsWith(SlideshowPresetStore.BUILTIN_PREFIX))
-            assertTrue(p.look.seconds in SlideshowLook.MIN_SECONDS..SlideshowLook.MAX_SECONDS)
+            assertTrue(p.look.length in SlideshowLook.LENGTHS)
             assertTrue(p.look.ratio in SlideshowLook.RATIOS)
         }
     }

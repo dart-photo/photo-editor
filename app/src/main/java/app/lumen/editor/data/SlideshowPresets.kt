@@ -15,12 +15,15 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.util.UUID
 
-/** What a slideshow preset sets: the transition (without music), seconds per photo, the beat effect (with music) and the frame ratio. */
-data class SlideshowLook(val transition: Transition, val seconds: Float, val beatStyle: BeatStyle, val ratio: Pair<Int, Int>) {
+/** What a slideshow preset sets: the transition (without music), the video length, the beat effect (with music) and the frame ratio. */
+data class SlideshowLook(val transition: Transition, val length: Float, val beatStyle: BeatStyle, val ratio: Pair<Int, Int>) {
     companion object {
-        const val MIN_SECONDS = 1f
-        const val MAX_SECONDS = 6f
+        /** Video lengths for social posts: 15 s, 30 s, 1 minute. */
+        val LENGTHS = listOf(15f, 30f, 60f)
         val RATIOS = listOf(16 to 9, 9 to 16, 1 to 1, 4 to 5)
+
+        /** The offered length nearest to [seconds]. */
+        fun nearestLength(seconds: Float): Float = LENGTHS.minBy { kotlin.math.abs(it - seconds) }
     }
 }
 
@@ -60,7 +63,7 @@ class SlideshowPresetStore(private val dir: File) {
             put(FORMAT_KEY, JsonPrimitive(FORMAT_VERSION))
             put("name", JsonPrimitive(p.name))
             put("transition", JsonPrimitive(p.look.transition.name))
-            put("seconds", JsonPrimitive(p.look.seconds))
+            put("length", JsonPrimitive(p.look.length))
             put("beatStyle", JsonPrimitive(p.look.beatStyle.name))
             put("ratio", JsonPrimitive("${p.look.ratio.first}:${p.look.ratio.second}"))
         },
@@ -93,10 +96,11 @@ class SlideshowPresetStore(private val dir: File) {
         fun str(k: String) = root[k]?.jsonPrimitive?.content
         val transition = Transition.entries.firstOrNull { it.name == str("transition") } ?: Transition.Fade
         val style = BeatStyle.entries.firstOrNull { it.name == str("beatStyle") } ?: BeatStyle.Mix
-        val seconds = (root["seconds"]?.jsonPrimitive?.floatOrNull ?: 2.5f).coerceIn(SlideshowLook.MIN_SECONDS, SlideshowLook.MAX_SECONDS)
+        // "seconds" (per photo) came from 0.5.1 files: no length then, so the shortest video.
+        val length = SlideshowLook.nearestLength(root["length"]?.jsonPrimitive?.floatOrNull ?: SlideshowLook.LENGTHS[0])
         val ratio = str("ratio")?.split(':')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
             ?.takeIf { it in SlideshowLook.RATIOS } ?: SlideshowLook.RATIOS[0]
-        return SlideshowPreset(id, str("name")?.trim()?.take(40).orEmpty(), SlideshowLook(transition, seconds, style, ratio))
+        return SlideshowPreset(id, str("name")?.trim()?.take(40).orEmpty(), SlideshowLook(transition, length, style, ratio))
     }
 
     private fun writeAtomic(target: File, text: String) {
@@ -121,14 +125,14 @@ object BuiltinSlideshowPresets {
         SlideshowPreset(SlideshowPresetStore.BUILTIN_PREFIX + id, id, SlideshowLook(t, s, b, r))
 
     val ALL: List<SlideshowPreset> = listOf(
-        p("beat_drop", Transition.Fade, 1f, BeatStyle.Mix, 9 to 16),
-        p("hype", Transition.Fade, 1f, BeatStyle.Shake, 9 to 16),
-        p("glitch", Transition.Fade, 1.5f, BeatStyle.Glitch, 9 to 16),
-        p("flash", Transition.Fade, 2f, BeatStyle.Flash, 1 to 1),
-        p("story", Transition.Slide, 2.5f, BeatStyle.Punch, 4 to 5),
-        p("travel", Transition.Slide, 2f, BeatStyle.Mix, 16 to 9),
-        p("memories", Transition.KenBurns, 4f, BeatStyle.Punch, 16 to 9),
-        p("cinematic", Transition.KenBurns, 5f, BeatStyle.Cuts, 16 to 9),
-        p("gentle", Transition.Fade, 3f, BeatStyle.Cuts, 16 to 9),
+        p("beat_drop", Transition.Fade, 15f, BeatStyle.Mix, 9 to 16),
+        p("hype", Transition.Fade, 15f, BeatStyle.Shake, 9 to 16),
+        p("glitch", Transition.Fade, 15f, BeatStyle.Glitch, 9 to 16),
+        p("flash", Transition.Fade, 15f, BeatStyle.Flash, 1 to 1),
+        p("story", Transition.Slide, 30f, BeatStyle.Punch, 4 to 5),
+        p("travel", Transition.Slide, 30f, BeatStyle.Mix, 16 to 9),
+        p("memories", Transition.KenBurns, 30f, BeatStyle.Punch, 16 to 9),
+        p("cinematic", Transition.KenBurns, 60f, BeatStyle.Cuts, 16 to 9),
+        p("gentle", Transition.Fade, 30f, BeatStyle.Cuts, 16 to 9),
     )
 }

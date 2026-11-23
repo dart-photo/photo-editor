@@ -17,28 +17,52 @@ class DecodedMusic(val pcm: File, val sampleRate: Int, val channels: Int, val fr
     val seconds: Float get() = frames.toFloat() / sampleRate
 }
 
-/** A whole song at a glance, for the trim tool: its length and the loudest sample of every 1/[PEAKS_PER_SECOND] s. */
-class MusicOverview(val seconds: Float, val peaks: FloatArray)
+/**
+ * A whole song at a glance: its length, the loudest sample of every 1/[MusicDecoder.PEAKS_PER_SECOND] s (waveform), and
+ * a mono copy of its first [MusicDecoder.MAX_ANALYSE_SECONDS] at [monoRate] for beat tracking.
+ */
+class MusicOverview(val seconds: Float, val peaks: FloatArray, val mono: FloatArray, val monoRate: Int)
 
 /** Decodes audio files Android can play (MP3, AAC/M4A, OGG, FLAC, WAV…) with MediaExtractor + MediaCodec. */
 object MusicDecoder {
-    /** Longest clip the slideshow uses (the longest show is 20 photos × 6 s). */
-    const val MAX_SECONDS = 120
+    /** Longest clip the slideshow decodes: a one-minute video can end a little past 60 s, on its last beat. */
+    const val MAX_SECONDS = 65
+    /** How much of a song gets beat-tracked (and so can be chosen). */
+    const val MAX_ANALYSE_SECONDS = 240
     /** Longest song the overview reads. */
     const val MAX_OVERVIEW_SECONDS = 20 * 60
     const val PEAKS_PER_SECOND = 10
     private const val TIMEOUT_US = 10_000L
 
-    /** The song's length and loudness peaks (first 20 minutes). */
+    /** The song's length and loudness peaks (first 20 minutes) and its mono samples for beat tracking. */
     fun overview(context: Context, uri: Uri, onProgress: (Float) -> Unit = {}, cancelled: () -> Boolean = { false }): MusicOverview {
         var peaks = FloatArray(PEAKS_PER_SECOND * 300)
         var bucket = 1
         var frames = 0L
         var rate = 0
         var cur = 0f
-        run(context, uri, 0f, MAX_OVERVIEW_SECONDS.toFloat(), onProgress, cancelled, onFormat = { r, _ -> rate = r; bucket = maxOf(1, r / PEAKS_PER_SECOND) }) { _, _, mono ->
-            val a = if (mono < 0f) -mono else mono
+        // Mono for the beat tracker at half rate for 32 kHz and up (pairs averaged): half the memory, and the model only
+        // looks up to 11 kHz anyway.
+        var halve = false
+        var mono = FloatArray(0)
+        var monoN = 0
+        var monoMax = 0
+        var pair = 0f
+        run(context, uri, 0f, MAX_OVERVIEW_SECONDS.toFloat(), onProgress, cancelled, onFormat = { r, _ ->
+            rate = r
+            bucket = maxOf(1, r / PEAKS_PER_SECOND)
+            halve = r >= 32000
+            monoMax = (if (halve) r / 2 else r) * MAX_ANALYSE_SECONDS
+            mono = FloatArray(minOf(monoMax, (if (halve) r / 2 else r) * 60))
+        }) { _, _, m ->
+            val a = if (m < 0f) -m else m
             if (a > cur) cur = a
+            if (monoN < monoMax) {
+                if (!halve || frames % 2 == 1L) {
+                    if (monoN >= mono.size) mono = mono.copyOf(minOf(monoMax, mono.size * 2))
+                    mono[monoN++] = if (halve) (pair + m) * 0.5f else m
+                } else pair = m
+            }
             frames++
             if (frames % bucket == 0L) {
                 val i = (frames / bucket - 1).toInt()
@@ -48,7 +72,7 @@ object MusicDecoder {
             }
         }
         if (rate == 0 || frames == 0L) error("no audio decoded")
-        return MusicOverview(frames.toFloat() / rate, peaks.copyOf((frames / bucket).toInt()))
+        return MusicOverview(frames.toFloat() / rate, peaks.copyOf((frames / bucket).toInt()), mono.copyOf(monoN), if (halve) rate / 2 else rate)
     }
 
     /** Decodes [lengthSeconds] (at most [MAX_SECONDS]) from [startSeconds] of the song into [pcm]. */

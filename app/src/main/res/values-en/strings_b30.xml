@@ -19,7 +19,6 @@
     <string name="slide_format">Format</string>
     <string name="slide_mp4">MP4 video</string>
     <string name="slide_transition">Transition</string>
-    <string name="slide_seconds">Per photo: %1$s s</string>
     <string name="slide_ratio">Ratio</string>
     <string name="slide_size">Resolution</string>
     <string name="slide_dither">Dithering</string>

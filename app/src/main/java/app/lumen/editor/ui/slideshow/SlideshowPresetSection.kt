@@ -64,7 +64,7 @@ private fun builtinName(id: String): Int = when (id.removePrefix(SlideshowPreset
     else -> R.string.slp_gentle
 }
 
-/** A short line under a preset name: what it does, e.g. "9:16 · 1s · Mờ dần · ♪ Rung". */
+/** A short line under a preset name: what it does, e.g. "9:16 · 15 giây · Mờ dần · ♪ Rung". */
 @Composable
 private fun summary(p: SlideshowPreset, withMusic: Boolean): String {
     val l = p.look
@@ -79,8 +79,7 @@ private fun summary(p: SlideshowPreset, withMusic: Boolean): String {
     )
     // With music the transition is not used (cuts on the beat), so only the beat effect is named.
     val effect = if (withMusic) "♪ $beat" else "$move · ♪ $beat"
-    val s = if (l.seconds % 1f == 0f) l.seconds.toInt().toString() else l.seconds.toString()
-    return "${l.ratio.first}:${l.ratio.second} · ${s}s · $effect"
+    return "${l.ratio.first}:${l.ratio.second} · ${lengthLabel(l.length)} · $effect"
 }
 
 /**

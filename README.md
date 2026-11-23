@@ -127,10 +127,12 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 - **Poster:** 10 mẫu poster tự thiết kế (du lịch, sinh nhật, giảm giá, trích dẫn, đám cưới, kỷ niệm, sự kiện, tối giản, món ăn, bìa tạp chí) gồm ô ảnh (chữ nhật, bo góc, tròn, vòm), chữ và hình trang trí; chạm vào chữ để sửa, thay ảnh ở thẻ Ảnh; "Lưu thành mẫu của tôi" giữ cả chữ đã sửa.
 
 ### Trình chiếu
-- Ghép 2–20 ảnh thành **video MP4** (H.264, 720p / 1080p, 30 hình/giây) hoặc **GIF động** (320 / 480 px, 10 hình/giây, bộ mã hoá GIF tự viết, khuếch tán màu tuỳ chọn).
-- Chuyển cảnh mờ dần, trượt hoặc zoom Ken Burns; 1–6 giây mỗi ảnh; tỉ lệ 16:9, 9:16, 1:1, 4:5; đổi thứ tự, bỏ ảnh; xem trước chạy lặp.
-- **Khớp nhạc (kiểu CapCut):** chọn **một file nhạc** trong máy (MP3, M4A, OGG, FLAC, WAV…); app bắt nhịp và nhịp mạnh bằng mô hình **Beat This!** (CPJKU, MIT, tải một lần 3,5 MB, chạy offline), hiện BPM, rồi đổi ảnh **đúng nhịp** (1, 2, 4 hoặc 8 nhịp mỗi ảnh, gần nhất với số giây đã chọn). Hiệu ứng nhịp: Tổng hợp, Zoom giật, Rung, Glitch (tách màu RGB), Chớp sáng, Chỉ cắt; nhịp đổi ảnh và nhịp mạnh đánh mạnh hơn. Xem trước phát nhạc và chạy theo nhạc; video MP4 có tiếng (AAC, cắt đúng độ dài video, nhỏ dần 1 giây cuối). **Cắt nhạc:** app đọc cả bài và vẽ dạng sóng; kéo hai đầu để chọn đoạn từ 5 giây đến 2 phút (mặc định 2 phút đầu), bấm "Bắt nhịp đoạn này" để phân tích lại đúng đoạn đó; xem trước và video dùng đoạn đã chọn (vào nhỏ dần 0,3 giây nếu không bắt đầu từ đầu bài). GIF không có tiếng nhưng vẫn đổi ảnh theo nhịp.
-- **Preset trình chiếu** (quản lý như preset ảnh): 9 preset có sẵn (Giật theo nhạc, Quẩy, Glitch, Chớp nháy, Story 4:5, Du lịch, Kỷ niệm, Điện ảnh, Nhẹ nhàng), mỗi preset đặt chuyển cảnh, số giây mỗi ảnh, hiệu ứng nhịp và tỉ lệ khung. "Lưu preset" giữ kiểu đang chỉnh vào "Của tôi"; giữ một preset để chia sẻ thành file hoặc xoá; "Nhập từ file" thêm preset người khác gửi.
+Làm video ngắn để đăng mạng xã hội, không cần biết dựng phim:
+- Ghép 2–20 ảnh thành **video MP4** (H.264, 720p / 1080p, 30 hình/giây) hoặc **GIF động** (320 / 480 px, 10 hình/giây, khuếch tán màu tuỳ chọn).
+- **Độ dài video:** 15 giây, 30 giây hoặc 1 phút; app tự chia ảnh cho vừa. Tỉ lệ 16:9, 9:16, 1:1, 4:5; đổi thứ tự, bỏ ảnh; xem trước chạy lặp, phóng to / thu nhỏ được.
+- **Không có nhạc:** chuyển cảnh mờ dần, trượt hoặc zoom Ken Burns.
+- **Có nhạc (kiểu CapCut):** chọn **một file nhạc** trong máy (MP3, M4A, OGG, FLAC, WAV…). App đọc bài một lần và bắt nhịp 4 phút đầu bằng mô hình **Beat This!** (CPJKU, MIT, tải một lần 3,5 MB, chạy offline). **Chọn đoạn nhạc:** một khung dài đúng bằng video, kéo dạng sóng bên dưới để chọn đoạn; chấm là beat (chấm to là nhịp mạnh), vạch là chỗ đổi ảnh, kèm BPM của đoạn. Ảnh đổi đúng beat và video kết thúc ở beat gần độ dài đã chọn nhất. Hiệu ứng nhịp: Tổng hợp, Zoom giật, Rung, Glitch (tách màu RGB), Chớp sáng, Chỉ cắt. Xem trước phát đúng đoạn nhạc; video MP4 có tiếng (AAC, vào nhỏ dần 0,3 giây nếu đoạn bắt đầu giữa bài, nhỏ dần 1 giây cuối). GIF không có tiếng nhưng vẫn đổi ảnh theo nhịp.
+- **Preset trình chiếu** (quản lý như preset ảnh): 9 preset có sẵn (Giật theo nhạc, Quẩy, Glitch, Chớp nháy, Story 4:5, Du lịch, Kỷ niệm, Điện ảnh, Nhẹ nhàng), mỗi preset đặt chuyển cảnh, độ dài video, hiệu ứng nhịp và tỉ lệ khung. "Lưu preset" giữ kiểu đang chỉnh vào "Của tôi"; giữ một preset để chia sẻ thành file hoặc xoá; "Nhập từ file" thêm preset người khác gửi.
 - Video lưu vào `Phim/Lumen`, GIF vào `Ảnh/Lumen`.
 
 ### Lưu ảnh
@@ -209,7 +211,7 @@ Bố cục (ghép ảnh, meme, poster, ảnh chụp màn hình)
 Trình chiếu
   ui/slideshow/         SlideshowScreen (xem trước có nhạc), SlideshowViewModel, SlideshowPresetSection
   engine/               SlideshowTiming (chuyển cảnh), BeatTiming + BeatFxPixels (khớp nhịp, hiệu ứng), BeatMath
-                        (log-mel, chia đoạn, lọc nhịp), MusicDecoder / MusicTrack (nhạc → PCM → AAC), MusicTrim (chọn đoạn), Mp4Slideshow,
+                        (log-mel, chia đoạn, lọc nhịp), MusicDecoder / MusicTrack (nhạc → PCM → AAC), MusicTrim (đoạn nhạc theo độ dài video), Mp4Slideshow,
                         GifEncoder, SlideshowFrame
   data/                 SlideshowPresets (preset có sẵn + của tôi)
 

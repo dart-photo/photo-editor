@@ -18,7 +18,8 @@ data class BeatFrame(val layer: SlideLayer, val fx: BeatFx)
  * Music slideshow timing: photos change on beats, each holding the beat count (1, 2, 4 or 8) nearest to
  * [secondsPerPhoto]; the first photo starts at 0 and also holds the intro. Each beat sends a short pulse that drives the
  * [style] (zoom punch, shake, RGB split, flash; stronger on cuts and downbeats). Without beats the timing is even.
- * Past the last detected beat the median beat period continues. Pure and deterministic.
+ * With [totalSeconds] the photos instead share the beats of that length (cuts still on beats). Past the last detected
+ * beat the median beat period continues. Pure and deterministic.
  */
 class BeatTiming(
     private val count: Int,
@@ -28,6 +29,8 @@ class BeatTiming(
     secondsPerPhoto: Float,
     private val style: BeatStyle,
     private val fps: Int,
+    /** Wanted video length: the photos share round(length / beat) beats, so the show ends on a beat near it. */
+    totalSeconds: Float? = null,
 ) : SlidePlan {
     private val period: Float = if (beats.size >= 2) {
         beats.toList().zipWithNext { a, b -> b - a }.sorted().let { it[it.size / 2] }.coerceIn(0.2f, 2f)
@@ -42,7 +45,26 @@ class BeatTiming(
 
     init {
         val n = count.coerceAtLeast(0)
-        if (period == 0f || n == 0) {
+        if (totalSeconds != null && n > 0) {
+            val total = totalSeconds.coerceAtLeast(0.2f * n)
+            if (period == 0f) {
+                beatsPerPhoto = 0
+                cuts = FloatArray(n) { it * total / n }
+                seconds = total
+                allBeats = FloatArray(0)
+            } else {
+                // End on the beat nearest the wanted length (at least one beat per photo) and spread those beats over the
+                // photos, cutting on the nearest beat.
+                val size = maxOf(beats.size, n + 1, Math.round(total / period) + 2)
+                val ext = FloatArray(size) { i -> if (i < beats.size) beats[i] else beats.last() + (i - beats.size + 1) * period }
+                var beatsTotal = n
+                for (i in n until ext.size) if (kotlin.math.abs(ext[i] - total) < kotlin.math.abs(ext[beatsTotal] - total)) beatsTotal = i
+                beatsPerPhoto = maxOf(1, Math.round(beatsTotal.toFloat() / n))
+                allBeats = ext
+                cuts = FloatArray(n) { i -> if (i == 0) 0f else ext[Math.round(i.toFloat() * beatsTotal / n)] }
+                seconds = ext[beatsTotal]
+            }
+        } else if (period == 0f || n == 0) {
             val s = secondsPerPhoto.coerceIn(0.2f, 60f)
             beatsPerPhoto = 0
             cuts = FloatArray(n) { it * s }

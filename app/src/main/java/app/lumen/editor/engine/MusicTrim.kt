@@ -3,32 +3,32 @@ package app.lumen.editor.engine
 import kotlin.math.max
 import kotlin.math.min
 
-/** Which part of a song the slideshow uses: a window of 5 s – 2 min, kept inside the song. Pure. */
+/**
+ * Which part of a song the slideshow uses: a window as long as the video (at most a minute), slid along the song like
+ * CapCut's music trimmer. Pure.
+ */
 object MusicTrim {
-    const val MIN_SECONDS = 5f
-    const val MAX_SECONDS = 120f
-
     data class Window(val start: Float, val length: Float) {
         val end: Float get() = start + length
     }
 
-    fun default(duration: Float): Window = clamp(0f, MAX_SECONDS, duration)
+    /** The first [length] seconds; a song shorter than the video is used whole. */
+    fun default(duration: Float, length: Float): Window = clamp(0f, length, duration)
 
-    /** [start] / [length] limited to the song of [duration] seconds; a song shorter than 5 s is used whole. */
     fun clamp(start: Float, length: Float, duration: Float): Window {
         val d = max(0f, duration)
-        val len = length.coerceIn(min(MIN_SECONDS, d), min(MAX_SECONDS, d))
+        val len = min(max(0f, length), d)
         return Window(start.coerceIn(0f, d - len), len)
     }
 
-    /**
-     * The window from the two handles of a range slider at [start] and [end]. When the range is too long or too short,
-     * the handle that was not dragged follows ([movedEnd] says which one was).
-     */
-    fun fromRange(start: Float, end: Float, duration: Float, movedEnd: Boolean): Window {
-        val len = (end - start).coerceIn(MIN_SECONDS, MAX_SECONDS)
-        return if (movedEnd) clamp(end - len, len, duration) else clamp(start, len, duration)
-    }
+    /** The window moved by [seconds] (dragging the waveform), kept inside the song. */
+    fun drag(w: Window, seconds: Float, duration: Float): Window = clamp(w.start + seconds, w.length, duration)
+
+    /** The window for a new video [length], keeping its start when the song allows. */
+    fun resize(w: Window, length: Float, duration: Float): Window = clamp(w.start, length, duration)
+
+    /** [times] (seconds in the song) that fall inside [w], measured from its start. */
+    fun clip(times: FloatArray, w: Window): FloatArray = times.filter { it >= w.start && it < w.end }.map { it - w.start }.toFloatArray()
 
     /** [n] bars for a waveform: the loudest peak of each group, scaled so the loudest bar is 1. */
     fun bars(peaks: FloatArray, n: Int): FloatArray {

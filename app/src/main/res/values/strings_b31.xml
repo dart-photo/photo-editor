@@ -5,11 +5,10 @@
     <string name="slide_music_remove">Bỏ nhạc</string>
     <string name="slide_music_download">Tải mô hình bắt nhịp (%1$s)</string>
     <string name="slide_music_analysing">Đang bắt nhịp… %1$d%%</string>
-    <string name="slide_music_bpm">%1$d BPM · đổi ảnh mỗi %2$d nhịp</string>
     <string name="slide_music_nobeat">Không tìm thấy nhịp, ảnh được chia đều thời gian</string>
     <string name="slide_music_failed">Không đọc được file nhạc: %1$s</string>
     <string name="slide_music_gif">GIF không có tiếng; ảnh vẫn đổi theo nhịp</string>
-    <string name="slide_music_hint">Ảnh đổi đúng nhịp nhạc, kèm hiệu ứng giật theo beat (cắt lấy đoạn tối đa 2 phút)</string>
+    <string name="slide_music_hint">Ảnh đổi đúng nhịp nhạc, kèm hiệu ứng giật theo beat (chọn đoạn nhạc vừa video)</string>
     <string name="slide_beat_style">Hiệu ứng nhịp</string>
     <string name="slide_beat_cuts">Chỉ cắt</string>
     <string name="slide_beat_punch">Zoom giật</string>
@@ -31,7 +30,9 @@
     <string name="slp_gentle">Nhẹ nhàng</string>
     <string name="slide_music_reading">Đang đọc bài nhạc… %1$d%%</string>
     <string name="slide_trim">Đoạn nhạc: %1$s – %2$s (%3$s)</string>
-    <string name="slide_trim_hint">Kéo hai đầu để chọn đoạn, từ 5 giây đến 2 phút</string>
-    <string name="slide_trim_apply">Bắt nhịp đoạn này</string>
     <string name="slide_trim_cd">Dạng sóng bài nhạc, đoạn đang chọn được tô sáng</string>
+    <string name="slide_length">Độ dài video</string>
+    <string name="slide_len_s">%1$d giây</string>
+    <string name="slide_len_min">%1$d phút</string>
+    <string name="slide_trim_drag">Kéo dạng sóng để chọn đoạn nhạc. Chấm là beat (chấm to là nhịp mạnh), vạch là chỗ đổi ảnh.</string>
 </resources>

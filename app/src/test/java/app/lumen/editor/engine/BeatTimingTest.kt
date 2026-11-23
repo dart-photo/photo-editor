@@ -75,4 +75,26 @@ class BeatTimingTest {
         assertEquals(listOf(0f, 2f, 4f, 6f), even.cuts.toList())
         assertEquals(8f, even.seconds, 1e-4f)
     }
+
+    @Test fun aTargetLengthSpreadsThePhotosOverThatManyBeats() {
+        // 15 s at 120 BPM: the show ends on the beat nearest 15 s (beat 29, at 15.0 s); 4 photos share those 29 beats,
+        // cutting on beats 7, 15 and 22 (rounded).
+        val p = BeatTiming(4, beats, downs, 60f, 0f, BeatStyle.Punch, 30, totalSeconds = 15f)
+        assertEquals(listOf(0f, beats[7], beats[15], beats[22]), p.cuts.toList())
+        assertEquals(15f, p.seconds, 1e-4f)
+        // Every cut is on a beat.
+        for (c in p.cuts.drop(1)) assertTrue(beats.any { kotlin.math.abs(it - c) < 1e-4f })
+    }
+
+    @Test fun moreTargetBeatsThanPhotosNeverGivesTwoPhotosOneBeat() {
+        // 20 photos in 5 s at 120 BPM: only 10 beats, so each photo still gets one beat.
+        val p = BeatTiming(20, beats, downs, 60f, 0f, BeatStyle.Cuts, 30, totalSeconds = 5f)
+        for (i in 2 until p.cuts.size) assertEquals(0.5f, p.cuts[i] - p.cuts[i - 1], 1e-4f)
+    }
+
+    @Test fun targetLengthWithoutBeatsIsEven() {
+        val even = BeatTiming(4, FloatArray(0), FloatArray(0), 30f, 0f, BeatStyle.Punch, 30, totalSeconds = 12f)
+        assertEquals(listOf(0f, 3f, 6f, 9f), even.cuts.toList())
+        assertEquals(12f, even.seconds, 1e-4f)
+    }
 }
