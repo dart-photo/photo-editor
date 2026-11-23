@@ -15,6 +15,7 @@ object Mp4Slideshow {
     /**
      * Encodes [frameCount] frames of [width] × [height] (both even) at [fps] into [file]. [render] fills the ARGB pixels of
      * frame i; [onProgress] gets 0..1; [cancelled] stops early (the file is then incomplete and should be deleted).
+     * [audio], when given, becomes the file's sound track (both tracks must be added before the muxer starts).
      */
     fun encode(
         file: File,
@@ -25,6 +26,7 @@ object Mp4Slideshow {
         render: (Int, IntArray) -> Unit,
         onProgress: (Float) -> Unit = {},
         cancelled: () -> Boolean = { false },
+        audio: EncodedAudio? = null,
     ) {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
@@ -53,8 +55,16 @@ object Mp4Slideshow {
                         out == MediaCodec.INFO_TRY_AGAIN_LATER -> if (!endOfStream || ++idle > EOS_IDLE_POLLS) return
                         out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                             track = muxer.addTrack(codec.outputFormat)
+                            val audioTrack = audio?.let { muxer.addTrack(it.format) }
                             muxer.start()
                             muxing = true
+                            if (audio != null && audioTrack != null) {
+                                val ai = MediaCodec.BufferInfo()
+                                for (a in audio.samples) {
+                                    ai.set(0, a.data.size, a.ptsUs, a.flags)
+                                    muxer.writeSampleData(audioTrack, ByteBuffer.wrap(a.data), ai)
+                                }
+                            }
                         }
                         out >= 0 -> {
                             val buf = codec.getOutputBuffer(out)

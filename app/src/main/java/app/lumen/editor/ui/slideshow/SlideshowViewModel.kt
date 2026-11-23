@@ -3,6 +3,7 @@ package app.lumen.editor.ui.slideshow
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -11,13 +12,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.lumen.editor.R
 import app.lumen.editor.data.ImageIO
+import app.lumen.editor.data.ModelDownloader
+import app.lumen.editor.data.ModelPacks
+import app.lumen.editor.data.ModelStore
+import app.lumen.editor.engine.BeatFxPixels
+import app.lumen.editor.engine.BeatStyle
+import app.lumen.editor.engine.BeatTiming
+import app.lumen.editor.engine.DecodedMusic
 import app.lumen.editor.engine.GifEncoder
 import app.lumen.editor.engine.Mp4Slideshow
+import app.lumen.editor.engine.MusicDecoder
+import app.lumen.editor.engine.MusicTrack
+import app.lumen.editor.engine.SlidePlan
 import app.lumen.editor.engine.SlideshowFrame
 import app.lumen.editor.engine.SlideshowTiming
 import app.lumen.editor.engine.Transition
+import app.lumen.editor.engine.ai.BeatTracker
+import app.lumen.editor.engine.ai.ModelRunner
+import app.lumen.editor.ui.i18n.Strings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -27,11 +44,24 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 enum class SlideFormat { Mp4, Gif }
 
-/** Slideshow (10 §10.6, 13 E4): photo order, look and output choices, and the MP4 / GIF export. */
-class SlideshowViewModel(paths: List<String>) : ViewModel() {
+/** The song picked for the show and its beats (empty when none was found). */
+class SlideMusic(val uri: Uri, val name: String, val decoded: DecodedMusic, val beats: FloatArray, val downbeats: FloatArray) {
+    /** Beats per minute from the median beat gap, or null without beats. */
+    val bpm: Int? = if (beats.size < 2) null else beats.toList().zipWithNext { a, b -> b - a }.sorted()[(beats.size - 1) / 2].let { (60f / it).roundToInt() }
+}
+
+/** Slideshow (10 §10.6, 13 E4): photo order, look and output choices, music with beat sync, and the MP4 / GIF export. */
+class SlideshowViewModel(
+    paths: List<String>,
+    private val appContext: Context? = null,
+    private val runner: ModelRunner? = null,
+    private val store: ModelStore? = null,
+    private val downloads: ModelDownloader? = null,
+) : ViewModel() {
     var photos by mutableStateOf(paths); private set
     var previews by mutableStateOf<Map<String, Bitmap>>(emptyMap()); private set
     var format by mutableStateOf(SlideFormat.Mp4)
@@ -45,9 +75,21 @@ class SlideshowViewModel(paths: List<String>) : ViewModel() {
     var progress by mutableStateOf<Float?>(null); private set
     @Volatile private var cancelRequested = false
 
+    var music by mutableStateOf<SlideMusic?>(null); private set
+    var beatStyle by mutableStateOf(BeatStyle.Mix)
+    /** Beat analysis progress 0..1, null when idle. */
+    var musicProgress by mutableStateOf<Float?>(null); private set
+    var musicError by mutableStateOf<String?>(null); private set
+    /** A song waiting for the beat model download (uri, name). */
+    var pendingMusic by mutableStateOf<Pair<Uri, String>?>(null); private set
+    /** Name of the song being analysed. */
+    var analysingName by mutableStateOf<String?>(null); private set
+    private var musicJob: Job? = null
+
     val aspect get() = ratio.first.toFloat() / ratio.second
     val fps get() = if (format == SlideFormat.Gif) GIF_FPS else VIDEO_FPS
     val longSide get() = if (format == SlideFormat.Gif) GIF_SIDES[sizeIndex.coerceIn(0, GIF_SIDES.lastIndex)] else VIDEO_SIDES[sizeIndex.coerceIn(0, VIDEO_SIDES.lastIndex)]
+    val downloadProgress get() = downloads?.progress
 
     init {
         viewModelScope.launch {
@@ -57,9 +99,26 @@ class SlideshowViewModel(paths: List<String>) : ViewModel() {
             // Photos that cannot be decoded are left out instead of showing black.
             photos = photos.filter { it in previews }
         }
+        downloads?.let { d ->
+            viewModelScope.launch {
+                d.outcomes.collect { o ->
+                    if (o.pack.id != ModelPacks.BEAT.id) return@collect
+                    when (o) {
+                        is ModelDownloader.Outcome.Installed -> pendingMusic?.let { (uri, name) -> analyse(uri, name) }
+                        is ModelDownloader.Outcome.Corrupt -> musicError = Strings.t(R.string.pack_download_corrupt)
+                        is ModelDownloader.Outcome.Failed -> musicError = app.lumen.editor.ui.common.downloadFailureMessage(o)
+                        is ModelDownloader.Outcome.Cancelled -> Unit
+                    }
+                }
+            }
+        }
     }
 
-    fun timing(fps: Int = this.fps) = SlideshowTiming(photos.size, seconds, transition, fps)
+    /** Plain timing, or beat timing once a song is analysed. */
+    fun plan(fps: Int = this.fps): SlidePlan {
+        val m = music ?: return SlideshowTiming(photos.size, seconds, transition, fps)
+        return BeatTiming(photos.size, m.beats, m.downbeats, m.decoded.seconds, seconds, beatStyle, fps)
+    }
 
     /** Moves photo [from] one place earlier (-1) or later (+1). */
     fun move(from: Int, by: Int) {
@@ -73,6 +132,60 @@ class SlideshowViewModel(paths: List<String>) : ViewModel() {
         photos = photos.toMutableList().also { it.removeAt(index) }
     }
 
+    /** Uses the song at [uri]: analyses it now, or after the beat model is downloaded. */
+    fun pickMusic(uri: Uri, name: String) {
+        musicError = null
+        if (store != null && !store.isInstalled(ModelPacks.BEAT)) {
+            pendingMusic = uri to name
+            return
+        }
+        analyse(uri, name)
+    }
+
+    fun downloadBeatModel() {
+        musicError = null
+        downloads?.start(ModelPacks.BEAT)
+    }
+
+    fun removeMusic() {
+        musicJob?.cancel()
+        musicJob = null
+        music = null
+        pendingMusic = null
+        musicProgress = null
+        analysingName = null
+        musicError = null
+        musicFile()?.delete()
+    }
+
+    private fun musicFile(): File? = appContext?.let { File(it.cacheDir, "slideshow_music.pcm") }
+
+    private fun analyse(uri: Uri, name: String) {
+        val context = appContext ?: return
+        val r = runner ?: return
+        musicJob?.cancel()
+        pendingMusic = null
+        musicJob = viewModelScope.launch {
+            musicProgress = 0f
+            analysingName = name
+            try {
+                val decoded = withContext(Dispatchers.IO) {
+                    MusicDecoder.decode(context, uri, musicFile()!!, onProgress = { musicProgress = 0.3f * it })
+                }
+                val (beats, downs) = BeatTracker.track(r, decoded.mono, decoded.sampleRate) { musicProgress = 0.3f + 0.7f * it }
+                music = SlideMusic(uri, name, decoded, beats, downs)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                music = null
+                musicError = Strings.t(R.string.slide_music_failed, e.message ?: e.javaClass.simpleName)
+            } finally {
+                musicProgress = null
+                analysingName = null
+            }
+        }
+    }
+
     fun cancel() { cancelRequested = true }
 
     /** Renders and saves the show; returns the saved size, or null when cancelled. */
@@ -83,7 +196,8 @@ class SlideshowViewModel(paths: List<String>) : ViewModel() {
         val gif = format == SlideFormat.Gif
         val (w, h) = SlideshowTiming.videoSize(longSide, aspect)
         val fps = this@SlideshowViewModel.fps
-        val timing = SlideshowTiming(list.size, seconds, transition, fps)
+        val plan = plan(fps)
+        val song = music
         val file = File(context.cacheDir, if (gif) "slideshow.tmp.gif" else "slideshow.tmp.mp4")
         // Only the current and next photo are needed at a time, so at most three full-size decodes are kept.
         val cache = LinkedHashMap<Int, Bitmap?>()
@@ -91,42 +205,50 @@ class SlideshowViewModel(paths: List<String>) : ViewModel() {
             while (cache.size >= 3) cache.remove(cache.keys.first())
             val path = list[i]
             val pv = previews[path] ?: return@getOrPut null
-            // Large enough for the cover fit and the Ken Burns zoom of this frame size.
-            val need = ceil(max(pv.width, pv.height) * max(w.toFloat() / pv.width, h.toFloat() / pv.height) * SlideshowTiming.KEN_BURNS_ZOOM).toInt().coerceIn(256, 4096)
+            // Large enough for the cover fit and the zoom of this frame size.
+            val need = ceil(max(pv.width, pv.height) * max(w.toFloat() / pv.width, h.toFloat() / pv.height) * MAX_ZOOM).toInt().coerceIn(256, 4096)
             runCatching { runBlocking { ImageIO.decode(path, need) } }.getOrNull() ?: pv
         }
         val frame = createBitmap(w, h)
         val canvas = Canvas(frame)
         val render = { f: Int, out: IntArray ->
-            SlideshowFrame.draw(canvas, w.toFloat(), h.toFloat(), timing.layersAt(f), ::photo)
+            SlideshowFrame.draw(canvas, w.toFloat(), h.toFloat(), plan.layersAt(f), ::photo)
             frame.getPixels(out, 0, w, 0, 0, w, h)
+            BeatFxPixels.apply(out, w, h, plan.fxAt(f))
         }
         try {
             if (gif) {
                 val pixels = IntArray(w * h)
                 file.outputStream().buffered().use { out ->
                     val enc = GifEncoder(out, w, h)
-                    for (f in 0 until timing.frameCount) {
+                    for (f in 0 until plan.frameCount) {
                         if (cancelRequested) break
                         render(f, pixels)
                         enc.addFrame(pixels, 100 / fps, dither)
-                        progress = (f + 1).toFloat() / timing.frameCount
+                        progress = (f + 1).toFloat() / plan.frameCount
                     }
                     enc.finish()
                 }
             } else {
-                Mp4Slideshow.encode(file, w, h, fps, timing.frameCount, render, onProgress = { progress = it }, cancelled = { cancelRequested })
+                val audio = song?.let { MusicTrack.encode(it.decoded, plan.frameCount.toFloat() / fps) { cancelRequested } }
+                Mp4Slideshow.encode(file, w, h, fps, plan.frameCount, render, onProgress = { progress = it }, cancelled = { cancelRequested }, audio = audio)
             }
             if (cancelRequested) return@withContext null
             val name = "lumen_slideshow_${System.currentTimeMillis()}"
             if (gif) ImageIO.saveFileToGallery(context, file, name, "image/gif", "gif", video = false)
             else ImageIO.saveFileToGallery(context, file, name, "video/mp4", "mp4", video = true)
             w to h
+        } catch (e: IllegalStateException) {
+            if (cancelRequested) null else throw e
         } finally {
             file.delete()
             frame.recycle()
             progress = null
         }
+    }
+
+    override fun onCleared() {
+        musicFile()?.delete()
     }
 
     companion object {
@@ -136,6 +258,8 @@ class SlideshowViewModel(paths: List<String>) : ViewModel() {
         const val VIDEO_FPS = 30
         /** GIF frames are big; 10 per second keeps fades smooth enough at a sane file size. */
         const val GIF_FPS = 10
+        /** Largest zoom any plan draws (Ken Burns 1.12, beat punch 1.1), so photos are decoded big enough. */
+        private const val MAX_ZOOM = 1.12f
         val VIDEO_SIDES = listOf(1280, 1920)
         val GIF_SIDES = listOf(320, 480)
         val RATIOS = listOf(16 to 9, 9 to 16, 1 to 1, 4 to 5)

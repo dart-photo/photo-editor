@@ -10,19 +10,26 @@ enum class Transition { Fade, Slide, KenBurns }
  * One photo drawn in a slideshow frame, back to front: [alpha] 0..1, [shiftX] in frame widths (slide),
  * [scale] ≥ 1 and [panX] / [panY] in frame fractions (Ken Burns zoom), applied to a cover-fitted photo.
  */
+/** What the preview and the exports draw: photo layers per frame, plus beat effects (none for a plain show). */
+interface SlidePlan {
+    val frameCount: Int
+    fun layersAt(frame: Int): List<SlideLayer>
+    fun fxAt(frame: Int): BeatFx = BeatFx()
+}
+
 data class SlideLayer(val index: Int, val alpha: Float = 1f, val shiftX: Float = 0f, val scale: Float = 1f, val panX: Float = 0f, val panY: Float = 0f)
 
 /**
  * Frame plan of a photo slideshow (10 §10.6, 13 E4): each photo holds [secondsPerPhoto]; the change to the next
  * photo takes the last [transitionFrames] of its time, so the total is count × seconds. Pure.
  */
-class SlideshowTiming(private val count: Int, secondsPerPhoto: Float, private val transition: Transition, fps: Int) {
+class SlideshowTiming(private val count: Int, secondsPerPhoto: Float, private val transition: Transition, fps: Int) : SlidePlan {
     private val framesPerPhoto = max(1, (secondsPerPhoto.coerceIn(0.2f, 60f) * fps.coerceIn(1, 60)).roundToInt())
-    val frameCount = count.coerceAtLeast(0) * framesPerPhoto
+    override val frameCount = count.coerceAtLeast(0) * framesPerPhoto
     val transitionFrames = max(1, min((TRANSITION_SECONDS * fps.coerceIn(1, 60)).roundToInt(), framesPerPhoto / 2))
 
     /** Layers of frame [frame] (clamped to the show). */
-    fun layersAt(frame: Int): List<SlideLayer> {
+    override fun layersAt(frame: Int): List<SlideLayer> {
         if (count <= 0) return emptyList()
         val f = frame.coerceIn(0, frameCount - 1)
         val i = f / framesPerPhoto

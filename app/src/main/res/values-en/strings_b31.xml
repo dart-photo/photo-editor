@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="slide_music">Music</string>
+    <string name="slide_music_pick">Pick music</string>
+    <string name="slide_music_remove">Remove music</string>
+    <string name="slide_music_download">Download the beat model (%1$s)</string>
+    <string name="slide_music_analysing">Finding the beat… %1$d%%</string>
+    <string name="slide_music_bpm">%1$d BPM · new photo every %2$d beats</string>
+    <string name="slide_music_nobeat">No beat found; photos are timed evenly</string>
+    <string name="slide_music_failed">Could not read the music file: %1$s</string>
+    <string name="slide_music_gif">GIFs have no sound; photos still change on the beat</string>
+    <string name="slide_music_hint">Photos change on the beat, with effects that hit each beat (uses the first 2 minutes of the song)</string>
+    <string name="slide_beat_style">Beat effect</string>
+    <string name="slide_beat_cuts">Cuts only</string>
+    <string name="slide_beat_punch">Punch zoom</string>
+    <string name="slide_beat_shake">Shake</string>
+    <string name="slide_beat_glitch">Glitch</string>
+    <string name="slide_beat_flash">Flash</string>
+    <string name="slide_beat_mix">Mix</string>
+</resources>

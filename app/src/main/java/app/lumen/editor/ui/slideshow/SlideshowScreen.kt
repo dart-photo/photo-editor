@@ -1,12 +1,19 @@
 package app.lumen.editor.ui.slideshow
 
+import android.graphics.Bitmap
+import android.media.MediaPlayer
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +40,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,13 +66,23 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.lumen.editor.R
+import app.lumen.editor.data.ModelPacks
+import app.lumen.editor.engine.BeatFx
+import app.lumen.editor.engine.BeatFxPixels
+import app.lumen.editor.engine.BeatStyle
+import app.lumen.editor.engine.BeatTiming
 import app.lumen.editor.engine.SlideshowFrame
 import app.lumen.editor.engine.Transition
+import app.lumen.editor.ui.common.formatPackSize
 import app.lumen.editor.ui.i18n.Strings
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 private val TRANSITIONS = listOf(Transition.Fade to R.string.slide_fade, Transition.Slide to R.string.slide_slide, Transition.KenBurns to R.string.slide_kenburns)
+private val BEAT_STYLES = listOf(
+    BeatStyle.Mix to R.string.slide_beat_mix, BeatStyle.Punch to R.string.slide_beat_punch, BeatStyle.Shake to R.string.slide_beat_shake,
+    BeatStyle.Glitch to R.string.slide_beat_glitch, BeatStyle.Flash to R.string.slide_beat_flash, BeatStyle.Cuts to R.string.slide_beat_cuts,
+)
 
 @Composable
 fun SlideshowScreen(vm: SlideshowViewModel, onClose: () -> Unit) {
@@ -114,8 +133,11 @@ fun SlideshowScreen(vm: SlideshowViewModel, onClose: () -> Unit) {
                 FilterChip(selected = vm.format == SlideFormat.Mp4, onClick = { vm.format = SlideFormat.Mp4; vm.sizeIndex = 0 }, label = { Text(stringResource(R.string.slide_mp4)) })
                 FilterChip(selected = vm.format == SlideFormat.Gif, onClick = { vm.format = SlideFormat.Gif; vm.sizeIndex = 0 }, label = { Text("GIF") })
             }
-            ChipRow(stringResource(R.string.slide_transition)) {
-                TRANSITIONS.forEach { (t, label) -> FilterChip(selected = vm.transition == t, onClick = { vm.transition = t }, label = { Text(stringResource(label)) }) }
+            MusicSection(vm)
+            if (vm.music == null) {
+                ChipRow(stringResource(R.string.slide_transition)) {
+                    TRANSITIONS.forEach { (t, label) -> FilterChip(selected = vm.transition == t, onClick = { vm.transition = t }, label = { Text(stringResource(label)) }) }
+                }
             }
             Text(stringResource(R.string.slide_seconds, String.format(Locale.ROOT, "%.1f", vm.seconds)), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
             Slider(value = vm.seconds, onValueChange = { vm.seconds = (Math.round(it * 2f) / 2f) }, valueRange = 1f..6f, steps = 9)
@@ -135,7 +157,7 @@ fun SlideshowScreen(vm: SlideshowViewModel, onClose: () -> Unit) {
                     Switch(checked = vm.dither, onCheckedChange = { vm.dither = it })
                 }
             }
-            val total = vm.photos.size * vm.seconds
+            val total = vm.plan().frameCount.toFloat() / vm.fps
             Text(stringResource(R.string.slide_total, String.format(Locale.ROOT, "%.1f", total)), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
         }
     }
@@ -144,28 +166,113 @@ fun SlideshowScreen(vm: SlideshowViewModel, onClose: () -> Unit) {
 @Composable
 private fun ChipRow(label: String, content: @Composable () -> Unit) {
     Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) { content() }
 }
 
-/** Loops the show on the preview photos at the output frame rate, drawn by the same code as the export. */
+/** One song for the show: pick it, download the beat model if needed, see the tempo and choose the beat effect. */
+@Composable
+private fun MusicSection(vm: SlideshowViewModel) {
+    val context = LocalContext.current
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) vm.pickMusic(uri, displayName(context, uri))
+    }
+    Text(stringResource(R.string.slide_music), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
+    val music = vm.music
+    val pending = vm.pendingMusic
+    val busy = vm.musicProgress
+    val name = music?.name ?: pending?.second ?: vm.analysingName
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { pick.launch("audio/*") }, enabled = busy == null) { Text(stringResource(R.string.slide_music_pick)) }
+        if (name != null || busy != null) {
+            Text("♪ " + name.orEmpty(), maxLines = 1, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = vm::removeMusic) { Text(stringResource(R.string.slide_music_remove)) }
+        }
+    }
+    if (name == null && busy == null) Text(stringResource(R.string.slide_music_hint), style = MaterialTheme.typography.bodySmall)
+    if (pending != null && busy == null) {
+        val progress by (vm.downloadProgress ?: return).collectAsState()
+        val p = progress[ModelPacks.BEAT.id]
+        if (p != null) {
+            LinearProgressIndicator(progress = { p.fraction }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        } else {
+            OutlinedButton(onClick = vm::downloadBeatModel) { Text(stringResource(R.string.slide_music_download, formatPackSize(ModelPacks.BEAT.bytes))) }
+        }
+    }
+    if (busy != null) {
+        Text(stringResource(R.string.slide_music_analysing, (busy * 100).toInt()), style = MaterialTheme.typography.bodySmall)
+        LinearProgressIndicator(progress = { busy }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+    }
+    vm.musicError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+    if (music != null) {
+        val plan = vm.plan() as BeatTiming
+        val bpm = music.bpm
+        Text(
+            if (bpm == null || plan.beatsPerPhoto == 0) stringResource(R.string.slide_music_nobeat) else stringResource(R.string.slide_music_bpm, bpm, plan.beatsPerPhoto),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (vm.format == SlideFormat.Gif) Text(stringResource(R.string.slide_music_gif), style = MaterialTheme.typography.bodySmall)
+        ChipRow(stringResource(R.string.slide_beat_style)) {
+            BEAT_STYLES.forEach { (st, label) -> FilterChip(selected = vm.beatStyle == st, onClick = { vm.beatStyle = st }, label = { Text(stringResource(label)) }) }
+        }
+    }
+}
+
+private fun displayName(context: android.content.Context, uri: Uri): String =
+    runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+
+/**
+ * Loops the show on the preview photos at the output frame rate, drawn by the same code as the export. With music the
+ * song plays and drives the clock, so the cuts land on what you hear.
+ */
 @Composable
 private fun SlideshowPreview(vm: SlideshowViewModel, modifier: Modifier) {
-    val timing = remember(vm.photos, vm.seconds, vm.transition, vm.format) { vm.timing() }
+    val context = LocalContext.current
+    val music = vm.music
+    val exporting = vm.progress != null
+    val plan = remember(vm.photos, vm.seconds, vm.transition, vm.format, music, vm.beatStyle) { vm.plan() }
     var frame by remember { mutableIntStateOf(0) }
-    LaunchedEffect(timing) {
+    val player = remember(music, exporting) {
+        if (music == null || exporting) null
+        else runCatching { MediaPlayer().apply { setDataSource(context, music.uri); prepare(); isLooping = false; start() } }.getOrNull()
+    }
+    DisposableEffect(player) { onDispose { player?.release() } }
+    LaunchedEffect(plan, player) {
         val start = withFrameNanos { it }
+        player?.seekTo(0)
         while (true) {
             withFrameNanos { now ->
-                val f = ((now - start) / 1_000_000_000.0 * vm.fps).toInt()
-                frame = if (timing.frameCount > 0) f % timing.frameCount else 0
+                val f = if (player != null) (player.currentPosition / 1000.0 * vm.fps).toInt()
+                else ((now - start) / 1_000_000_000.0 * vm.fps).toInt()
+                if (player != null && (f >= plan.frameCount || !player.isPlaying)) { player.seekTo(0); if (!player.isPlaying) player.start() }
+                frame = if (plan.frameCount > 0) f % plan.frameCount else 0
             }
         }
     }
     val previews = vm.previews
     val photos = vm.photos
+    val fxBuffer = remember { arrayOfNulls<Any>(2) }
     Canvas(modifier) {
         val f = frame
-        drawIntoCanvas { c -> SlideshowFrame.draw(c.nativeCanvas, size.width, size.height, timing.layersAt(f)) { i -> photos.getOrNull(i)?.let(previews::get) } }
+        val fx = plan.fxAt(f)
+        val photo = { i: Int -> photos.getOrNull(i)?.let(previews::get) }
+        if (fx == BeatFx()) {
+            drawIntoCanvas { c -> SlideshowFrame.draw(c.nativeCanvas, size.width, size.height, plan.layersAt(f), photo) }
+        } else {
+            // Effects work on pixels: draw at half size off screen, apply them, then scale up.
+            val w = (size.width / 2).toInt().coerceAtLeast(2)
+            val h = (size.height / 2).toInt().coerceAtLeast(2)
+            val bmp = (fxBuffer[0] as? Bitmap)?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { fxBuffer[0] = it; fxBuffer[1] = IntArray(w * h) }
+            val px = fxBuffer[1] as IntArray
+            SlideshowFrame.draw(android.graphics.Canvas(bmp), w.toFloat(), h.toFloat(), plan.layersAt(f), photo)
+            bmp.getPixels(px, 0, w, 0, 0, w, h)
+            BeatFxPixels.apply(px, w, h, fx)
+            bmp.setPixels(px, 0, w, 0, 0, w, h)
+            drawIntoCanvas { c -> c.nativeCanvas.drawBitmap(bmp, null, android.graphics.RectF(0f, 0f, size.width, size.height), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)) }
+        }
     }
 }
 

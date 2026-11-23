@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="slide_music">Nhạc</string>
+    <string name="slide_music_pick">Chọn nhạc</string>
+    <string name="slide_music_remove">Bỏ nhạc</string>
+    <string name="slide_music_download">Tải mô hình bắt nhịp (%1$s)</string>
+    <string name="slide_music_analysing">Đang bắt nhịp… %1$d%%</string>
+    <string name="slide_music_bpm">%1$d BPM · đổi ảnh mỗi %2$d nhịp</string>
+    <string name="slide_music_nobeat">Không tìm thấy nhịp, ảnh được chia đều thời gian</string>
+    <string name="slide_music_failed">Không đọc được file nhạc: %1$s</string>
+    <string name="slide_music_gif">GIF không có tiếng; ảnh vẫn đổi theo nhịp</string>
+    <string name="slide_music_hint">Ảnh đổi đúng nhịp nhạc, kèm hiệu ứng giật theo beat (dùng 2 phút đầu bài)</string>
+    <string name="slide_beat_style">Hiệu ứng nhịp</string>
+    <string name="slide_beat_cuts">Chỉ cắt</string>
+    <string name="slide_beat_punch">Zoom giật</string>
+    <string name="slide_beat_shake">Rung</string>
+    <string name="slide_beat_glitch">Glitch</string>
+    <string name="slide_beat_flash">Chớp sáng</string>
+    <string name="slide_beat_mix">Tổng hợp</string>
+</resources>

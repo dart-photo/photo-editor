@@ -131,7 +131,16 @@ object ModelPacks {
         zipSha256 = "6287b361962fbeb311226c745e336cf73161b8e845eb64bbfca416d431d4f030",
     )
 
-    val ALL = listOf(PORTRAIT, DEPTH, HAIR, POSE, SAM, INPAINT, FACE, TEXT, TEXT_READ, COLOR, STICKERS)
+    // Beat This! small0 (Foscarin, Schlüter & Widmer, ISMIR 2024; code and weights MIT): beat and downbeat tracking for
+    // the music slideshow. Exported to ONNX from the official checkpoint (max logit difference 5e-5 against PyTorch).
+    val BEAT = ModelPack(
+        "beat",
+        listOf(ModelFile("beat_this_small0.onnx", "a0eff41db5a464dfc35a636bf89dd35cf9298b992d9d64e950165cbf508bce6d", 10_499_002)),
+        "https://github.com/thanhngochoang/image-generator-model/releases/download/beat-2026.11.23/beat_this_small0.onnx",
+        "MIT",
+    )
+
+    val ALL = listOf(PORTRAIT, DEPTH, HAIR, POSE, SAM, INPAINT, FACE, TEXT, TEXT_READ, COLOR, STICKERS, BEAT)
 
     fun byId(id: String): ModelPack? = ALL.firstOrNull { it.id == id }
 
