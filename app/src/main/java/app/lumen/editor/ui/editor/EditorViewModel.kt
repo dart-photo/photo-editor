@@ -1783,6 +1783,101 @@ class EditorViewModel(
     private var flashFor: Pair<String?, String?>? = null
     private var flashJob: Job? = null
 
+    /** Sky masks of the state's sky regions (by MaskStore id) for the renderer. */
+    var skyMasks by mutableStateOf<Map<String, Mask>>(emptyMap()); private set
+    var skyBusy by mutableStateOf(false); private set
+    private val skyCache = HashMap<String, Mask>()
+    private var skyJob: kotlinx.coroutines.Job? = null
+
+    private fun refreshSky() {
+        val ids = state.regions.filter { it.kind == "sky" }.mapNotNull { it.maskId }.toSet()
+        if (ids == skyMasks.keys) return
+        skyJob?.cancel()
+        skyJob = viewModelScope.launch {
+            skyMasks = ids.mapNotNull { id ->
+                (skyCache[id] ?: withContext(Dispatchers.IO) { masks?.load(id) }?.also { skyCache[id] = it })?.let { id to it }
+            }.toMap()
+        }
+    }
+
+    /**
+     * Bầu trời: finds the sky once (depth model → SkyMask, kept as a "sky" region's mask) and gives it the [presetId] look as
+     * one step; night adds a star field picture layer limited to the sky. The region stays editable in "Theo vùng".
+     */
+    fun applySky(presetId: String) {
+        val preset = app.lumen.editor.engine.SkyPresets.byId(presetId) ?: return
+        val existing = state.regions.firstOrNull { it.kind == "sky" && it.maskId != null }?.maskId
+        if (existing == null && !requirePack(app.lumen.editor.data.ModelPacks.DEPTH)) return
+        val runner = models
+        val maskStore = masks
+        val photo = preview
+        if (runner == null || maskStore == null || photo == null) {
+            error = Strings.t(R.string.core_err_bokeh_unavailable)
+            return
+        }
+        if (skyBusy) return
+        skyBusy = true
+        viewModelScope.launch {
+            try {
+                val maskId = existing ?: run {
+                    val depth = DepthEstimator.estimate(runner, photo)
+                    val sky = withContext(Dispatchers.Default) { app.lumen.editor.engine.SkyMask.fromDepth(depth) }
+                    if (sky == null) {
+                        error = Strings.t(R.string.tb_sky_none)
+                        return@launch
+                    }
+                    withContext(Dispatchers.IO) { maskStore.save(sky) }.also { skyCache[it] = sky }
+                }
+                val sky = skyCache[maskId] ?: withContext(Dispatchers.IO) { maskStore.load(maskId) }?.also { skyCache[maskId] = it }
+                val starsLayer = if (preset.stars && sky != null) starsLayer(sky, photo) else null
+                applyStep { s ->
+                    val sky = listOfNotNull(preset.region.copy(maskId = maskId), preset.ground?.copy(maskId = maskId))
+                    val others = s.regions.filter { it.kind != "sky" }.take(app.lumen.editor.model.MaskedRegion.MAX - sky.size)
+                    val layers = s.layers.filterNot { it.id.startsWith(app.lumen.editor.engine.SkyPresets.STARS_LAYER) } + listOfNotNull(starsLayer)
+                    s.copy(regions = others + sky, layers = layers)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.core_err_bokeh_failed, e.message ?: Strings.t(R.string.core_err_unknown))
+            } finally {
+                skyBusy = false
+            }
+        }
+    }
+
+    /** Removes the sky look (its region and stars). */
+    fun removeSky() = applyStep { s ->
+        s.copy(regions = s.regions.filter { it.kind != "sky" }, layers = s.layers.filterNot { it.id.startsWith(app.lumen.editor.engine.SkyPresets.STARS_LAYER) })
+    }
+
+    /** A star field as a full-frame picture layer in output space (≤ 2048 px), only where the sky is. */
+    private suspend fun starsLayer(sky: Mask, photo: Bitmap): app.lumen.editor.model.ImageLayer? = withContext(Dispatchers.Default) {
+        val srcW = photo.width
+        val srcH = photo.height
+        val crop = state.crop
+        val (ow, oh) = app.lumen.editor.engine.Geometry.outputSize(srcW, srcH, crop, 2048)
+        if (ow <= 0 || oh <= 0) return@withContext null
+        // The sky mask seen through the crop: output pixel -> source uv -> mask.
+        val gw = minOf(512, ow)
+        val gh = maxOf(1, gw * oh / ow)
+        val grid = ByteArray(gw * gh)
+        for (y in 0 until gh) for (x in 0 until gw) {
+            val (u, v) = app.lumen.editor.engine.Geometry.outputToSource((x + 0.5f) / gw, (y + 0.5f) / gh, srcW, srcH, crop)
+            // Stars show through clear sky only, not through clouds (bright, grey pixels of the photo).
+            val c = photo.getPixel((u * srcW).toInt().coerceIn(0, srcW - 1), (v * srcH).toInt().coerceIn(0, srcH - 1))
+            val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+            val clear = ((b - maxOf(r, g)) / 40f).coerceIn(0f, 1f)
+            grid[y * gw + x] = (app.lumen.editor.engine.SkyMask.sample(sky, u, v) * clear * 255f).toInt().coerceIn(0, 255).toByte()
+        }
+        val px = app.lumen.editor.engine.SkyMask.stars(Mask(gw, gh, grid), ow, oh, seed = 7)
+        val bmp = Bitmap.createBitmap(px, ow, oh, Bitmap.Config.ARGB_8888)
+        val bytes = java.io.ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        bmp.recycle()
+        val path = store.importBytes(bytes)
+        app.lumen.editor.model.ImageLayer(id = app.lumen.editor.engine.SkyPresets.STARS_LAYER + java.util.UUID.randomUUID(), source = path, cx = 0.5f, cy = 0.5f, scale = 1f)
+    }
+
     /** Rebuilds [flashField] when the mask ids change; the two sliders are shader uniforms only. */
     private fun refreshFlash() {
         val f = state.flash
@@ -1899,6 +1994,7 @@ class EditorViewModel(
             refreshCutout()
             refreshBokeh()
             refreshFlash()
+            refreshSky()
             refreshFace()
             refreshMakeup()
             refreshHair()
@@ -1913,6 +2009,7 @@ class EditorViewModel(
         refreshCutout()
         refreshBokeh()
         refreshFlash()
+        refreshSky()
         refreshFace()
         refreshMakeup()
         refreshHair()
@@ -1950,6 +2047,7 @@ class EditorViewModel(
         refreshCutout()
         refreshBokeh()
         refreshFlash()
+        refreshSky()
         refreshFace()
         refreshMakeup()
         refreshHair()
@@ -2054,6 +2152,7 @@ class EditorViewModel(
         refreshCutout()
         refreshBokeh()
         refreshFlash()
+        refreshSky()
         refreshFace()
         refreshMakeup()
         refreshHair()

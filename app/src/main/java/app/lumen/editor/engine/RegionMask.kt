@@ -22,7 +22,7 @@ object RegionMask {
     private const val MAX_POS = 1.5f
     private const val MIN_WIDTH = 0.002f
     private const val MAX_WIDTH = 0.3f
-    private val KINDS = setOf("radial", "linear", "brush", "subject")
+    private val KINDS = setOf("radial", "linear", "brush", "subject", "sky")
 
     // A NaN or infinity from a corrupt draft falls back instead of reaching the shader.
     private fun fix(v: Float, lo: Float, hi: Float, fallback: Float) = if (!v.isFinite()) fallback else min(hi, max(lo, v))
@@ -102,7 +102,8 @@ object RegionMask {
         val sy = scaleY(aspect)
         val w: Float = when (r.kind) {
             "subject" -> min(1f, max(0f, subject ?: 0f))
-            "brush" -> if (brushMask != null && brushMask.size >= TEX * TEX) sampleMask(brushMask, u, v) else 0f
+            // A sky region's mask is filled into its brush channel (rasterize), so both read the same way.
+            "brush", "sky" -> if (brushMask != null && brushMask.size >= TEX * TEX) sampleMask(brushMask, u, v) else 0f
             "linear" -> {
                 val ax = (u - r.x) * sx
                 val ay = (v - r.y) * sy
@@ -144,11 +145,20 @@ object RegionMask {
         return min(2f, max(0f, k))
     }
 
-    /** RGBA bytes TEX×TEX×4: channel i = brush mask of region i (0 for non-brush regions). Round soft dabs along each stroke; "eraser" strokes subtract. */
-    fun rasterize(regions: List<MaskedRegion>, srcAspect: Float): ByteArray {
+    /** RGBA bytes TEX×TEX×4: channel i = brush mask of region i, or its sky mask (0 for other regions). Round soft dabs along each stroke; "eraser" strokes subtract. */
+    fun rasterize(regions: List<MaskedRegion>, srcAspect: Float, masks: (String) -> app.lumen.editor.engine.ai.Mask? = { null }): ByteArray {
         val out = ByteArray(TEX * TEX * 4)
         val aspect = safeAspect(srcAspect)
         for ((ch, r) in regions.take(MaskedRegion.MAX).withIndex()) {
+            if (r.kind == "sky") {
+                // The sky mask, resampled onto the channel; a missing mask leaves the channel empty (weight 0).
+                val m = r.maskId?.let(masks) ?: continue
+                for (y in 0 until TEX) for (x in 0 until TEX) {
+                    val v = SkyMask.sample(m, (x + 0.5f) / TEX, (y + 0.5f) / TEX)
+                    out[(y * TEX + x) * 4 + ch] = (v * 255f + 0.5f).toInt().coerceIn(0, 255).toByte()
+                }
+                continue
+            }
             if (r.kind != "brush") continue
             for (s in r.strokes) rasterStroke(out, ch, s, aspect)
         }

@@ -295,4 +295,12 @@
     <string name="tb_makeup_look_pink_pearl">Pink pearl</string>
     <string name="tb_makeup_look_glitter">Glitter</string>
     <string name="tb_makeup_look_douyin">Douyin sparkle</string>
+    <string name="tb_sky_title">Sky</string>
+    <string name="tb_sky_blue">Blue sky</string>
+    <string name="tb_sky_clouds">Dramatic clouds</string>
+    <string name="tb_sky_sunset">Sunset</string>
+    <string name="tb_sky_blue_hour">Blue hour</string>
+    <string name="tb_sky_night">Starry night</string>
+    <string name="tb_sky_off">Off</string>
+    <string name="tb_sky_none">No sky found in this photo</string>
 </resources>

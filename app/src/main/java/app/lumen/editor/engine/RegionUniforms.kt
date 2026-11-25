@@ -14,7 +14,7 @@ object RegionUniforms {
     private var tex = 0
 
     // Stroke lists (by reference) the texture was built from; null entries are non-brush regions.
-    private var uploadedKeys: List<List<Stroke>?>? = null
+    private var uploadedKeys: List<Any?>? = null
     private var uploadedAspect = 0f
 
     /** A new GL context: forget texture ids and cached uploads. */
@@ -32,7 +32,7 @@ object RegionUniforms {
     }
 
     /** [hasCutoutMask]: a refined cutout mask exists, so "subject" regions have something to read (else they get weight 0). */
-    fun bind(loc: (String) -> Int, s: EditState, srcW: Int, srcH: Int, hasCutoutMask: Boolean = false) {
+    fun bind(loc: (String) -> Int, s: EditState, srcW: Int, srcH: Int, hasCutoutMask: Boolean = false, skyMasks: Map<String, app.lumen.editor.engine.ai.Mask> = emptyMap()) {
         val regions = RegionMask.clampAll(s.regions)
 
         // The texture is created here, on the GL thread, because this object has no other GL entry point.
@@ -41,14 +41,14 @@ object RegionUniforms {
             tex = GlUtil.newTexture()
             GlUtil.uploadRgba(tex, 1, 1, direct(ByteArray(4)))
         }
-        val keys = regions.map { if (it.kind == "brush") it.strokes else null }
+        val keys = regions.map { if (it.kind == "brush") it.strokes else if (it.kind == "sky") it.maskId?.let(skyMasks::get) else null }
         val aspect = srcW.toFloat() / srcH.coerceAtLeast(1)
-        val needBrush = regions.any { it.kind == "brush" }
+        val needBrush = regions.any { it.kind == "brush" || it.kind == "sky" }
         val prev = uploadedKeys
         val same = prev != null && prev.size == keys.size && keys.indices.all { prev[it] === keys[it] }
         // Reference compare like the other uploads; the aspect matters because dabs are stamped round in image space.
         if (needBrush && (!same || aspect != uploadedAspect)) {
-            GlUtil.uploadRgba(tex, RegionMask.TEX, RegionMask.TEX, direct(RegionMask.rasterize(regions, aspect)))
+            GlUtil.uploadRgba(tex, RegionMask.TEX, RegionMask.TEX, direct(RegionMask.rasterize(regions, aspect) { id -> skyMasks[id] }))
             uploadedKeys = keys
             uploadedAspect = aspect
         } else {
@@ -67,7 +67,7 @@ object RegionUniforms {
         regions.forEachIndexed { i, r ->
             kind[i] = when (r.kind) {
                 "linear" -> 1
-                "brush" -> 2
+                "brush", "sky" -> 2
                 // 4 = subject without a mask: the shader returns weight 0 (the cutout texture may still hold an old mask).
                 "subject" -> if (hasCutoutMask) 3 else 4
                 else -> 0

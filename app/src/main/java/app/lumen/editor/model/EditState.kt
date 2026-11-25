@@ -486,7 +486,7 @@ data class LeakLight(val id: String = "none", val intensity: Float = 0.6f, val x
  */
 @Serializable
 data class MaskedRegion(
-    /** radial | linear | brush | subject (the cutout tool's mask; invert = the background) */
+    /** radial | linear | brush | subject (the cutout tool's mask; invert = the background) | sky (the mask [maskId]) */
     val kind: String = "radial",
     val x: Float = 0.5f,
     val y: Float = 0.5f,
@@ -508,6 +508,8 @@ data class MaskedRegion(
     val clarity: Float = 0f,
     /** Filter strength inside the region, −1..1: −1 removes the filter (01 §1.8 filtermask), +1 doubles it. */
     val filter: Float = 0f,
+    /** Sky regions: MaskStore id of the sky mask (SkyMask, from the depth map). */
+    val maskId: String? = null,
 ) {
     companion object { const val MAX = 4 }
 }

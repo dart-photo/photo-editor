@@ -14,6 +14,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,10 +34,19 @@ private fun kindLabel(kind: String) = when (kind) {
     "linear" -> R.string.tb_region_linear
     "brush" -> R.string.tb_brush
     "subject" -> R.string.tb_region_subject
+    "sky" -> R.string.tb_sky_title
     else -> R.string.tb_region_radial
 }
 
-/** Local masks: add radial / linear / brush regions and their adjustment sliders. */
+private fun skyLabel(id: String) = when (id) {
+    "blue" -> R.string.tb_sky_blue
+    "clouds" -> R.string.tb_sky_clouds
+    "sunset" -> R.string.tb_sky_sunset
+    "blue_hour" -> R.string.tb_sky_blue_hour
+    else -> R.string.tb_sky_night
+}
+
+/** Local masks: add radial / linear / brush regions, a sky look, and their adjustment sliders. */
 @Composable
 fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect: (Int?) -> Unit, brush: Stroke, onBrush: (Stroke) -> Unit) {
     val regions = state.regions
@@ -66,6 +77,21 @@ fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect:
         Modifier.height(270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        // Bầu trời: one tap finds the sky (depth model) and gives it a day or night look; tap again for another look.
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.tb_sky_title), style = MaterialTheme.typography.labelLarge)
+            val current = regions.firstOrNull { it.kind == "sky" && !it.invert }
+            app.lumen.editor.engine.SkyPresets.ALL.forEach { p ->
+                val on = current != null && current.exposure == p.region.exposure && current.temperature == p.region.temperature && current.saturation == p.region.saturation
+                FilterChip(selected = on, enabled = !vm.skyBusy, onClick = { vm.applySky(p.id) }, label = { Text(stringResource(skyLabel(p.id))) })
+            }
+            if (current != null) TextButton(onClick = { vm.removeSky(); onSelect(null) }, enabled = !vm.skyBusy) { Text(stringResource(R.string.tb_sky_off)) }
+            if (vm.skyBusy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

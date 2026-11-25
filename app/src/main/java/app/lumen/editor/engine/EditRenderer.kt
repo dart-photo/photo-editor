@@ -31,6 +31,8 @@ class EditRenderer {
     // On-screen only: tint what lies outside the mask while the cutout tool is open.
     @Volatile var showCutoutMask: Boolean = false
     @Volatile var bokehField: BokehField? = null
+    /** Sky masks of the state's sky regions, by MaskStore id (loaded by the view model). */
+    @Volatile var skyMasks: Map<String, app.lumen.editor.engine.ai.Mask> = emptyMap()
     @Volatile var flashField: FlashField? = null
     // On-screen only: tint the area kept sharp while the bokeh brush is in use.
     @Volatile var showBokehMask: Boolean = false
@@ -362,7 +364,7 @@ class EditRenderer {
         LensUniforms.bind(::loc, s, srcW, srcH)
         LightUniforms.bind(::loc, s, srcW, srcH)
         val cutout = cutoutMask  // one read: the same mask (or none) for both binders
-        RegionUniforms.bind(::loc, s, srcW, srcH, hasCutoutMask = cutout != null)
+        RegionUniforms.bind(::loc, s, srcW, srcH, hasCutoutMask = cutout != null, skyMasks = skyMasks)
         WheelUniforms.bind(::loc, s)
         CutoutUniforms.bind(::loc, s, cutout, offscreen, showMask = showCutoutMask && !offscreen)
         BokehUniforms.bind(::loc, s, bokehField, offscreen, showMask = showBokehMask && !offscreen)

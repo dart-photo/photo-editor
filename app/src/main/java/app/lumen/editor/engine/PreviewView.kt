@@ -51,6 +51,12 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    fun setSkyMasks(masks: Map<String, app.lumen.editor.engine.ai.Mask>) {
+        if (renderer.skyMasks === masks) return
+        renderer.skyMasks = masks
+        requestRender()
+    }
+
     fun setFlashField(field: FlashField?) {
         if (renderer.flashField === field) return
         renderer.flashField = field

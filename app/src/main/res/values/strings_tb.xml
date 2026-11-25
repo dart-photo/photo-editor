@@ -295,4 +295,12 @@
     <string name="tb_makeup_look_pink_pearl">Nhũ hồng</string>
     <string name="tb_makeup_look_glitter">Kim tuyến</string>
     <string name="tb_makeup_look_douyin">Douyin lấp lánh</string>
+    <string name="tb_sky_title">Bầu trời</string>
+    <string name="tb_sky_blue">Trời xanh</string>
+    <string name="tb_sky_clouds">Mây kịch tính</string>
+    <string name="tb_sky_sunset">Hoàng hôn</string>
+    <string name="tb_sky_blue_hour">Giờ xanh</string>
+    <string name="tb_sky_night">Đêm sao</string>
+    <string name="tb_sky_off">Bỏ</string>
+    <string name="tb_sky_none">Không tìm thấy bầu trời trong ảnh</string>
 </resources>
