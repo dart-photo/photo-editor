@@ -289,4 +289,10 @@
     <string name="tb_qr_too_long">Too long for a QR code (max %1$d bytes)</string>
     <string name="tb_qr_bytes">%1$d / %2$d bytes</string>
     <string name="tb_qr_insert">Insert</string>
+    <string name="tb_makeup_f_glitter">Glitter</string>
+    <string name="tb_makeup_f_pearl">Pearl</string>
+    <string name="tb_makeup_f_soft">Soft</string>
+    <string name="tb_makeup_look_pink_pearl">Pink pearl</string>
+    <string name="tb_makeup_look_glitter">Glitter</string>
+    <string name="tb_makeup_look_douyin">Douyin sparkle</string>
 </resources>

@@ -289,4 +289,10 @@
     <string name="tb_qr_too_long">Quá dài cho mã QR (tối đa %1$d byte)</string>
     <string name="tb_qr_bytes">%1$d / %2$d byte</string>
     <string name="tb_qr_insert">Chèn</string>
+    <string name="tb_makeup_f_glitter">Kim tuyến</string>
+    <string name="tb_makeup_f_pearl">Nhũ ngọc trai</string>
+    <string name="tb_makeup_f_soft">Mềm</string>
+    <string name="tb_makeup_look_pink_pearl">Nhũ hồng</string>
+    <string name="tb_makeup_look_glitter">Kim tuyến</string>
+    <string name="tb_makeup_look_douyin">Douyin lấp lánh</string>
 </resources>

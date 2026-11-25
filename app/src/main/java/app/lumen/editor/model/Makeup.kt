@@ -87,13 +87,15 @@ data class MakeupState(val strokes: List<MakeupStroke> = emptyList())
  * The first entry of each style list is the default used when an item's style is "".
  */
 object MakeupCatalog {
-    val LIP_FINISHES = listOf("matte", "gloss", "shimmer", "ombre")
+    val LIP_FINISHES = listOf("matte", "gloss", "shimmer", "ombre", "pearl", "glitter")
     val BLUSH_STYLES = listOf("apple", "wide", "lifted")
     val CONTOUR_STYLES = listOf("cheek", "nose", "jaw", "full")
     val HIGHLIGHT_STYLES = listOf("cheek", "nose", "chin", "full")
     val BROW_STYLES = listOf("natural", "straight", "arched", "soft")
     val SHADOW_STYLES = listOf("lid", "crease", "smoky", "outer")
-    val SHADOW_FINISHES = listOf("matte", "shimmer")
+    val SHADOW_FINISHES = listOf("matte", "shimmer", "pearl", "glitter")
+    val HIGHLIGHT_FINISHES = listOf("soft", "shimmer", "pearl", "glitter")
+    val AEGYO_FINISHES = listOf("soft", "pearl", "glitter")
     val LINER_STYLES = listOf("thin", "wing", "cat", "down")
     val LASH_STYLES = listOf("natural", "long", "dense", "doll")
     val LID_STYLES = listOf("narrow", "wide")

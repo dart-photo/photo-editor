@@ -17,9 +17,9 @@ import org.junit.Test
 class MakeupUiTest {
     private val itemGroups = MakeupGroup.entries.filter { it.get != null }
 
-    @Test fun sixLooksWithDistinctIds() {
-        assertEquals(listOf("natural", "sweet", "peach", "classic", "smoky", "fresh"), MAKEUP_LOOKS.map { it.id })
-        assertEquals(6, MAKEUP_LOOKS.map { it.label }.toSet().size)
+    @Test fun looksWithDistinctIds() {
+        assertEquals(listOf("natural", "sweet", "peach", "classic", "smoky", "fresh", "pink_pearl", "glitter", "douyin"), MAKEUP_LOOKS.map { it.id })
+        assertEquals(9, MAKEUP_LOOKS.map { it.label }.toSet().size)
     }
 
     @Test fun labelsAreStringResourceIds() {
@@ -143,6 +143,8 @@ class MakeupUiTest {
         assertEquals(MakeupCatalog.LENS_STYLES, ids(MakeupGroup.Lens))
         assertEquals(MakeupCatalog.LIP_FINISHES, MakeupGroup.Lips.finishes.map { it.first })
         assertEquals(MakeupCatalog.SHADOW_FINISHES, MakeupGroup.Shadow.finishes.map { it.first })
+        assertEquals(MakeupCatalog.HIGHLIGHT_FINISHES, MakeupGroup.Highlight.finishes.map { it.first })
+        assertEquals(MakeupCatalog.AEGYO_FINISHES, MakeupGroup.Aegyo.finishes.map { it.first })
         assertTrue(itemGroups.all { g -> (g.styles + g.finishes).all { it.second != 0 } })
     }
 

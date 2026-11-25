@@ -240,6 +240,89 @@ class MakeupCanvas(
         }
     }
 
+    /**
+     * Kim tuyến: chunky flakes on a grid of [grainPx]-pixel cells, about half the cells lit, each a disc in its own
+     * colour from [palette] (gold, rose, silver, lilac, aqua) and brightness, and one in ten with a four-point star glint.
+     * Weighted by mask × [amount], painted into [over]; deterministic for a given [seed].
+     */
+    fun glitter(mask: FloatArray, grainPx: Float, amount: Float, seed: Int, palette: List<Long> = GLITTER_COLORS) {
+        val g = max(2f, grainPx)
+        val k = if (amount.isNaN()) 0f else amount.coerceIn(0f, 1f)
+        if (k <= 0f || palette.isEmpty()) return
+        val reach = 2
+        for (y in 0 until height) for (x in 0 until width) {
+            val i = y * width + x
+            val m = mask[i]
+            if (m <= 0f) continue
+            val cx0 = floor(x / g).toInt()
+            val cy0 = floor(y / g).toInt()
+            var best = 0f
+            var col = 0L
+            // A glint can reach a pixel from a neighbouring cell, so look a couple of cells around.
+            for (cy in cy0 - reach..cy0 + reach) for (cx in cx0 - reach..cx0 + reach) {
+                if (hash(cx, cy, seed) >= 0.45f) continue
+                val jx = (cx + 0.25f + 0.5f * hash(cx, cy, seed + 1)) * g
+                val jy = (cy + 0.25f + 0.5f * hash(cx, cy, seed + 2)) * g
+                val dx = x + 0.5f - jx
+                val dy = y + 0.5f - jy
+                val bright = 0.55f + 0.45f * hash(cx, cy, seed + 3)
+                val disc = smooth(1f - sqrt(dx * dx + dy * dy) / (0.42f * g))
+                var v = disc
+                if (hash(cx, cy, seed + 4) < 0.1f) {
+                    // Star glint: thin cross, fading along its arms.
+                    val arm = 1.7f * g
+                    val w = max(0.6f, 0.07f * g)
+                    val h = if (kotlin.math.abs(dy) < w) smooth(1f - kotlin.math.abs(dx) / arm) else 0f
+                    val vv = if (kotlin.math.abs(dx) < w) smooth(1f - kotlin.math.abs(dy) / arm) else 0f
+                    v = max(v, 0.9f * max(h, vv))
+                }
+                v *= bright
+                if (v > best) {
+                    best = v
+                    col = palette[(hash(cx, cy, seed + 5) * palette.size).toInt().coerceIn(0, palette.size - 1)]
+                }
+            }
+            if (best <= 0f) continue
+            // Soft masks (lids, under-eye, highlight) peak well below 1: flakes are at full strength once a little inside.
+            val cover = smooth((m - 0.04f) / 0.3f)
+            val a = cover * k * best.coerceAtMost(1f)
+            // Each flake's colour runs to white at its hot centre, so it reads on fair skin too.
+            val hot = smooth((best - 0.55f) / 0.45f) * 0.6f
+            fun ch(shift: Int) = (((col shr shift) and 255).toFloat() * (1f - hot) + 255f * hot) * a
+            blend(over, i * 4, ch(16), ch(8), ch(0), a)
+        }
+    }
+
+    /**
+     * Nhũ ngọc trai: a pearly sheen of [argb] in [light] whose strength drifts softly across the area (value noise on
+     * ~14-pixel cells), plus a fine pale shimmer in [over]; weighted by mask × [amount].
+     */
+    fun pearl(mask: FloatArray, argb: Long, amount: Float, seed: Int) {
+        val k = if (amount.isNaN()) 0f else amount.coerceIn(0f, 1f)
+        if (k <= 0f) return
+        val cell = 14f
+        val r = ((argb shr 16) and 255).toFloat()
+        val gg = ((argb shr 8) and 255).toFloat()
+        val b = (argb and 255).toFloat()
+        for (y in 0 until height) for (x in 0 until width) {
+            val i = y * width + x
+            val m = mask[i]
+            if (m <= 0f) continue
+            val fx = x / cell
+            val fy = y / cell
+            val x0 = floor(fx).toInt()
+            val y0 = floor(fy).toInt()
+            val tx = smooth(fx - x0)
+            val ty = smooth(fy - y0)
+            val n0 = hash(x0, y0, seed) + (hash(x0 + 1, y0, seed) - hash(x0, y0, seed)) * tx
+            val n1 = hash(x0, y0 + 1, seed) + (hash(x0 + 1, y0 + 1, seed) - hash(x0, y0 + 1, seed)) * tx
+            val sheen = n0 + (n1 - n0) * ty
+            val a = m.coerceAtMost(1f) * k * (0.2f + 0.8f * sheen * sheen)
+            blend(light, i * 4, r * a, gg * a, b * a, a)
+        }
+        sparkle(mask, 2.5f, 0.35f * k, seed + 11, 0xFFFFF0F6L)
+    }
+
     /** Source-over of every layer of [src] (same grid) onto this canvas. */
     fun overlay(src: MakeupCanvas) {
         require(src.width == width && src.height == height) { "grid mismatch" }
@@ -264,6 +347,11 @@ class MakeupCanvas(
     }
 
     companion object {
+        /** Kim tuyến colours: gold, rose pink, silver, lilac, aqua. */
+        val GLITTER_COLORS = listOf(0xFFFFD27AL, 0xFFFF8FB8L, 0xFFE8EEF5L, 0xFFC8A8FFL, 0xFF9FE3FFL)
+        /** Nhũ hồng: a pink pearl. */
+        const val PINK_PEARL = 0xFFFFC8DCL
+
         fun smooth(t: Float): Float {
             val x = t.coerceIn(0f, 1f)
             return x * x * (3f - 2f * x)

@@ -27,7 +27,7 @@ enum class MakeupGroup(
     Foundation(R.string.tb_makeup_g_foundation, colors = MakeupCatalog.FOUNDATION_COLORS, get = { it.foundation }, set = { m, i -> m.copy(foundation = i) }),
     Lips(
         R.string.tb_makeup_g_lips, colors = MakeupCatalog.LIP_COLORS,
-        finishes = listOf("matte" to R.string.tb_makeup_f_matte, "gloss" to R.string.tb_makeup_f_gloss, "shimmer" to R.string.tb_makeup_f_shimmer, "ombre" to R.string.tb_makeup_f_ombre),
+        finishes = listOf("matte" to R.string.tb_makeup_f_matte, "gloss" to R.string.tb_makeup_f_gloss, "shimmer" to R.string.tb_makeup_f_shimmer, "ombre" to R.string.tb_makeup_f_ombre, "pearl" to R.string.tb_makeup_f_pearl, "glitter" to R.string.tb_makeup_f_glitter),
         get = { it.lips }, set = { m, i -> m.copy(lips = i) },
     ),
     Blush(
@@ -40,6 +40,7 @@ enum class MakeupGroup(
     ),
     Highlight(
         R.string.tb_makeup_g_highlight, styles = listOf("cheek" to R.string.tb_makeup_s_cheek, "nose" to R.string.tb_makeup_s_nose, "chin" to R.string.tb_makeup_s_chin, "full" to R.string.tb_makeup_s_full), colors = MakeupCatalog.HIGHLIGHT_COLORS,
+        finishes = listOf("soft" to R.string.tb_makeup_f_soft, "shimmer" to R.string.tb_makeup_f_shimmer, "pearl" to R.string.tb_makeup_f_pearl, "glitter" to R.string.tb_makeup_f_glitter),
         get = { it.highlight }, set = { m, i -> m.copy(highlight = i) },
     ),
     Brows(
@@ -48,7 +49,7 @@ enum class MakeupGroup(
     ),
     Shadow(
         R.string.tb_makeup_g_shadow, styles = listOf("lid" to R.string.tb_solid, "crease" to R.string.tb_makeup_s_crease, "smoky" to R.string.tb_makeup_s_smoky, "outer" to R.string.tb_makeup_s_outer), colors = MakeupCatalog.SHADOW_COLORS,
-        finishes = listOf("matte" to R.string.tb_makeup_f_matte, "shimmer" to R.string.tb_makeup_f_shimmer), slots = listOf(R.string.tb_makeup_slot1, R.string.tb_makeup_slot2, R.string.tb_makeup_slot3),
+        finishes = listOf("matte" to R.string.tb_makeup_f_matte, "shimmer" to R.string.tb_makeup_f_shimmer, "pearl" to R.string.tb_makeup_f_pearl, "glitter" to R.string.tb_makeup_f_glitter), slots = listOf(R.string.tb_makeup_slot1, R.string.tb_makeup_slot2, R.string.tb_makeup_slot3),
         get = { it.shadow }, set = { m, i -> m.copy(shadow = i) },
     ),
     Liner(
@@ -60,7 +61,9 @@ enum class MakeupGroup(
         get = { it.lashes }, set = { m, i -> m.copy(lashes = i) },
     ),
     Lid(R.string.tb_makeup_g_lid, styles = listOf("narrow" to R.string.tb_makeup_s_narrow, "wide" to R.string.tb_makeup_s_lid_wide), get = { it.lid }, set = { m, i -> m.copy(lid = i) }),
-    Aegyo(R.string.tb_makeup_g_aegyo, styles = listOf("natural" to R.string.tb_makeup_s_natural), get = { it.aegyo }, set = { m, i -> m.copy(aegyo = i) }),
+    Aegyo(
+        R.string.tb_makeup_g_aegyo, styles = listOf("natural" to R.string.tb_makeup_s_natural),
+        finishes = listOf("soft" to R.string.tb_makeup_f_soft, "pearl" to R.string.tb_makeup_f_pearl, "glitter" to R.string.tb_makeup_f_glitter), get = { it.aegyo }, set = { m, i -> m.copy(aegyo = i) }),
     Catchlight(
         R.string.tb_makeup_g_catchlight, styles = listOf("dot" to R.string.tb_makeup_s_dot, "double" to R.string.tb_makeup_s_double, "star" to R.string.tb_star, "window" to R.string.tb_makeup_s_window, "heart" to R.string.tb_heart),
         get = { it.catchlight }, set = { m, i -> m.copy(catchlight = i) },
@@ -190,6 +193,54 @@ val MAKEUP_LOOKS: List<MakeupLookDef> = MakeupCatalog.let { c ->
                 lashes = item("natural", c.LASH_COLORS[1], amount = 0.3f),
                 aegyo = item("natural", amount = 0.4f),
                 catchlight = item("dot", amount = 0.5f),
+            ),
+        ),
+        // Nhũ hồng: pink pearl lids, highlight and lips, rosy blush, glossy under-eye.
+        MakeupLookDef(
+            "pink_pearl", R.string.tb_makeup_look_pink_pearl,
+            Makeup(
+                foundation = item(color = c.FOUNDATION_COLORS[0], amount = 0.35f),
+                lips = item(color = c.LIP_COLORS[6], finish = "pearl", amount = 0.6f),
+                blush = item("apple", c.BLUSH_COLORS[0], amount = 0.55f),
+                highlight = item("full", c.HIGHLIGHT_COLORS[1], "pearl", 0.6f),
+                brows = item("soft", c.BROW_COLORS[2], amount = 0.45f),
+                shadow = item("lid", c.SHADOW_COLORS[6], "pearl", 0.7f),
+                lashes = item("long", c.LASH_COLORS[1], amount = 0.45f),
+                aegyo = item("natural", finish = "pearl", amount = 0.6f),
+                catchlight = item("dot", amount = 0.5f),
+            ),
+        ),
+        // Kim tuyến: glitter lids, under-eye glitter, glitter gloss, winged liner.
+        MakeupLookDef(
+            "glitter", R.string.tb_makeup_look_glitter,
+            Makeup(
+                foundation = item(color = c.FOUNDATION_COLORS[1], amount = 0.4f),
+                lips = item(color = c.LIP_COLORS[1], finish = "glitter", amount = 0.6f),
+                blush = item("lifted", c.BLUSH_COLORS[2], amount = 0.45f),
+                highlight = item("cheek", c.HIGHLIGHT_COLORS[0], "glitter", 0.5f),
+                brows = item("natural", c.BROW_COLORS[1], amount = 0.5f),
+                shadow = item("lid", c.SHADOW_COLORS[4], "glitter", 0.8f),
+                liner = item("wing", c.LINER_COLORS[0], amount = 0.6f),
+                lashes = item("dense", c.LASH_COLORS[0], amount = 0.55f),
+                aegyo = item("natural", finish = "glitter", amount = 0.7f),
+            ),
+        ),
+        // Douyin: soft pink shimmer lids, sparkling under-eye, gradient lips, high blush, doll lashes, bright eyes.
+        MakeupLookDef(
+            "douyin", R.string.tb_makeup_look_douyin,
+            Makeup(
+                foundation = item(color = c.FOUNDATION_COLORS[0], amount = 0.45f),
+                lips = item(color = c.LIP_COLORS[0], finish = "ombre", amount = 0.7f),
+                blush = item("lifted", c.BLUSH_COLORS[0], amount = 0.6f),
+                contour = item("nose", c.CONTOUR_COLORS[1], amount = 0.3f),
+                highlight = item("nose", c.HIGHLIGHT_COLORS[1], "shimmer", 0.5f),
+                brows = item("straight", c.BROW_COLORS[2], amount = 0.5f),
+                shadow = item("crease", c.SHADOW_COLORS[6], "shimmer", 0.6f),
+                liner = item("down", c.LINER_COLORS[0], amount = 0.5f),
+                lashes = item("doll", c.LASH_COLORS[0], amount = 0.6f),
+                aegyo = item("natural", finish = "glitter", amount = 0.8f),
+                catchlight = item("star", amount = 0.6f),
+                lens = item("gradient", c.LENS_COLORS[0], amount = 0.4f),
             ),
         ),
     )

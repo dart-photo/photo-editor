@@ -131,6 +131,14 @@ object MakeupFace {
                     c.paint(c.tint, cover, col, a)
                     c.sparkle(cover, 0.008f * fw, 0.5f * a, 31, WHITE)
                 }
+                "glitter" -> {
+                    c.paint(c.tint, cover, col, a)
+                    c.glitter(cover, 0.022f * fw, 0.95f * a, 37)
+                }
+                "pearl" -> {
+                    c.paint(c.tint, cover, col, 0.85f * a)
+                    c.pearl(cover, MakeupCanvas.PINK_PEARL, 0.55f * a, 41)
+                }
                 else -> c.paint(c.tint, cover, col, a)
             }
         }
@@ -217,7 +225,23 @@ object MakeupFace {
                 val (x, y) = f(152)
                 ell(m, x, y - 0.22f, 0.17f, 0.1f)
             }
-            c.paint(c.light, finishLight(m, 0.01f * fw), color(it, MakeupCatalog.HIGHLIGHT_COLORS), 0.8f * amount(it))
+            val lit = finishLight(m, 0.01f * fw)
+            val a = amount(it)
+            // The soft highlight peaks well below 1; glitter and pearl read at full strength at its centre.
+            val peak = lit.maxOrNull()?.takeIf { it > 0f } ?: 1f
+            val strong = FloatArray(lit.size) { i -> (lit[i] / peak).coerceAtMost(1f) }
+            when (if (it.finish in MakeupCatalog.HIGHLIGHT_FINISHES) it.finish else MakeupCatalog.HIGHLIGHT_FINISHES[0]) {
+                "shimmer" -> {
+                    c.paint(c.light, lit, color(it, MakeupCatalog.HIGHLIGHT_COLORS), 0.8f * a)
+                    c.sparkle(lit, 0.008f * fw, 0.6f * a, 43, WHITE)
+                }
+                "glitter" -> {
+                    c.paint(c.light, lit, color(it, MakeupCatalog.HIGHLIGHT_COLORS), 0.6f * a)
+                    c.glitter(strong, 0.024f * fw, 0.9f * a, 47)
+                }
+                "pearl" -> c.pearl(strong, if (it.color == 0L) MakeupCanvas.PINK_PEARL else it.color, 0.9f * a, 53)
+                else -> c.paint(c.light, lit, color(it, MakeupCatalog.HIGHLIGHT_COLORS), 0.8f * a)
+            }
         }
 
         fun brows(it: MakeupItem) {

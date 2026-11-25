@@ -277,7 +277,11 @@ object MakeupEyes {
                 }
                 else -> layer(0f, 1f, zero, h, c1)
             }
-            if (it.finish == "shimmer") canvas.sparkle(acc, max(2f, px(0.04f * e.w)), a * 0.5f, e.seed)
+            when (it.finish) {
+                "shimmer" -> canvas.sparkle(acc, max(2f, px(0.04f * e.w)), a * 0.5f, e.seed)
+                "glitter" -> canvas.glitter(acc, max(2.5f, px(0.11f * e.w)), a, e.seed)
+                "pearl" -> canvas.pearl(acc, MakeupCanvas.PINK_PEARL, a * 0.6f, e.seed)
+            }
             give(tmp, acc)
         }
 
@@ -312,6 +316,11 @@ object MakeupEyes {
             soft(mask, e, px(0.15f * e.h))
             canvas.cut(mask, em)
             canvas.paint(canvas.light, mask, 0xFFFFF0E8L, a * 0.8f)
+            // Douyin trend: glitter or a pink pearl sheen on the under-eye puff.
+            when (m.aegyo.finish) {
+                "glitter" -> canvas.glitter(mask, max(2.5f, px(0.1f * e.w)), a, e.seed + 5)
+                "pearl" -> canvas.pearl(mask, MakeupCanvas.PINK_PEARL, a * 0.8f, e.seed + 5)
+            }
             java.util.Arrays.fill(mask, 0f)
             val rad = max(0.7f, px(0.03f * e.h))
             for (i in 0 until l.n - 1) {
