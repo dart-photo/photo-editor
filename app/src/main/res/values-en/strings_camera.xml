@@ -62,4 +62,5 @@
     <string name="cam_coach_eyes">Put the eyes near the upper third line</string>
     <string name="cam_coach_centre">Bring the person to the centre or a third line</string>
     <string name="cam_coach_turn">Turn the body three-quarters to the camera for a slimmer look</string>
+    <string name="cam_strength">Strength</string>
 </resources>

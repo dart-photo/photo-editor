@@ -317,20 +317,34 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
             }
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalDemoThumbs provides demoThumbs) {
-        Box(Modifier.fillMaxWidth().height(if (tab == CamTab.Fun) 196.dp else 112.dp)) {
+        Box(Modifier.fillMaxWidth().height(when (tab) { CamTab.Fun -> 196.dp; CamTab.Preset, CamTab.Filter -> 160.dp; else -> 112.dp })) {
             when (tab) {
                 CamTab.Beauty -> Column {
                     BeautySlider(stringResource(R.string.cam_smooth), look.smooth, vm::setSmooth)
                     BeautySlider(stringResource(R.string.cam_bright), look.bright, vm::setBright)
                 }
                 // Each choice shows the sample parrot photo with it applied, as in the editor.
-                CamTab.Preset -> DemoRow(
-                    listOf<Pair<String?, EditState>>(null to EditState()) + BuiltinPresets.ALL.map { it.id to Presets.apply(it.copy(face = null), EditState()) },
-                    "cam_preset:", look.presetId, vm::setPreset,
-                ) { id -> if (id == null) stringResource(R.string.cam_none) else stringResource(builtinPresetNameRes(id)) }
-                CamTab.Filter -> DemoRow(
-                    Looks.all.map { it.id to EditState(filter = FilterState(it.id, 1f)) }, "look:", look.filterId, { vm.setFilter(it ?: "none") },
-                ) { id -> stringResource(Looks.byId(id!!).nameRes) }
+                // Built-in presets, then the user's own ("Của tôi"); a strength slider for the chosen one.
+                CamTab.Preset -> Column {
+                    DemoRow(
+                        listOf<Pair<String?, EditState>>(null to EditState()) + (BuiltinPresets.ALL + vm.myPresets).map { it.id to Presets.apply(it.copy(face = null), EditState()) },
+                        "cam_preset:", look.presetId, vm::setPreset,
+                    ) { id ->
+                        when {
+                            id == null -> stringResource(R.string.cam_none)
+                            id.startsWith(Presets.BUILTIN_PREFIX) -> stringResource(builtinPresetNameRes(id))
+                            else -> vm.myPresets.firstOrNull { it.id == id }?.name.orEmpty()
+                        }
+                    }
+                    if (look.presetId != null) BeautySlider(stringResource(R.string.cam_strength), look.presetStrength, vm::setPresetStrength)
+                }
+                // Built-in looks, then the user's imported filters; a strength slider for the chosen one.
+                CamTab.Filter -> Column {
+                    DemoRow(
+                        (Looks.all.map { it.id } + vm.userLuts.map { it.id }).map { it to EditState(filter = FilterState(it, 1f)) }, "look:", look.filterId, { vm.setFilter(it ?: "none") },
+                    ) { id -> vm.userLuts.firstOrNull { it.id == id }?.name ?: stringResource(Looks.byId(id!!).nameRes) }
+                    if (look.filterId != "none") BeautySlider(stringResource(R.string.cam_strength), look.filterStrength, vm::setFilterStrength)
+                }
                 CamTab.Fun -> Column {
                     // Em bé / Già đi: a face effect on top of any colour effect.
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 12.dp)) {

@@ -51,7 +51,12 @@ class CameraViewModel(
     private val stickers: StickerAssets? = null,
     private val downloads: ModelDownloader? = null,
     val modelStore: app.lumen.editor.data.ModelStore? = null,
+    presetStore: app.lumen.editor.data.PresetStore? = null,
+    lutStore: app.lumen.editor.data.LutStore? = null,
 ) : ViewModel() {
+    /** The user's own photo presets ("Của tôi") and imported filters, offered in the camera like the built-in ones. */
+    val myPresets: List<app.lumen.editor.data.Preset> = runCatching { presetStore?.list().orEmpty() }.getOrDefault(emptyList())
+    val userLuts: List<app.lumen.editor.data.LutStore.Entry> = runCatching { lutStore?.list().orEmpty() }.getOrDefault(emptyList())
     /** "Gợi ý dáng": live pose tips over the preview. */
     var coach by mutableStateOf(false); private set
     /** The pose model (pack "pose") is on the device. */
@@ -108,7 +113,9 @@ class CameraViewModel(
 
     fun stickerBitmap(name: String): Bitmap? = stickers?.bitmap(name)
 
-    fun setPreset(id: String?) { look = look.copy(presetId = id) }
+    fun setPreset(id: String?) { look = look.copy(presetId = id, userPreset = myPresets.firstOrNull { it.id == id }) }
+    fun setPresetStrength(v: Float) { look = look.copy(presetStrength = v.coerceIn(0f, 1f)) }
+    fun setFilterStrength(v: Float) { look = look.copy(filterStrength = v.coerceIn(0f, 1f)) }
     fun setFilter(id: String) { look = look.copy(filterId = id) }
     fun setEffect(id: String) { look = look.copy(effectId = id) }
     fun setEffectAmount(v: Float) { look = look.copy(effectAmount = v.coerceIn(0f, 1f)) }

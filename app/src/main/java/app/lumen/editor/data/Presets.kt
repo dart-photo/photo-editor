@@ -37,6 +37,42 @@ object Presets {
         return colour.copy(face = colour.face.copy(edits = colour.face.edits.map { face.copy(index = it.index) }))
     }
 
+    private val json = kotlinx.serialization.json.Json { encodeDefaults = true; ignoreUnknownKeys = true }
+
+    /** Every top-level fractional number of [o] times [k], except the keys in [keep]; whole numbers and nested objects stay. */
+    private fun scaleNumbers(o: kotlinx.serialization.json.JsonObject, k: Float, keep: Set<String>) =
+        kotlinx.serialization.json.JsonObject(o.mapValues { (key, v) ->
+            val prim = v as? kotlinx.serialization.json.JsonPrimitive
+            // Whole numbers (levels like denoise, indices) are settings, not strengths.
+            val isFloat = prim != null && !prim.isString && ('.' in prim.content || 'E' in prim.content || 'e' in prim.content)
+            val num = if (isFloat && key !in keep) prim!!.content.toFloatOrNull() else null
+            if (num == null) v else kotlinx.serialization.json.JsonPrimitive(num * k + 0f)
+        })
+
+    /**
+     * [p] at [strength] 0..1 (the camera's preset slider): every change it makes scaled toward "no change": adjustments,
+     * curve points toward the diagonal, HSL, split-toning amounts (not hues), filter and effect strengths (not the
+     * effect's own setting) and the face part's sliders.
+     */
+    fun scaled(p: Preset, strength: Float): Preset {
+        val k = if (strength.isNaN()) 1f else strength.coerceIn(0f, 1f)
+        if (k == 1f) return p
+        fun curve(c: List<app.lumen.editor.model.CurvePoint>) = c.map { it.copy(y = it.x + (it.y - it.x) * k) }
+        val adjust = json.decodeFromJsonElement(Adjustments.serializer(), scaleNumbers(json.encodeToJsonElement(Adjustments.serializer(), p.adjust) as kotlinx.serialization.json.JsonObject, k, emptySet()))
+        val face = p.face?.let { f ->
+            json.decodeFromJsonElement(FaceEdit.serializer(), scaleNumbers(json.encodeToJsonElement(FaceEdit.serializer(), f) as kotlinx.serialization.json.JsonObject, k, setOf("index")))
+        }
+        return p.copy(
+            adjust = adjust,
+            curves = p.curves.copy(master = curve(p.curves.master), red = curve(p.curves.red), green = curve(p.curves.green), blue = curve(p.curves.blue)),
+            hsl = p.hsl.copy(hue = p.hsl.hue.map { it * k }, saturation = p.hsl.saturation.map { it * k }, luminance = p.hsl.luminance.map { it * k }),
+            splitTone = p.splitTone.copy(shadowAmount = p.splitTone.shadowAmount * k, highlightAmount = p.splitTone.highlightAmount * k, midAmount = p.splitTone.midAmount * k, balance = p.splitTone.balance * k),
+            filter = p.filter.copy(intensity = p.filter.intensity * k, stack = p.filter.stack.map { it.copy(intensity = it.intensity * k) }),
+            effect = p.effect.copy(intensity = p.effect.intensity * k),
+            face = face,
+        )
+    }
+
     /** Simple photo statistics used to suggest a preset (computed on a small copy). */
     data class PhotoStats(val luma: Float, val saturation: Float, val natureShare: Float)
 

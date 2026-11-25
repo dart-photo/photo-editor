@@ -112,4 +112,23 @@ class CameraLooksTest {
         // A 3:4 frame at 3:4 is uncropped.
         assertEquals(0f, CameraLooks.previewState(CameraLook(front = false, ratio = CameraRatio.Classic), 0.75f).crop.top, 1e-6f)
     }
+
+    // Every photo preset works in the camera: the built-in ones, the user's own, at any strength; filters too.
+    @Test fun userPresetsAndStrengthsReachPreviewAndDraft() {
+        val mine = app.lumen.editor.data.Preset("mine-1", "Mine", app.lumen.editor.model.Adjustments(exposure = 0.4f), app.lumen.editor.model.CurvesState(),
+            app.lumen.editor.model.HslState(), app.lumen.editor.model.SplitTone(), app.lumen.editor.model.FilterState("film", 1f))
+        val look = CameraLook(front = false, ratio = CameraRatio.Full, presetId = mine.id, userPreset = mine, presetStrength = 0.5f)
+        val s = CameraLooks.previewState(look, 0.75f)
+        assertEquals(0.2f, s.adjust.exposure, 1e-6f)
+        assertEquals("film", s.filter.id)
+        assertEquals(0.5f, s.filter.intensity, 1e-6f)
+        assertEquals(0.2f, CameraLooks.draftState(look, 0.75f, null, 0).adjust.exposure, 1e-6f)
+        // A built-in preset at a lower strength, and a filter at its own strength.
+        val p = BuiltinPresets.byId(film)!!
+        val b = CameraLooks.previewState(CameraLook(front = false, ratio = CameraRatio.Full, presetId = film, presetStrength = 0f), 0.75f)
+        assertEquals(0f, b.adjust.fade, 1e-6f)
+        assertTrue(p.adjust.fade > 0f)
+        val f = CameraLooks.previewState(CameraLook(front = false, ratio = CameraRatio.Full, filterId = "warm", filterStrength = 0.3f), 0.75f)
+        assertEquals(0.3f, f.filter.intensity, 1e-6f)
+    }
 }

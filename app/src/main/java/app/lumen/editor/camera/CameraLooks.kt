@@ -29,6 +29,12 @@ data class CameraLook(
     val stickerId: String? = null,
     /** Face effect: [FaceFx.NONE], [FaceFx.BABY] (Em bé) or [FaceFx.OLD] (Già đi). */
     val faceFx: String = FaceFx.NONE,
+    /** The user's own preset ("Của tôi") when [presetId] is one of theirs; built-in ids are looked up instead. */
+    val userPreset: app.lumen.editor.data.Preset? = null,
+    /** How strongly the preset applies, 0..1 (Presets.scaled). */
+    val presetStrength: Float = 1f,
+    /** Strength of the filter look, 0..1. */
+    val filterStrength: Float = 1f,
 )
 
 /** Photo shape: a centred crop of the camera frame ([aspect] = width / height); Full keeps the whole frame. */
@@ -36,7 +42,11 @@ enum class CameraRatio(val aspect: Float?) { Classic(3f / 4f), Square(1f), Tall(
 
 /** Pure mapping from the camera's settings to the live preview state and to the editable draft a capture opens as. */
 object CameraLooks {
-    private fun preset(look: CameraLook) = look.presetId?.let(BuiltinPresets::byId)
+    private fun preset(look: CameraLook): app.lumen.editor.data.Preset? {
+        val id = look.presetId ?: return null
+        val p = look.userPreset?.takeIf { it.id == id } ?: BuiltinPresets.byId(id) ?: return null
+        return Presets.scaled(p, look.presetStrength)
+    }
 
     /** Centred crop of a frame of [frameAspect] (width / height) to [ratio]. */
     fun crop(ratio: CameraRatio, frameAspect: Float, flipH: Boolean): CropState {
@@ -56,7 +66,7 @@ object CameraLooks {
     /** Colour of [look] on [state]: preset colour, then the chosen filter look and effect replace the preset's. */
     private fun colour(look: CameraLook, state: EditState): EditState {
         val withPreset = preset(look)?.let { Presets.apply(it.copy(face = null), state) } ?: state
-        val filtered = if (look.filterId != "none") withPreset.copy(filter = FilterState(look.filterId, 1f)) else withPreset
+        val filtered = if (look.filterId != "none") withPreset.copy(filter = FilterState(look.filterId, look.filterStrength.coerceIn(0f, 1f))) else withPreset
         val withEffect = if (look.effectId != "none") filtered.copy(effect = EffectState(look.effectId, 1f, look.effectAmount.coerceIn(0f, 1f))) else filtered
         return aged(look, withEffect)
     }

@@ -239,7 +239,7 @@ private fun AppRoot(store: DraftStore) {
         Screen.Camera -> ScreenScope(s) {
             BackHandler { screen = Screen.Home }
             val app = LocalContext.current.applicationContext as LumenApp
-            val vm = viewModel { CameraViewModel(store, app.faceDetector, app.faces, StickerAssets(app.modelStore), app.modelDownloads, app.modelStore) }
+            val vm = viewModel { CameraViewModel(store, app.faceDetector, app.faces, StickerAssets(app.modelStore), app.modelDownloads, app.modelStore, app.presets, app.luts) }
             CameraScreen(vm, onClose = { screen = Screen.Home }, onCaptured = { id -> screen = Screen.Editor(id, null) }, onBooth = { id -> screen = Screen.Collage(id) })
         }
         is Screen.Collage -> ScreenScope(s) {
