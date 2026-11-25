@@ -80,6 +80,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.lumen.editor.R
+import androidx.compose.ui.graphics.drawscope.Stroke
+import app.lumen.editor.engine.ai.LivePoseTracker
+import app.lumen.editor.camera.PoseCoach
 import app.lumen.editor.engine.FaceRender
 import app.lumen.editor.camera.FaceFxDraw
 import app.lumen.editor.camera.FaceFx
@@ -179,6 +182,10 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
     var faces by remember { mutableStateOf<List<FloatArray>>(emptyList()) }
     val stickerOn by rememberUpdatedState(look.stickerId != null && vm.stickersInstalled)
     val faceFx by rememberUpdatedState(look.faceFx)
+    val coachOn by rememberUpdatedState(vm.coach && vm.poseReady)
+    val poseTracker = remember { vm.modelStore?.let { LivePoseTracker(context, it) } }
+    // The tracked body (33 × (u, v, visibility) in frame uv) for the pose tips.
+    var pose by remember { mutableStateOf<FloatArray?>(null) }
     val tracker = remember { LiveFaceTracker(context) }
 
     val frameAspect = if (frameSize.second > 0) frameSize.first.toFloat() / frameSize.second else 0.75f
@@ -226,6 +233,7 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
                         preview.setImage(bmp)
                         if (frameSize != bmp.width to bmp.height) frameSize = bmp.width to bmp.height
                         faces = tracked
+                        pose = if (coachOn) poseTracker?.let { t -> trackPose(t, bmp, it.imageInfo.timestamp / 1_000_000L) } else null
                     }
                 }
                 val still = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
@@ -244,7 +252,7 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
     DisposableEffect(Unit) {
         onDispose {
             // The tracker belongs to the analysis thread: close it there, after the last frame.
-            analysisExecutor.execute { tracker.close() }
+            analysisExecutor.execute { tracker.close(); poseTracker?.close() }
             analysisExecutor.shutdown()
         }
     }
@@ -276,6 +284,7 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) { Text("‹ " + stringResource(R.string.cam_close), color = Color.White) }
             Spacer(Modifier.weight(1f))
+            TopChip(stringResource(R.string.cam_coach), selected = vm.coach, onClick = vm::toggleCoach)
             TopChip(ratioLabel(look.ratio)) { vm.nextRatio() }
             TopChip(if (vm.timer == 0) "⏱ " + stringResource(R.string.cam_timer_off) else "⏱ ${vm.timer}s") { vm.nextTimer() }
             TopChip(stringResource(R.string.cam_booth), selected = vm.booth) { vm.toggleBooth() }
@@ -283,6 +292,7 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
+            if (vm.coach) CoachOverlay(vm, if (coachOn) pose else null, frameSize, previewState.crop, Modifier.fillMaxSize())
             if (look.faceFx != FaceFx.NONE && faces.isNotEmpty()) FaceFxOverlay(look.faceFx, faces, frameSize, previewState.crop, Modifier.fillMaxSize())
             if (look.stickerId != null && faces.isNotEmpty()) StickerOverlay(vm, look.stickerId, faces, frameSize, previewState.crop, Modifier.fillMaxSize())
             vm.countdown?.let { Text("$it", color = Color.White, fontSize = 96.sp, style = MaterialTheme.typography.displayLarge) }
@@ -462,6 +472,87 @@ private fun StickerCell(name: String, thumb: Bitmap?, selected: Boolean, onClick
 }
 
 private val NO_MASK = ByteArray(4)
+
+/** The body on a ≤ 320 px copy (landmarks are uv, so the size does not change them), or null. */
+private fun trackPose(tracker: LivePoseTracker, frame: Bitmap, timestampMs: Long): FloatArray? = runCatching {
+    val s = TRACK_SIDE.toFloat() / max(frame.width, frame.height)
+    val small = if (s < 1f) Bitmap.createScaledBitmap(frame, max(1, (frame.width * s).toInt()), max(1, (frame.height * s).toInt()), true) else frame
+    try { tracker.detect(small, timestampMs) } finally { if (small !== frame) small.recycle() }
+}.getOrNull()
+
+private val BONES = listOf(11 to 12, 11 to 13, 13 to 15, 12 to 14, 14 to 16, 11 to 23, 12 to 24, 23 to 24, 23 to 25, 25 to 27, 24 to 26, 26 to 28)
+
+/**
+ * "Gợi ý dáng": rule-of-thirds grid, the tracked body, and the first tips of [PoseCoach] (green when the framing is
+ * good); asks for the pose model first when it is not on the device.
+ */
+@Composable
+private fun CoachOverlay(vm: CameraViewModel, pose: FloatArray?, frame: Pair<Int, Int>, crop: app.lumen.editor.model.CropState, modifier: Modifier) {
+    val (fw, fh) = frame
+    if (fw <= 0 || fh <= 0) return
+    // Points in output uv (after the ratio crop and the mirror), which is what the tips are about.
+    val out = pose?.let { p ->
+        FloatArray(p.size).also { o ->
+            for (i in 0 until app.lumen.editor.engine.ai.Pose.COUNT) {
+                val (x, y) = Geometry.sourceToOutput(p[i * 3], p[i * 3 + 1], fw, fh, crop)
+                o[i * 3] = x; o[i * 3 + 1] = y; o[i * 3 + 2] = p[i * 3 + 2]
+            }
+        }
+    }
+    val advice = PoseCoach.advise(out?.let { app.lumen.editor.engine.ai.Pose(it) })
+    val good = Color(0xFF4CD964)
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize()) {
+            val (outW, outH) = Geometry.outputSize(fw, fh, crop)
+            val box = Geometry.fit(size.width, size.height, outW.toFloat() / outH)
+            val line = Color.White.copy(alpha = 0.35f)
+            for (k in 1..2) {
+                val x = box.left + box.width * k / 3f
+                val y = box.top + box.height * k / 3f
+                drawLine(line, androidx.compose.ui.geometry.Offset(x, box.top), androidx.compose.ui.geometry.Offset(x, box.top + box.height), 1.dp.toPx())
+                drawLine(line, androidx.compose.ui.geometry.Offset(box.left, y), androidx.compose.ui.geometry.Offset(box.left + box.width, y), 1.dp.toPx())
+            }
+            if (out != null) {
+                fun pt(i: Int) = androidx.compose.ui.geometry.Offset(box.left + out[i * 3] * box.width, box.top + out[i * 3 + 1] * box.height)
+                val bone = (if (advice.ready) good else Color(0xFF7FD8FF)).copy(alpha = 0.8f)
+                for ((a, b) in BONES) if (out[a * 3 + 2] > 0.5f && out[b * 3 + 2] > 0.5f) drawLine(bone, pt(a), pt(b), 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            }
+            if (advice.ready) drawRect(good, androidx.compose.ui.geometry.Offset(box.left, box.top), androidx.compose.ui.geometry.Size(box.width, box.height), style = Stroke(4.dp.toPx()))
+        }
+        Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp, start = 16.dp, end = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!vm.poseReady) {
+                Text(stringResource(R.string.cam_coach_need_model), color = Color.White, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 6.dp))
+                val progress by (vm.downloadProgress ?: return@Column).collectAsState()
+                val p = progress[ModelPacks.POSE.id]
+                if (p != null) LinearProgressIndicator(progress = { p.fraction }, modifier = Modifier.width(200.dp).padding(top = 6.dp))
+                else Button(onClick = vm::downloadPose, modifier = Modifier.padding(top = 6.dp)) { Text(stringResource(R.string.cam_coach_download, formatPackSize(ModelPacks.POSE.bytes))) }
+                return@Column
+            }
+            val lines = if (advice.ready) listOf(stringResource(R.string.cam_coach_ready)) else advice.tips.map { stringResource(coachTip(it)) }
+            for (t in lines) {
+                Text(t, color = Color.White, style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(top = 4.dp).background((if (advice.ready) good else Color.Black).copy(alpha = 0.6f), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 6.dp))
+            }
+        }
+    }
+}
+
+private fun coachTip(t: PoseCoach.Tip) = when (t) {
+    PoseCoach.Tip.NoPerson -> R.string.cam_coach_no_person
+    PoseCoach.Tip.TooSmall -> R.string.cam_coach_too_small
+    PoseCoach.Tip.NoHeadroom -> R.string.cam_coach_headroom
+    PoseCoach.Tip.CutAtKnees -> R.string.cam_coach_knees
+    PoseCoach.Tip.FeetCut -> R.string.cam_coach_feet
+    PoseCoach.Tip.CutAtWaist -> R.string.cam_coach_waist
+    PoseCoach.Tip.TooMuchHeadroom -> R.string.cam_coach_too_much_headroom
+    PoseCoach.Tip.Tilted -> R.string.cam_coach_tilted
+    PoseCoach.Tip.LowerCamera -> R.string.cam_coach_lower
+    PoseCoach.Tip.EyesLow -> R.string.cam_coach_eyes
+    PoseCoach.Tip.OffCentre -> R.string.cam_coach_centre
+    PoseCoach.Tip.TurnBody -> R.string.cam_coach_turn
+}
+
 
 /** Em bé / Già đi marks (wrinkles, age spots, rosy cheeks) on every tracked face, mapped like [StickerOverlay]. */
 @Composable

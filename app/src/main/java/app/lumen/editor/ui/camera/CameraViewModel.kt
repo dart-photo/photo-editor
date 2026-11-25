@@ -50,7 +50,15 @@ class CameraViewModel(
     private val faceStore: FaceStore?,
     private val stickers: StickerAssets? = null,
     private val downloads: ModelDownloader? = null,
+    val modelStore: app.lumen.editor.data.ModelStore? = null,
 ) : ViewModel() {
+    /** "Gợi ý dáng": live pose tips over the preview. */
+    var coach by mutableStateOf(false); private set
+    /** The pose model (pack "pose") is on the device. */
+    var poseReady by mutableStateOf(modelStore?.isInstalled(ModelPacks.POSE) == true); private set
+
+    fun toggleCoach() { coach = !coach }
+    fun downloadPose() { downloads?.start(ModelPacks.POSE) }
     var look by mutableStateOf(CameraLook()); private set
     var saving by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
@@ -71,6 +79,11 @@ class CameraViewModel(
         downloads?.let { d ->
             viewModelScope.launch {
                 d.outcomes.collect { o ->
+                    if (o.pack.id == ModelPacks.POSE.id) {
+                        if (o is ModelDownloader.Outcome.Installed) poseReady = true
+                        else if (o is ModelDownloader.Outcome.Failed) error = app.lumen.editor.ui.common.downloadFailureMessage(o)
+                        return@collect
+                    }
                     if (o.pack.id != ModelPacks.STICKERS.id) return@collect
                     when (o) {
                         is ModelDownloader.Outcome.Installed -> { error = null; refreshStickers() }

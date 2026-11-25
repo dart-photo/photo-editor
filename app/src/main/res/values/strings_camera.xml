@@ -46,4 +46,20 @@
     <string name="cam_fx_face_none">Mặt thường</string>
     <string name="cam_fx_baby">Em bé</string>
     <string name="cam_fx_old">Già đi</string>
+    <string name="cam_coach">Gợi ý dáng</string>
+    <string name="cam_coach_need_model">Gợi ý dáng cần mô hình nhận diện dáng người</string>
+    <string name="cam_coach_download">Tải mô hình (%1$s)</string>
+    <string name="cam_coach_ready">Đẹp rồi, chụp thôi!</string>
+    <string name="cam_coach_no_person">Đưa người vào khung hình</string>
+    <string name="cam_coach_too_small">Lại gần hơn: người đang quá nhỏ</string>
+    <string name="cam_coach_headroom">Chừa một chút khoảng trống trên đầu</string>
+    <string name="cam_coach_knees">Đừng cắt ngang đầu gối: lùi lại lấy cả chân, hoặc lấy đến giữa đùi</string>
+    <string name="cam_coach_feet">Chừa khoảng dưới chân, đừng cắt mất bàn chân</string>
+    <string name="cam_coach_waist">Đừng cắt ngang eo: lấy xuống đùi, hoặc chỉ lấy nửa trên ngực</string>
+    <string name="cam_coach_too_much_headroom">Thừa khoảng trên đầu: lại gần hơn hoặc hạ máy</string>
+    <string name="cam_coach_tilted">Giữ máy thẳng: vai đang bị nghiêng</string>
+    <string name="cam_coach_lower">Hạ máy ngang hông, hơi ngửa lên cho chân dài hơn</string>
+    <string name="cam_coach_eyes">Đưa mắt lên gần đường 1/3 phía trên</string>
+    <string name="cam_coach_centre">Đưa người về giữa hoặc đường 1/3</string>
+    <string name="cam_coach_turn">Xoay người 3/4 về phía máy cho dáng thon hơn</string>
 </resources>
