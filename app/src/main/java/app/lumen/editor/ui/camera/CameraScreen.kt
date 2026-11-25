@@ -80,6 +80,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.lumen.editor.R
+import app.lumen.editor.engine.FaceRender
+import app.lumen.editor.camera.FaceFxDraw
+import app.lumen.editor.camera.FaceFx
 import app.lumen.editor.data.Presets
 import app.lumen.editor.model.EffectState
 import app.lumen.editor.model.FilterState
@@ -175,6 +178,7 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
     var frameSize by remember { mutableStateOf(0 to 0) }
     var faces by remember { mutableStateOf<List<FloatArray>>(emptyList()) }
     val stickerOn by rememberUpdatedState(look.stickerId != null && vm.stickersInstalled)
+    val faceFx by rememberUpdatedState(look.faceFx)
     val tracker = remember { LiveFaceTracker(context) }
 
     val frameAspect = if (frameSize.second > 0) frameSize.first.toFloat() / frameSize.second else 0.75f
@@ -215,9 +219,13 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
                 analysis.setAnalyzer(analysisExecutor) { frame ->
                     frame.use {
                         val bmp = it.toBitmap()
+                        val tracked = if (stickerOn || faceFx != FaceFx.NONE) trackFaces(tracker, bmp, it.imageInfo.timestamp / 1_000_000L) else emptyList()
+                        // Em bé / Già đi: this frame's faces reshaped by the editor's face warp, before the frame is shown.
+                        val prims = FaceFx.prims(faceFx, tracked, bmp.width.toFloat() / bmp.height)
+                        preview.renderer.faceRender = if (prims.isEmpty()) null else FaceRender(1, 1, NO_MASK, NO_MASK, NO_MASK, prims)
                         preview.setImage(bmp)
                         if (frameSize != bmp.width to bmp.height) frameSize = bmp.width to bmp.height
-                        faces = if (stickerOn) trackFaces(tracker, bmp, it.imageInfo.timestamp / 1_000_000L) else emptyList()
+                        faces = tracked
                     }
                 }
                 val still = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
@@ -275,6 +283,7 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
+            if (look.faceFx != FaceFx.NONE && faces.isNotEmpty()) FaceFxOverlay(look.faceFx, faces, frameSize, previewState.crop, Modifier.fillMaxSize())
             if (look.stickerId != null && faces.isNotEmpty()) StickerOverlay(vm, look.stickerId, faces, frameSize, previewState.crop, Modifier.fillMaxSize())
             vm.countdown?.let { Text("$it", color = Color.White, fontSize = 96.sp, style = MaterialTheme.typography.displayLarge) }
             if (vm.booth) Text(
@@ -298,7 +307,7 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
             }
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalDemoThumbs provides demoThumbs) {
-        Box(Modifier.fillMaxWidth().height(if (tab == CamTab.Fun) 148.dp else 112.dp)) {
+        Box(Modifier.fillMaxWidth().height(if (tab == CamTab.Fun) 196.dp else 112.dp)) {
             when (tab) {
                 CamTab.Beauty -> Column {
                     BeautySlider(stringResource(R.string.cam_smooth), look.smooth, vm::setSmooth)
@@ -313,6 +322,15 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
                     Looks.all.map { it.id to EditState(filter = FilterState(it.id, 1f)) }, "look:", look.filterId, { vm.setFilter(it ?: "none") },
                 ) { id -> stringResource(Looks.byId(id!!).nameRes) }
                 CamTab.Fun -> Column {
+                    // Em bé / Già đi: a face effect on top of any colour effect.
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 12.dp)) {
+                        items(FaceFx.ALL) { fx ->
+                            FilterChip(
+                                selected = look.faceFx == fx, onClick = { vm.setFaceFx(fx) },
+                                label = { Text(stringResource(when (fx) { FaceFx.BABY -> R.string.cam_fx_baby; FaceFx.OLD -> R.string.cam_fx_old; else -> R.string.cam_fx_face_none }), color = if (look.faceFx == fx) Color.Black else Color.White) },
+                            )
+                        }
+                    }
                     DemoRow(
                         Effects.all.map { it.id to EditState(effect = EffectState(it.id)) }, "fx:", look.effectId, { vm.setEffect(it ?: "none") },
                     ) { id -> stringResource(Effects.byId(id!!).nameRes) }
@@ -440,6 +458,31 @@ private fun StickerCell(name: String, thumb: Bitmap?, selected: Boolean, onClick
             else Text("∅", color = Color.White)
         }
         Text(name, color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1, textAlign = TextAlign.Center)
+    }
+}
+
+private val NO_MASK = ByteArray(4)
+
+/** Em bé / Già đi marks (wrinkles, age spots, rosy cheeks) on every tracked face, mapped like [StickerOverlay]. */
+@Composable
+private fun FaceFxOverlay(fx: String, faces: List<FloatArray>, frame: Pair<Int, Int>, crop: app.lumen.editor.model.CropState, modifier: Modifier) {
+    val (fw, fh) = frame
+    if (fw <= 0 || fh <= 0) return
+    Canvas(modifier) {
+        val (outW, outH) = Geometry.outputSize(fw, fh, crop)
+        val box = Geometry.fit(size.width, size.height, outW.toFloat() / outH)
+        drawIntoCanvas { c ->
+            val n = c.nativeCanvas
+            n.save()
+            n.clipRect(box.left, box.top, box.left + box.width, box.top + box.height)
+            for (pts in faces) {
+                FaceFxDraw.draw(n, FaceFx.marks(fx, pts, fw, fh), box.width / outW) { x, y ->
+                    val (ox, oy) = Geometry.sourceToOutput(x / fw, y / fh, fw, fh, crop)
+                    (box.left + ox * box.width) to (box.top + oy * box.height)
+                }
+            }
+            n.restore()
+        }
     }
 }
 

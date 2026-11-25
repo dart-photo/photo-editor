@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.lumen.editor.R
+import app.lumen.editor.camera.FaceFxDraw
+import app.lumen.editor.camera.FaceFx
 import app.lumen.editor.camera.CameraLook
 import app.lumen.editor.camera.CameraLooks
 import app.lumen.editor.camera.CameraRatio
@@ -100,6 +102,7 @@ class CameraViewModel(
     fun setSmooth(v: Float) { look = look.copy(smooth = v.coerceIn(0f, 1f)) }
     fun setBright(v: Float) { look = look.copy(bright = v.coerceIn(0f, 1f)) }
     fun setSticker(id: String?) { look = look.copy(stickerId = id) }
+    fun setFaceFx(id: String) { look = look.copy(faceFx = if (id in FaceFx.ALL) id else FaceFx.NONE) }
     fun flip() { look = look.copy(front = !look.front) }
     fun nextRatio() { look = look.copy(ratio = CameraRatio.entries[(look.ratio.ordinal + 1) % CameraRatio.entries.size]) }
     fun nextTimer() { timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 } }
@@ -125,11 +128,20 @@ class CameraViewModel(
         viewModelScope.launch {
             try {
                 val path = store.importBytes(encode(photo))
-                val wantFaces = sticker != null || captured.smooth > 0f || captured.bright > 0f || captured.presetId != null
+                val wantFaces = sticker != null || captured.smooth > 0f || captured.bright > 0f || captured.presetId != null || captured.faceFx != FaceFx.NONE
                 val faces = if (wantFaces) detect(photo) else emptyList()
                 val faceId = if (faces.isNotEmpty()) withContext(Dispatchers.IO) { faceStore?.save(faces) } else null
                 var edit = CameraLooks.draftState(captured, photo.width.toFloat() / photo.height, faceId, faces.size)
                 val sources = mutableListOf(path)
+                if (captured.faceFx != FaceFx.NONE && faces.isNotEmpty()) {
+                    // Wrinkles / rosy cheeks as one picture layer over the whole photo, so they can be erased or removed.
+                    val marks = withContext(Dispatchers.Default) { marksLayerPng(captured.faceFx, faces, photo.width, photo.height, edit.crop) }
+                    if (marks != null) {
+                        val src = store.importBytes(marks)
+                        edit = edit.copy(layers = edit.layers + app.lumen.editor.model.ImageLayer(id = UUID.randomUUID().toString(), source = src, cx = 0.5f, cy = 0.5f, scale = 1f))
+                        sources += src
+                    }
+                }
                 if (sticker != null && faces.isNotEmpty()) {
                     // Each sticker picture is copied into the draft's sources, so the draft stays self-contained.
                     val copies = HashMap<String, String>()
@@ -168,6 +180,14 @@ class CameraViewModel(
         saving = true
         viewModelScope.launch {
             try {
+                if (captured.faceFx != FaceFx.NONE) {
+                    // The baked photo already has the face warp (GL view); its wrinkles / cheeks are drawn on here.
+                    val faces = detect(baked)
+                    if (faces.isNotEmpty()) withContext(Dispatchers.Default) {
+                        val canvas = android.graphics.Canvas(baked)
+                        for (f in faces) FaceFxDraw.draw(canvas, FaceFx.marks(captured.faceFx, f.points, baked.width, baked.height), 1f) { x, y -> x to y }
+                    }
+                }
                 if (sticker != null) {
                     // The baked photo is already mirrored for the front camera: find faces on it as it is.
                     val faces = detect(baked)
@@ -200,6 +220,23 @@ class CameraViewModel(
                 baked.recycle()
                 saving = false
             }
+        }
+    }
+
+    /** The face effect's marks for [faces] drawn in output space (after [crop]) as a transparent PNG, or null. */
+    private fun marksLayerPng(fx: String, faces: List<Face>, w: Int, h: Int, crop: app.lumen.editor.model.CropState): ByteArray? {
+        val (outW, outH) = app.lumen.editor.engine.Geometry.outputSize(w, h, crop)
+        if (outW <= 0 || outH <= 0) return null
+        val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        return try {
+            val canvas = android.graphics.Canvas(bmp)
+            for (f in faces) FaceFxDraw.draw(canvas, FaceFx.marks(fx, f.points, w, h), outW.toFloat() / (w * (crop.right - crop.left)).coerceAtLeast(1f)) { x, y ->
+                val (ox, oy) = app.lumen.editor.engine.Geometry.sourceToOutput(x / w, y / h, w, h, crop)
+                ox * outW to oy * outH
+            }
+            java.io.ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        } finally {
+            bmp.recycle()
         }
     }
 

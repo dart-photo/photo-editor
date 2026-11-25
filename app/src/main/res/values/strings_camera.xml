@@ -43,4 +43,7 @@
     <string name="cam_booth_progress">Chụp 4 ô: %1$d/%2$d</string>
     <string name="cam_ratio_full">Đầy</string>
     <string name="cam_sticker_download">Tải sticker (%1$s)</string>
+    <string name="cam_fx_face_none">Mặt thường</string>
+    <string name="cam_fx_baby">Em bé</string>
+    <string name="cam_fx_old">Già đi</string>
 </resources>

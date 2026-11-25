@@ -43,4 +43,7 @@
     <string name="cam_booth_progress">4-shot booth: %1$d/%2$d</string>
     <string name="cam_ratio_full">Full</string>
     <string name="cam_sticker_download">Download stickers (%1$s)</string>
+    <string name="cam_fx_face_none">No face effect</string>
+    <string name="cam_fx_baby">Baby</string>
+    <string name="cam_fx_old">Older</string>
 </resources>
