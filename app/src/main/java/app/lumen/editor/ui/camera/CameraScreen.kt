@@ -80,6 +80,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.lumen.editor.R
+import app.lumen.editor.data.Presets
+import app.lumen.editor.model.EffectState
+import app.lumen.editor.model.FilterState
+import app.lumen.editor.model.EditState
+import app.lumen.editor.ui.editor.LocalDemoThumbs
+import app.lumen.editor.ui.editor.RequestDemos
+import app.lumen.editor.ui.editor.DemoTile
+import app.lumen.editor.ui.editor.DemoThumbs
 import app.lumen.editor.camera.CameraLooks
 import app.lumen.editor.camera.CameraRatio
 import app.lumen.editor.camera.FaceStickers
@@ -156,6 +164,8 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val preview = remember { PreviewView(context).apply { setClearColor(0xFF000000.toInt()) } }
+    val demoSource = remember { android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.demo_macaw) }
+    val demoThumbs = remember(preview, demoSource) { DemoThumbs(preview, demoSource) }
     val look = vm.look
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     var capture by remember { mutableStateOf<ImageCapture?>(null) }
@@ -287,22 +297,30 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(112.dp)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalDemoThumbs provides demoThumbs) {
+        Box(Modifier.fillMaxWidth().height(if (tab == CamTab.Fun) 148.dp else 112.dp)) {
             when (tab) {
                 CamTab.Beauty -> Column {
                     BeautySlider(stringResource(R.string.cam_smooth), look.smooth, vm::setSmooth)
                     BeautySlider(stringResource(R.string.cam_bright), look.bright, vm::setBright)
                 }
-                CamTab.Preset -> ChipRow(listOf<String?>(null) + BuiltinPresets.ALL.map { it.id }, look.presetId, vm::setPreset) { id ->
-                    if (id == null) stringResource(R.string.cam_none) else stringResource(builtinPresetNameRes(id))
-                }
-                CamTab.Filter -> ChipRow(Looks.all.map { it.id }, look.filterId, { vm.setFilter(it ?: "none") }) { id -> stringResource(Looks.byId(id!!).nameRes) }
+                // Each choice shows the sample parrot photo with it applied, as in the editor.
+                CamTab.Preset -> DemoRow(
+                    listOf<Pair<String?, EditState>>(null to EditState()) + BuiltinPresets.ALL.map { it.id to Presets.apply(it.copy(face = null), EditState()) },
+                    "cam_preset:", look.presetId, vm::setPreset,
+                ) { id -> if (id == null) stringResource(R.string.cam_none) else stringResource(builtinPresetNameRes(id)) }
+                CamTab.Filter -> DemoRow(
+                    Looks.all.map { it.id to EditState(filter = FilterState(it.id, 1f)) }, "look:", look.filterId, { vm.setFilter(it ?: "none") },
+                ) { id -> stringResource(Looks.byId(id!!).nameRes) }
                 CamTab.Fun -> Column {
-                    ChipRow(Effects.all.map { it.id }, look.effectId, { vm.setEffect(it ?: "none") }) { id -> stringResource(Effects.byId(id!!).nameRes) }
+                    DemoRow(
+                        Effects.all.map { it.id to EditState(effect = EffectState(it.id)) }, "fx:", look.effectId, { vm.setEffect(it ?: "none") },
+                    ) { id -> stringResource(Effects.byId(id!!).nameRes) }
                     Effects.byId(look.effectId).amountLabelRes?.let { label -> BeautySlider(stringResource(label), look.effectAmount, vm::setEffectAmount) }
                 }
                 CamTab.Sticker -> StickerTab(vm, look.stickerId)
             }
+        }
         }
         Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
             val shutterLabel = stringResource(R.string.cam_shutter)
@@ -359,11 +377,13 @@ private fun TopChip(label: String, selected: Boolean = false, onClick: () -> Uni
     }
 }
 
+/** Choices as sample-photo tiles (the bundled parrot with each one applied), white names on the dark camera screen. */
 @Composable
-private fun ChipRow(ids: List<String?>, selected: String?, onPick: (String?) -> Unit, label: @Composable (String?) -> String) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-        items(ids, key = { it ?: "-" }) { id ->
-            FilterChip(selected = selected == id, onClick = { onPick(id) }, label = { Text(label(id)) })
+private fun DemoRow(items: List<Pair<String?, EditState>>, prefix: String, selected: String?, onPick: (String?) -> Unit, label: @Composable (String?) -> String) {
+    RequestDemos(items.map { (id, st) -> prefix + (id ?: "-") to st })
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+        items(items, key = { it.first ?: "-" }) { (id, _) ->
+            DemoTile(prefix + (id ?: "-"), label(id), selected == id, onClick = { onPick(id) }, labelColor = Color.White)
         }
     }
 }
