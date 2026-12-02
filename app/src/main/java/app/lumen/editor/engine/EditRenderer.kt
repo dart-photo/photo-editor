@@ -206,6 +206,37 @@ class EditRenderer {
         }
     }
 
+    /**
+     * Sky replacement passes: renders [state] on [source] (the sky plate, or the sky mask as a grey image) without the
+     * edited photo's own masks, faces, makeup or hair. [keepBodyWarp] keeps the body reshape field so a mask follows the
+     * photo's geometry. Everything is put back afterwards. GL thread, like [renderToBitmap].
+     */
+    fun renderOther(source: Bitmap, state: EditState, maxSide: Int, keepBodyWarp: Boolean): Bitmap {
+        val keep = listOf<Any?>(this.state, showFullCanvas, cutoutMask, showCutoutMask, bokehField, showBokehMask, faceRender, makeupRender, hairField, bodyWarp, showHairMask)
+        showFullCanvas = false
+        cutoutMask = null; showCutoutMask = false
+        bokehField = null; showBokehMask = false
+        faceRender = null; makeupRender = null
+        hairField = null; showHairMask = false
+        if (!keepBodyWarp) bodyWarp = null
+        try {
+            this.state = state
+            return renderToBitmap(source, maxSide)
+        } finally {
+            this.state = keep[0] as EditState
+            showFullCanvas = keep[1] as Boolean
+            cutoutMask = keep[2] as Mask?
+            showCutoutMask = keep[3] as Boolean
+            bokehField = keep[4] as BokehField?
+            showBokehMask = keep[5] as Boolean
+            faceRender = keep[6] as FaceRender?
+            makeupRender = keep[7] as MakeupRender?
+            hairField = keep[8] as HairField?
+            bodyWarp = keep[9] as FloatArray?
+            showHairMask = keep[10] as Boolean
+        }
+    }
+
     /** Uploads the preview bitmap if it changed. Returns false when there is nothing to draw. */
     private fun syncSource(): Boolean {
         if (program == 0) return false

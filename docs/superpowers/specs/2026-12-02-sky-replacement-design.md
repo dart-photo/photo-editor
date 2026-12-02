@@ -1,6 +1,6 @@
 # Sky replacement (Bầu trời) — design
 
-Status: draft for approval (2026-12-02).
+Status: approved and implemented (2026-12-02). Built at 513 px input (the frozen graph is fixed at 513), sky = class 3.
 
 ## Intent and why
 People bring back **travel landscapes with a blown-out white sky** and **outdoor yearbook (kỉ yếu) group photos** where the

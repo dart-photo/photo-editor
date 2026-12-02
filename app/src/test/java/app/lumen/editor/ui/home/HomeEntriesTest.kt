@@ -11,12 +11,12 @@ class HomeEntriesTest {
     // Names of the editor's private Tool enum that Home may open (EditorScreen.kt).
     private val editorTools = setOf(
         "Face", "Makeup", "Hair", "Body", "Crop", "Adjust", "Filter", "Color", "Local",
-        "Layers", "Paint", "Curves", "Remove", "Cutout",
+        "Layers", "Paint", "Curves", "Remove", "Cutout", "Sky",
     )
 
     @Test fun toolRowOrder() = assertEquals(
         listOf(
-            "camera", "montage", "idphoto", "batch", "Makeup", "Hair", "Body", "Crop", "Adjust", "Filter",
+            "camera", "montage", "Sky", "idphoto", "batch", "Makeup", "Hair", "Body", "Crop", "Adjust", "Filter",
             "Color", "Local", "Layers", "Paint", "Curves", "Remove", "Cutout", "meme", "screenshots", "slideshow",
         ),
         HOME_TOOL_ROW.map { it.id },

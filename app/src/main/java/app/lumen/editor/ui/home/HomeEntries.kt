@@ -46,6 +46,7 @@ val HOME_HEROES: List<HomeEntry> = listOf(
 val HOME_TOOL_ROW: List<HomeEntry> = listOf(
     HomeEntry("camera", R.string.cam_home, HomeAction.Camera),
     HomeEntry("montage", R.string.mont_home, HomeAction.EditorTool(MONTAGE_TOOL)),
+    HomeEntry("Sky", R.string.skyr_tool, HomeAction.EditorTool("Sky")),
     HomeEntry("idphoto", R.string.id_home, HomeAction.IdPhoto),
     HomeEntry("batch", R.string.home_batch, HomeAction.Batch),
 ) + listOf(

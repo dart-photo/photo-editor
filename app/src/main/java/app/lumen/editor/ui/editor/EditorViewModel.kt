@@ -1846,6 +1846,95 @@ class EditorViewModel(
         }
     }
 
+    // ---- Sky replacement (Bầu trời → thay trời; docs/superpowers/specs/2026-12-02-sky-replacement-design.md) ----
+
+    var skyReplaceBusy by mutableStateOf(false); private set
+    private var skyAlphaCache: Pair<Pair<String, List<app.lumen.editor.model.Stroke>>, Bitmap>? = null
+    private var oldSkyCache: Pair<String, app.lumen.editor.engine.SkyMath.Profile>? = null
+
+    /**
+     * Sets [source] ("builtin:<id>" or a draft source path) as the new sky, finding the sky first (bundled model) when
+     * this photo has no sky mask yet; one undo step. Null turns the replacement off (the mask is kept for next time).
+     */
+    fun setSkySource(source: String?) {
+        if (source == null) {
+            applyStep { it.copy(sky = it.sky.copy(source = null)) }
+            return
+        }
+        if (state.sky.maskId != null) {
+            applyStep { it.copy(sky = it.sky.copy(source = source)) }
+            return
+        }
+        val runner = models
+        val maskStore = masks
+        val photo = preview
+        if (runner == null || maskStore == null || photo == null) {
+            error = Strings.t(R.string.skyr_unavailable)
+            return
+        }
+        if (skyReplaceBusy) return
+        skyReplaceBusy = true
+        viewModelScope.launch {
+            try {
+                val mask = app.lumen.editor.engine.ai.SkySegmenter.find(runner, photo)
+                if (mask == null) {
+                    error = Strings.t(R.string.tb_sky_none)
+                    return@launch
+                }
+                val id = withContext(Dispatchers.IO) { maskStore.save(mask) }
+                skyCache[id] = mask
+                applyStep { it.copy(sky = it.sky.copy(source = source, maskId = id)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = Strings.t(R.string.skyr_failed, e.message ?: Strings.t(R.string.core_err_unknown))
+            } catch (e: OutOfMemoryError) {
+                error = Strings.t(R.string.skyr_failed, "OOM")
+            } finally {
+                skyReplaceBusy = false
+            }
+        }
+    }
+
+    /** "Ảnh của bạn": imports a sky photo from the gallery into the draft and uses it. */
+    suspend fun setSkyFromGallery(uri: Uri) {
+        val path = store.importSource(uri)
+        setSkySource(path)
+    }
+
+    private suspend fun skyMask(id: String): Mask? =
+        skyCache[id] ?: withContext(Dispatchers.IO) { masks?.load(id) }?.also { skyCache[id] = it }
+
+    /**
+     * The sky mask of [s] with its brush fixes, as a grey ARGB image at the mask's size (white = sky), for the geometry
+     * render pass. Cached until the mask or the strokes change.
+     */
+    suspend fun skyMaskBitmap(s: EditState): Bitmap? {
+        val id = s.sky.maskId ?: return null
+        val key = id to s.sky.strokes
+        skyAlphaCache?.takeIf { it.first == key }?.let { return it.second }
+        val mask = skyMask(id) ?: return null
+        val bmp = withContext(Dispatchers.Default) {
+            val a = mask.alpha.copyOf()
+            for (st in s.sky.strokes) app.lumen.editor.engine.ai.MaskRefine.stamp(a, mask.width, mask.height, st)
+            val px = IntArray(a.size) { val v = a[it].toInt() and 255; (0xFF shl 24) or (v shl 16) or (v shl 8) or v }
+            Bitmap.createBitmap(px, mask.width, mask.height, Bitmap.Config.ARGB_8888)
+        }
+        skyAlphaCache = key to bmp
+        return bmp
+    }
+
+    /** Light of this photo's own sky (for the exposure part of the colour match), measured once per mask. */
+    suspend fun oldSkyProfile(s: EditState): app.lumen.editor.engine.SkyMath.Profile? {
+        val id = s.sky.maskId ?: return null
+        oldSkyCache?.takeIf { it.first == id }?.let { return it.second }
+        val mask = skyMask(id) ?: return null
+        val photo = original ?: preview ?: return null
+        val p = withContext(Dispatchers.Default) { app.lumen.editor.engine.SkyComposite.oldSkyProfile(photo, mask) }
+        oldSkyCache = id to p
+        return p
+    }
+
     /** Removes the sky look (its region and stars). */
     fun removeSky() = applyStep { s ->
         s.copy(regions = s.regions.filter { it.kind != "sky" }, layers = s.layers.filterNot { it.id.startsWith(app.lumen.editor.engine.SkyPresets.STARS_LAYER) })
@@ -2161,7 +2250,8 @@ class EditorViewModel(
         val d = draft ?: return
         // Keep every image a layer still uses next to the base photo so the draft stays self-contained.
         // The cutout's background photo is a draft source too, so the draft stays self-contained.
-        val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source } + listOfNotNull(history.current.cutout.bgImage)
+        val layerSources = history.current.layers.filterIsInstance<ImageLayer>().map { it.source } + listOfNotNull(history.current.cutout.bgImage) +
+            listOfNotNull(history.current.sky.source?.takeUnless { it.startsWith("builtin:") })
         val updated = d.copy(edit = history.current, sources = (listOf(d.sources.first()) + layerSources).distinct())
         draft = updated
         viewModelScope.launch { store.save(updated) }

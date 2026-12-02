@@ -77,21 +77,7 @@ fun RegionPanel(state: EditState, vm: EditorViewModel, selected: Int?, onSelect:
         Modifier.height(270.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // Bầu trời: one tap finds the sky (depth model) and gives it a day or night look; tap again for another look.
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.tb_sky_title), style = MaterialTheme.typography.labelLarge)
-            val current = regions.firstOrNull { it.kind == "sky" && !it.invert }
-            app.lumen.editor.engine.SkyPresets.ALL.forEach { p ->
-                val on = current != null && current.exposure == p.region.exposure && current.temperature == p.region.temperature && current.saturation == p.region.saturation
-                FilterChip(selected = on, enabled = !vm.skyBusy, onClick = { vm.applySky(p.id) }, label = { Text(stringResource(skyLabel(p.id))) })
-            }
-            if (current != null) TextButton(onClick = { vm.removeSky(); onSelect(null) }, enabled = !vm.skyBusy) { Text(stringResource(R.string.tb_sky_off)) }
-            if (vm.skyBusy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-        }
+        // The sky looks moved to the Bầu trời tool (SkyPanel), with sky replacement.
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

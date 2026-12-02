@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skyr_tool">Sky</string>
+    <string name="skyr_replace">Replace sky</string>
+    <string name="skyr_none">None</string>
+    <string name="skyr_yours">Your photo</string>
+    <string name="skyr_finding">Finding the sky…</string>
+    <string name="skyr_hint">Pick a sky: the app finds the sky and matches the scene\'s colours. Pick Add sky / Remove sky and paint on the photo to fix the edge.</string>
+    <string name="skyr_match">Colour match</string>
+    <string name="skyr_zoom">Zoom</string>
+    <string name="skyr_x">Horizontal</string>
+    <string name="skyr_y">Vertical</string>
+    <string name="skyr_feather">Soft edge</string>
+    <string name="skyr_flip">Mirror</string>
+    <string name="skyr_add">Add sky</string>
+    <string name="skyr_remove">Remove sky</string>
+    <string name="skyr_clear_brush">Clear brush</string>
+    <string name="skyr_colour">Sky colour</string>
+    <string name="skyr_clear_blue">Clear blue</string>
+    <string name="skyr_blue_clouds">White clouds</string>
+    <string name="skyr_cumulus">Fluffy clouds</string>
+    <string name="skyr_dramatic">Dramatic</string>
+    <string name="skyr_sunset">Sunset</string>
+    <string name="skyr_dusk">Dusk</string>
+    <string name="skyr_blue_hour">Blue hour</string>
+    <string name="skyr_night">Starry night</string>
+    <string name="skyr_overlay_desc">Paint on the photo to add or remove sky; hold to compare with the original</string>
+    <string name="skyr_unavailable">Sky replacement isn\'t available yet</string>
+    <string name="skyr_failed">Sky replacement failed: %1$s</string>
+</resources>

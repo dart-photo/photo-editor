@@ -35,6 +35,7 @@ data class EditState(
     val body: BodyState = BodyState(),
     val removal: RemovalState = RemovalState(),
     val restore: RestoreState = RestoreState(),
+    val sky: SkyReplace = SkyReplace(),
     /** AI flash (13 A3); off until the person / depth masks exist. */
     val flash: FlashState = FlashState(),
     /** Colourised black-and-white photo (13 A5); off until DDColor has run. */

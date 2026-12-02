@@ -139,13 +139,13 @@ private enum class Tool(@StringRes val labelRes: Int) {
     Layers(R.string.core_tool_layers), Paint(R.string.core_tool_paint), Mosaic(R.string.core_tool_mosaic), Effect(R.string.core_tool_effect), Frame(R.string.core_tool_frame),
     Liquify(R.string.core_tool_liquify), Reshape(R.string.core_tool_reshape), Clone(R.string.core_tool_clone),
     LightFx(R.string.core_tool_lightfx), Lens(R.string.core_tool_lens), Stretch(R.string.core_tool_stretch), Region(R.string.core_tool_region),
-    Text(R.string.tx_tool), OldPhoto(R.string.op_tool),
+    Text(R.string.tx_tool), OldPhoto(R.string.op_tool), Sky(R.string.skyr_tool),
 }
 
 /** Tools whose preview can be zoomed (pinch, two-finger pan, + / −): the editing tools, not the colour / whole-photo ones. */
 private val ZOOM_TOOLS = setOf(
     Tool.Face, Tool.Makeup, Tool.Hair, Tool.Body, Tool.FaceRestore, Tool.Cutout, Tool.Bokeh, Tool.Remove, Tool.Text, Tool.Clone,
-    Tool.Local, Tool.Region, Tool.Layers, Tool.Paint, Tool.Mosaic, Tool.Liquify, Tool.Reshape, Tool.Stretch, Tool.LightFx,
+    Tool.Local, Tool.Region, Tool.Sky, Tool.Layers, Tool.Paint, Tool.Mosaic, Tool.Liquify, Tool.Reshape, Tool.Stretch, Tool.LightFx,
 )
 
 /** Tool bar groups (two rows: groups, then the tools of the selected group). */
@@ -153,7 +153,7 @@ private enum class ToolGroup(@StringRes val labelRes: Int, val tools: List<Tool>
     Presets(R.string.preset_group_preset, listOf(Tool.Preset)),
     Portrait(R.string.preset_group_portrait, listOf(Tool.Face, Tool.Makeup, Tool.Hair, Tool.Body, Tool.FaceRestore)),
     Adjust(R.string.preset_group_adjust, listOf(Tool.Crop, Tool.Adjust, Tool.Curves, Tool.Color, Tool.Selective, Tool.Local, Tool.OldPhoto)),
-    Filters(R.string.preset_group_filter, listOf(Tool.Filter, Tool.Effect, Tool.LightFx, Tool.Lens, Tool.Frame, Tool.Region)),
+    Filters(R.string.preset_group_filter, listOf(Tool.Filter, Tool.Sky, Tool.Effect, Tool.LightFx, Tool.Lens, Tool.Frame, Tool.Region)),
     Background(R.string.preset_group_background, listOf(Tool.Cutout, Tool.Bokeh, Tool.Remove, Tool.Text, Tool.Clone)),
     Draw(R.string.preset_group_draw, listOf(Tool.Layers, Tool.Paint, Tool.Mosaic)),
     Reshape(R.string.preset_group_reshape, listOf(Tool.Liquify, Tool.Reshape, Tool.Stretch));
@@ -197,6 +197,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     var lightTarget by remember { mutableStateOf<String?>(null) }
     var regionSelected by remember { mutableStateOf<Int?>(null) }
     var regionBrush by remember { mutableStateOf(Stroke(width = 0.06f)) }
+    var skyBrush by remember { mutableStateOf(Stroke(brush = "solid", width = 0.05f)) }
     var cutoutBrush by remember { mutableStateOf(Stroke(width = 0.05f)) }
     // null = tap to focus; a stroke = paint keep-sharp / force-blur areas.
     var bokehBrush by remember { mutableStateOf<Stroke?>(null) }
@@ -260,6 +261,34 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         return app.lumen.editor.engine.BackgroundPlate.underlay(rendered, plate, s.cutout).also { if (it !== rendered) rendered.recycle() }
     }
 
+    // Bầu trời (thay trời): built-in skies decoded once per editor.
+    val skyPlates = remember { HashMap<String, Bitmap?>() }
+    fun skyPlate(source: String): Bitmap? = skyPlates.getOrPut(source) {
+        if (source.startsWith("builtin:")) {
+            runCatching { context.assets.open("skies/${source.removePrefix("builtin:")}.jpg").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()
+        } else {
+            vm.layerBitmap(source)
+        }
+    }
+
+    // Sky replacement: the sky photo through the photo's global look, the sky mask through its geometry, then the
+    // automatic colour match on the CPU (SkyComposite). Same steps for preview, thumbnail and export.
+    suspend fun replaceSky(rendered: Bitmap, s: EditState): Bitmap {
+        if (!s.sky.active) return rendered
+        val source = s.sky.source ?: return rendered
+        val plate = skyPlate(source) ?: return rendered
+        val maskBmp = vm.skyMaskBitmap(s) ?: return rendered
+        val oldSky = vm.oldSkyProfile(s) ?: return rendered
+        val side = maxOf(rendered.width, rendered.height)
+        val styled = previewView.renderOther(plate, app.lumen.editor.engine.SkyPasses.plateState(s), side, keepBodyWarp = false)
+        val alpha = previewView.renderOther(maskBmp, app.lumen.editor.engine.SkyPasses.geometryState(s), side, keepBodyWarp = true)
+        val out = withContext(Dispatchers.Default) { app.lumen.editor.engine.SkyComposite.compose(rendered, styled, alpha, s.sky, oldSky) }
+        styled.recycle()
+        alpha.recycle()
+        rendered.recycle()
+        return out
+    }
+
     /** Overlay layers are drawn on the rendered bitmap so preview and export agree. */
     // Blend modes need the photo underneath, which the overlay surface does not have. Once the
     // state settles, show a real composite instead so the preview matches the saved file.
@@ -271,21 +300,21 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     val photoBackground = app.lumen.editor.engine.BackgroundPlate.active(state.cutout, vm.cutoutMask != null)
     val hasLens = state.layers.any { it is MagnifierLayer }
     // Magnifiers enlarge the rendered photo, which only the composite has (13 D4).
-    val needsComposite = framed || photoBackground || hasLens || state.layers.any { it.blend != "normal" }
+    val needsComposite = framed || photoBackground || hasLens || state.sky.active || state.layers.any { it.blend != "normal" }
     LaunchedEffect(state, needsComposite, framed, preview) {
         if (!needsComposite || preview == null) { composite = null; return@LaunchedEffect }
         delay(150)
         val snapshot = state
         val rendered = runCatching { previewView.render(null, COMPOSITE_SIDE) }.getOrNull() ?: return@LaunchedEffect
-        val bmp = underlayBackground(rendered, snapshot)
+        val bmp = underlayBackground(runCatching { replaceSky(rendered, snapshot) }.getOrElse { rendered }, snapshot)
         lensPhoto = if (snapshot.layers.any { it is MagnifierLayer }) bmp.copy(Bitmap.Config.ARGB_8888, false) else null
         LayerRenderer.draw(Canvas(bmp), bmp.width.toFloat(), bmp.height.toFloat(), snapshot.layers, vm.subjectMatte, bmp) { vm.layerBitmap(it) }
         composite = Triple(snapshot, framed, if (framed) FrameRenderer.apply(bmp, snapshot.frame) else bmp)
     }
     val compositeBitmap = composite?.takeIf { it.first === state && it.second == framed && tool != Tool.Crop && !comparing }?.third
 
-    fun withLayers(rendered: Bitmap): Bitmap {
-        val bitmap = underlayBackground(rendered, state)
+    suspend fun withLayers(rendered: Bitmap): Bitmap {
+        val bitmap = underlayBackground(replaceSky(rendered, state), state)
         if (state.layers.isNotEmpty()) {
             LayerRenderer.draw(Canvas(bitmap), bitmap.width.toFloat(), bitmap.height.toFloat(), state.layers, vm.subjectMatte, bitmap) { vm.layerBitmap(it) }
         }
@@ -440,7 +469,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && tool != Tool.Paint && tool != Tool.Mosaic && tool != Tool.Liquify && tool != Tool.Reshape && tool != Tool.Clone && tool != Tool.Remove &&
+            if (tool != Tool.Crop && tool != Tool.Local && tool != Tool.Layers && !(tool == Tool.Sky && state.sky.active) && tool != Tool.Paint && tool != Tool.Mosaic && tool != Tool.Liquify && tool != Tool.Reshape && tool != Tool.Clone && tool != Tool.Remove &&
                 tool != Tool.LightFx && tool != Tool.Stretch && tool != Tool.Region && tool != Tool.Cutout && tool != Tool.Bokeh && tool != Tool.Face && tool != Tool.Makeup && tool != Tool.Hair && tool != Tool.Body &&
                 !(tool == Tool.Text && textEditing) && !picking
             ) {
@@ -493,6 +522,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 )
                 if (tool == Tool.Text && textEditing) app.lumen.editor.ui.editor.tools.TextOverlay(state, vm, preview, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Makeup) MakeupOverlay(state, vm, preview, makeupUi, onUi = { makeupUi = it }, selected = faceSelected, onSelect = { faceSelected = it }, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
+                if (tool == Tool.Sky) app.lumen.editor.ui.editor.tools.SkyOverlay(state, vm, preview, skyBrush, onCompare = { comparing = it }, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Region) RegionOverlay(state, vm, preview, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, modifier = Modifier.fillMaxSize())
                 if (tool == Tool.Remove) RemoveOverlay(
                     state, vm, preview, removeBrush, removeStrokes, onStrokes = { removeStrokes = it }, onCompare = { comparing = it },
@@ -568,6 +598,7 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Tool.Text -> app.lumen.editor.ui.editor.tools.TextPanel(vm, textEditing, onEditing = { textEditing = it })
             Tool.OldPhoto -> app.lumen.editor.ui.editor.tools.OldPhotoPanel(state, vm)
             Tool.Makeup -> MakeupPanel(state, vm, makeupUi, onUi = { makeupUi = it }, selected = faceSelected, onSelect = { faceSelected = it })
+            Tool.Sky -> app.lumen.editor.ui.editor.tools.SkyPanel(state, vm, skyBrush, onBrush = { skyBrush = it })
             Tool.Region -> RegionPanel(state, vm, regionSelected, onSelect = { regionSelected = it }, brush = regionBrush, onBrush = { regionBrush = it })
         }
 

@@ -7,6 +7,7 @@ import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.BlurOn
 import androidx.compose.material.icons.outlined.Brush
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material.icons.outlined.ContentCut
 import androidx.compose.material.icons.outlined.Crop
@@ -63,6 +64,7 @@ fun toolIcon(name: String): ImageVector = when (name) {
     "Lens" -> Icons.Outlined.Lens
     "Frame" -> Icons.Outlined.FilterFrames
     "Region" -> Icons.Outlined.Layers
+    "Sky" -> Icons.Outlined.Cloud
     "Liquify" -> Icons.Outlined.Gesture
     "Reshape" -> Icons.Outlined.Transform
     "Stretch" -> Icons.Outlined.Height

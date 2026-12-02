@@ -121,6 +121,19 @@ class PreviewView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    /** Sky replacement passes ([EditRenderer.renderOther]) on the GL thread. */
+    suspend fun renderOther(source: Bitmap, state: EditState, maxSide: Int, keepBodyWarp: Boolean): Bitmap = suspendCancellableCoroutine { cont ->
+        queueEvent {
+            try {
+                cont.resume(renderer.renderOther(source, state, maxSide, keepBodyWarp))
+            } catch (e: Throwable) {
+                cont.resumeWithException(e)
+            } finally {
+                requestRender()
+            }
+        }
+    }
+
     /** Renders demo thumbnails ([EditRenderer.renderDemos]) on the GL thread. */
     suspend fun renderDemos(source: Bitmap, states: List<EditState>, maxSide: Int): List<Bitmap> = suspendCancellableCoroutine { cont ->
         queueEvent {

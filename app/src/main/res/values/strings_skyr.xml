@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skyr_tool">Bầu trời</string>
+    <string name="skyr_replace">Thay trời</string>
+    <string name="skyr_none">Không thay</string>
+    <string name="skyr_yours">Ảnh của bạn</string>
+    <string name="skyr_finding">Đang tìm bầu trời…</string>
+    <string name="skyr_hint">Chọn một bầu trời: app tự tìm phần trời và khớp màu cảnh vật. Chọn Thêm trời / Bớt trời rồi tô lên ảnh để sửa viền.</string>
+    <string name="skyr_match">Khớp màu</string>
+    <string name="skyr_zoom">Phóng to</string>
+    <string name="skyr_x">Ngang</string>
+    <string name="skyr_y">Dọc</string>
+    <string name="skyr_feather">Mềm viền</string>
+    <string name="skyr_flip">Lật ngang</string>
+    <string name="skyr_add">Thêm trời</string>
+    <string name="skyr_remove">Bớt trời</string>
+    <string name="skyr_clear_brush">Xoá nét cọ</string>
+    <string name="skyr_colour">Màu trời</string>
+    <string name="skyr_clear_blue">Trời xanh</string>
+    <string name="skyr_blue_clouds">Mây trắng</string>
+    <string name="skyr_cumulus">Mây bông</string>
+    <string name="skyr_dramatic">Mây kịch tính</string>
+    <string name="skyr_sunset">Hoàng hôn</string>
+    <string name="skyr_dusk">Chạng vạng</string>
+    <string name="skyr_blue_hour">Giờ xanh</string>
+    <string name="skyr_night">Đêm sao</string>
+    <string name="skyr_overlay_desc">Tô lên ảnh để thêm hoặc bớt phần trời; giữ để so với ảnh gốc</string>
+    <string name="skyr_unavailable">Chưa dùng được tính năng thay trời</string>
+    <string name="skyr_failed">Thay trời thất bại: %1$s</string>
+</resources>
