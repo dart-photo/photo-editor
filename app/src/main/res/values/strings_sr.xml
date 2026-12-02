@@ -5,5 +5,12 @@
     <string name="sr_x2">×2</string>
     <string name="sr_x4">×4</string>
     <string name="sr_hint">Ảnh được làm nét trên máy (Real-ESRGAN), tối đa 4096 px cạnh dài; có thể mất một lúc.</string>
-    <string name="sr_working">Đang làm nét ảnh…</string>
+    <string name="sr_progress_title">Đang làm nét và lưu ảnh</string>
+    <string name="sr_progress_percent">%1$d%%</string>
+    <string name="sr_estimating">Đang ước tính thời gian còn lại…</string>
+    <string name="sr_remaining">Còn khoảng %1$s</string>
+    <string name="sr_min_sec">%1$d phút %2$02d giây</string>
+    <string name="sr_sec">%1$d giây</string>
+    <string name="sr_cancel">Huỷ</string>
+    <string name="sr_cancelled">Đã huỷ lưu ảnh</string>
 </resources>

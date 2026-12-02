@@ -5,5 +5,12 @@
     <string name="sr_x2">×2</string>
     <string name="sr_x4">×4</string>
     <string name="sr_hint">Sharpened on the device (Real-ESRGAN), up to 4096 px on the long side; this can take a while.</string>
-    <string name="sr_working">Sharpening the photo…</string>
+    <string name="sr_progress_title">Sharpening and saving</string>
+    <string name="sr_progress_percent">%1$d%%</string>
+    <string name="sr_estimating">Estimating the time left…</string>
+    <string name="sr_remaining">About %1$s left</string>
+    <string name="sr_min_sec">%1$d min %2$02d s</string>
+    <string name="sr_sec">%1$d s</string>
+    <string name="sr_cancel">Cancel</string>
+    <string name="sr_cancelled">Saving cancelled</string>
 </resources>

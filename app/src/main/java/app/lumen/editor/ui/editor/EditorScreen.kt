@@ -304,18 +304,30 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         }
     }
 
+    // Super-resolution export: progress shown in a dialog, cancellable (the work can take minutes on a large photo).
+    var exportStatus by remember { mutableStateOf<app.lumen.editor.engine.ExportStatus?>(null) }
+    var exportJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     fun export(options: ExportOptions) {
         if (busy || preview == null) return
         busy = true
-        scope.launch {
+        exportJob = scope.launch {
             try {
                 val full = vm.loadFullRes(previewView.renderer.maxTextureSize.coerceAtMost(8192))
                 val out = if (options.upscale > 1) {
                     // The upscaled result is capped (Upscaler.MAX_OUTPUT_SIDE), so render no larger than that / factor.
                     val side = minOf(options.maxSide, Upscaler.MAX_OUTPUT_SIDE / options.upscale)
                     val small = withLayers(previewView.render(full, side))
-                    Toast.makeText(context, Strings.t(R.string.sr_working), Toast.LENGTH_SHORT).show()
-                    vm.upscale(small, options.upscale).also { if (it !== small) small.recycle() }
+                    // The work is known now: one model pass per tile. The dialog shows percent and time left from it.
+                    val progress = app.lumen.editor.engine.ExportProgress(Upscaler.tileCount(small.width, small.height))
+                    exportStatus = progress.status()
+                    val upscaled = vm.upscale(small, options.upscale) {
+                        progress.tileDone()
+                        exportStatus = progress.status()
+                    }.also { if (it !== small) small.recycle() }
+                    progress.saving()
+                    exportStatus = progress.status()
+                    upscaled
                 } else {
                     withLayers(previewView.render(full, options.maxSide))
                 }
@@ -332,12 +344,21 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
                 ImageIO.saveToGallery(context, out, name, options.format, options.quality)
                 vm.saveThumbnail(withLayers(previewView.render(null, THUMB_SIDE)))
                 Toast.makeText(context, Strings.t(R.string.core_saved, out.width, out.height), Toast.LENGTH_SHORT).show()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                Toast.makeText(context, Strings.t(R.string.sr_cancelled), Toast.LENGTH_SHORT).show()
+                throw e
             } catch (e: Exception) {
                 Toast.makeText(context, Strings.t(R.string.core_save_failed, e.message ?: ""), Toast.LENGTH_LONG).show()
             } finally {
                 busy = false
+                exportStatus = null
+                exportJob = null
             }
         }
+    }
+
+    exportStatus?.let { s ->
+        app.lumen.editor.ui.common.ExportProgressDialog(s, onCancel = { exportJob?.cancel() })
     }
 
     val doneLabel = stringResource(R.string.core_done)
