@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -187,7 +188,7 @@ private fun HueSlider(label: String, hue: Float, onChange: (Float) -> Unit, onCo
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(16.dp).background(Color.hsv(hue * 360f, 1f, 1f), CircleShape))
         }
-        Slider(value = hue, onValueChange = onChange, valueRange = 0f..0.999f, onValueChangeFinished = onCommit, modifier = Modifier.height(32.dp))
+        Slider(value = hue, onValueChange = onChange, valueRange = 0f..0.999f, onValueChangeFinished = onCommit, modifier = Modifier.height(32.dp).systemGestureExclusion())
     }
 }
 

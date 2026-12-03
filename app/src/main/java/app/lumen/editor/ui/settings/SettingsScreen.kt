@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -158,6 +159,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                 onValueChange = { quality = it },
                 onValueChangeFinished = { update(settings.copy(exportQuality = quality.roundToInt())) },
                 valueRange = 70f..100f,
+                modifier = Modifier.systemGestureExclusion(),
             )
         }
         Label(stringResource(R.string.home_settings_edit_size))

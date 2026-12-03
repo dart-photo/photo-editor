@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -222,9 +223,9 @@ private fun IdPhotoBody(vm: IdPhotoViewModel) {
         }
 
         Text(stringResource(R.string.id_size_adjust), modifier = Modifier.padding(top = 8.dp))
-        Slider(value = vm.sizeAdjust, onValueChange = vm::setSize, valueRange = -0.2f..0.2f)
+        Slider(value = vm.sizeAdjust, onValueChange = vm::setSize, valueRange = -0.2f..0.2f, modifier = Modifier.systemGestureExclusion())
         Text(stringResource(R.string.id_height_adjust))
-        Slider(value = vm.heightAdjust, onValueChange = vm::setHeight, valueRange = -0.1f..0.1f)
+        Slider(value = vm.heightAdjust, onValueChange = vm::setHeight, valueRange = -0.1f..0.1f, modifier = Modifier.systemGestureExclusion())
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             Button(enabled = !vm.saving && photo != null, onClick = { vm.savePhoto(context) }) { Text(stringResource(R.string.id_save_photo)) }

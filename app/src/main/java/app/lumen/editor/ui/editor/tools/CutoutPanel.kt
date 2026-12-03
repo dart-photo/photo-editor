@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -419,7 +420,7 @@ private fun PastedPictureBar(state: EditState, p: PastedPictures, vm: EditorView
             Text(stringResource(R.string.pasted_erase_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.pasted_brush), style = MaterialTheme.typography.bodySmall)
-                androidx.compose.material3.Slider(value = p.eraseWidth, onValueChange = p.onEraseWidth, valueRange = 0.015f..0.15f, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                androidx.compose.material3.Slider(value = p.eraseWidth, onValueChange = p.onEraseWidth, valueRange = 0.015f..0.15f, modifier = Modifier.weight(1f).padding(start = 12.dp).systemGestureExclusion())
             }
         }
     }

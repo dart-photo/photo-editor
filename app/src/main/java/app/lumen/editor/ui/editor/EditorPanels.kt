@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -106,7 +107,7 @@ fun LabeledSlider(
             onValueChange = onChange,
             valueRange = range,
             onValueChangeFinished = onCommit,
-            modifier = Modifier.height(32.dp).semantics { contentDescription = spoken },
+            modifier = Modifier.height(32.dp).systemGestureExclusion().semantics { contentDescription = spoken },
         )
     }
 }
