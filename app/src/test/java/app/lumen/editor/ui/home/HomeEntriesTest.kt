@@ -14,31 +14,37 @@ class HomeEntriesTest {
         "Layers", "Paint", "Curves", "Remove", "Cutout", "Sky",
     )
 
-    @Test fun toolRowOrder() = assertEquals(
-        listOf(
-            "camera", "montage", "Sky", "idphoto", "batch", "Makeup", "Hair", "Body", "Crop", "Adjust", "Filter",
-            "Color", "Local", "Layers", "Paint", "Curves", "Remove", "Cutout", "meme", "screenshots", "slideshow",
+    @Test fun groupsInOrder() = assertEquals(listOf("edit", "portrait", "create", "utility"), HOME_GROUPS.map { it.id })
+
+    @Test fun groupContents() = assertEquals(
+        mapOf(
+            "edit" to listOf("Crop", "Adjust", "Filter", "Color", "Curves", "Local", "Sky"),
+            "portrait" to listOf("beauty", "Makeup", "Hair", "Body"),
+            "create" to listOf("layout", "montage", "Cutout", "Remove", "Layers", "Paint", "meme", "screenshots", "slideshow"),
+            "utility" to listOf("camera", "idphoto", "batch"),
         ),
-        HOME_TOOL_ROW.map { it.id },
+        HOME_GROUPS.associate { g -> g.id to g.entries.map { it.id } },
     )
 
     @Test fun idsAreUnique() {
-        val ids = (HOME_TOOL_ROW + HOME_HEROES).map { it.id }
+        val ids = HOME_ENTRIES.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
     }
 
     @Test fun editorToolIdsAreKnown() {
-        val tools = HOME_TOOL_ROW.mapNotNull { (it.action as? HomeAction.EditorTool)?.tool }.filter { it != MONTAGE_TOOL }
+        val tools = HOME_ENTRIES.mapNotNull { (it.action as? HomeAction.EditorTool)?.tool }.filter { it != MONTAGE_TOOL }
         assertTrue(tools.isNotEmpty())
         tools.forEach { assertTrue("unknown editor tool $it", it in editorTools) }
     }
 
     @Test fun plainToolsOpenThemselves() {
-        HOME_TOOL_ROW.filter { it.id in editorTools }.forEach { assertEquals(HomeAction.EditorTool(it.id), it.action) }
+        HOME_ENTRIES.filter { it.id in editorTools }.forEach { assertEquals(HomeAction.EditorTool(it.id), it.action) }
     }
 
     @Test fun screenEntries() {
-        val byId = HOME_TOOL_ROW.associateBy { it.id }
+        val byId = HOME_ENTRIES.associateBy { it.id }
+        assertEquals(HomeAction.EditorTool("Face"), byId.getValue("beauty").action)
+        assertEquals(HomeAction.Collage, byId.getValue("layout").action)
         assertEquals(HomeAction.EditorTool(MONTAGE_TOOL), byId.getValue("montage").action)
         assertEquals(HomeAction.IdPhoto, byId.getValue("idphoto").action)
         assertEquals(HomeAction.Batch, byId.getValue("batch").action)
@@ -51,13 +57,7 @@ class HomeEntriesTest {
         assertEquals(R.string.mont_home, byId.getValue("montage").labelRes)
     }
 
-    @Test fun heroes() {
-        assertEquals(listOf("edit", "beauty", "layout"), HOME_HEROES.map { it.id })
-        assertEquals(
-            listOf(HomeAction.EditorTool(null), HomeAction.EditorTool("Face"), HomeAction.Collage),
-            HOME_HEROES.map { it.action },
-        )
-    }
+    @Test fun openPhotoStartsTheEditorWithNoTool() = assertEquals(HomeAction.EditorTool(null), HOME_OPEN_PHOTO)
 
     private fun draft(id: String, at: Long) = Draft(id = id, kind = DraftKind.Edit, sources = emptyList(), updatedAt = at)
 

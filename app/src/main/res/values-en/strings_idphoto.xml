@@ -34,9 +34,9 @@
         <item quantity="other">Save 4×6 print (%1$d photos)</item>
     </plurals>
     <string name="id_sheet_too_big">The photo is too large for a 4×6 sheet</string>
-    <string name="id_saved">Saved to Pictures/Lumen</string>
+    <string name="id_saved">Saved to Pictures/Dart PhotoEditor</string>
     <string name="id_save_failed">Could not save: %1$s</string>
-    <string name="id_disclaimer">Sizes and proportions are Lumen\'s suggestions. Check the official requirements of whoever receives the photo before printing.</string>
+    <string name="id_disclaimer">Sizes and proportions are Dart PhotoEditor\'s suggestions. Check the official requirements of whoever receives the photo before printing.</string>
     <string name="id_check_single_ok">One face</string>
     <string name="id_check_single_warn">More than one face; using the largest</string>
     <string name="id_check_frontal_ok">Facing the camera</string>

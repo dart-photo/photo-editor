@@ -34,9 +34,9 @@
         <item quantity="other">Lưu bản in 10×15 (%1$d ảnh)</item>
     </plurals>
     <string name="id_sheet_too_big">Ảnh quá lớn để xếp lên giấy 10×15</string>
-    <string name="id_saved">Đã lưu vào Ảnh/Lumen</string>
+    <string name="id_saved">Đã lưu vào Ảnh/Dart PhotoEditor</string>
     <string name="id_save_failed">Không lưu được: %1$s</string>
-    <string name="id_disclaimer">Kích thước và tỉ lệ là gợi ý của Lumen. Hãy kiểm tra yêu cầu chính thức của nơi nhận ảnh trước khi in.</string>
+    <string name="id_disclaimer">Kích thước và tỉ lệ là gợi ý của Dart PhotoEditor. Hãy kiểm tra yêu cầu chính thức của nơi nhận ảnh trước khi in.</string>
     <string name="id_check_single_ok">Một khuôn mặt</string>
     <string name="id_check_single_warn">Có nhiều khuôn mặt, đang dùng mặt lớn nhất</string>
     <string name="id_check_frontal_ok">Mặt nhìn thẳng</string>

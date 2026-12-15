@@ -36,7 +36,7 @@
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:label="Lumen"
+        android:label="Dart Photo"
         android:supportsRtl="true"
         android:theme="@style/Theme.Lumen">
         <activity

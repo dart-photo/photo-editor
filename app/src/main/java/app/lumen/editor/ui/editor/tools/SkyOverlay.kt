@@ -31,7 +31,7 @@ import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.previewBox
 import kotlin.math.min
 
-private val ADD_TINT = Color(0xFF42D0FD).copy(alpha = 0.45f)
+private val ADD_TINT = app.lumen.editor.ui.theme.Brand.Overlay.copy(alpha = 0.45f)
 private val REMOVE_TINT = Color(0xFFE53935).copy(alpha = 0.45f)
 
 /**

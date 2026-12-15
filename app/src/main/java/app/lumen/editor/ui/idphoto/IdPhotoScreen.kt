@@ -64,6 +64,7 @@ import app.lumen.editor.R
 import app.lumen.editor.engine.IdPhotoSpecs
 import app.lumen.editor.engine.PreviewView
 import app.lumen.editor.ui.common.ModelPackDialog
+import app.lumen.editor.ui.theme.brandButtonColors
 
 /** Spec chip labels, by spec id. */
 @StringRes
@@ -228,7 +229,7 @@ private fun IdPhotoBody(vm: IdPhotoViewModel) {
         Slider(value = vm.heightAdjust, onValueChange = vm::setHeight, valueRange = -0.1f..0.1f, modifier = Modifier.systemGestureExclusion())
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            Button(enabled = !vm.saving && photo != null, onClick = { vm.savePhoto(context) }) { Text(stringResource(R.string.id_save_photo)) }
+            Button(colors = brandButtonColors(), enabled = !vm.saving && photo != null, onClick = { vm.savePhoto(context) }) { Text(stringResource(R.string.id_save_photo)) }
             OutlinedButton(enabled = !vm.saving && photo != null && vm.sheetCopies > 0, onClick = { vm.saveSheet(context) }) {
                 Text(pluralStringResource(R.plurals.id_save_sheet, vm.sheetCopies, vm.sheetCopies))
             }

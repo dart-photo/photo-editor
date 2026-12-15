@@ -24,6 +24,7 @@ import app.lumen.editor.R
 import app.lumen.editor.model.Stroke
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import app.lumen.editor.ui.theme.brandButtonColors
 
 /**
  * [strokes] are the pending (not yet removed) brush strokes in source uv, held by the editor screen. [tapMode]: taps select
@@ -65,7 +66,7 @@ fun RemovePanel(
         )
         if (!tapMode) LabeledSlider(stringResource(R.string.ta_brush_size), brush.width, 0.01f..0.2f, { onBrush(brush.copy(width = it)) }, {}, reset = 0.05f)
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(enabled = hasWork && !busy, onClick = { if (vm.removeObject(strokes)) onStrokes(emptyList()) }) { Text(stringResource(R.string.rm_apply)) }
+            Button(colors = brandButtonColors(), enabled = hasWork && !busy, onClick = { if (vm.removeObject(strokes)) onStrokes(emptyList()) }) { Text(stringResource(R.string.rm_apply)) }
             OutlinedButton(enabled = hasWork && !busy, onClick = {
                 onStrokes(emptyList())
                 vm.clearRemovalSelection()

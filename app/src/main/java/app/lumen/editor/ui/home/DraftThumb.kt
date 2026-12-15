@@ -41,7 +41,18 @@ import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Rounded draft thumbnail with its kind badge, shared by Home's recent row and the Drafts grid. */
+/** A draft's saved thumbnail (360 px on the long side), decoded off the main thread; null while loading or if missing. */
+@Composable
+fun rememberDraftThumbnail(store: DraftStore, draft: Draft): ImageBitmap? {
+    val thumb by produceState<ImageBitmap?>(null, draft.id, draft.updatedAt) {
+        value = withContext(Dispatchers.IO) {
+            store.thumbnailFile(draft.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
+        }
+    }
+    return thumb
+}
+
+/** Rounded draft thumbnail with its kind badge, shared by Home's contact sheet and the Drafts grid. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DraftThumb(
@@ -55,11 +66,7 @@ fun DraftThumb(
     // Spoken form of a draft's last-edit time for TalkBack, in the chosen language.
     val timeFormat = SimpleDateFormat(stringResource(R.string.home_draft_time_pattern), LocalConfiguration.current.locales[0])
     val kindLabel = stringResource(if (draft.kind == DraftKind.Edit) R.string.home_draft_edit_desc else R.string.home_draft_collage_desc)
-    val thumb by produceState<ImageBitmap?>(null, draft.id, draft.updatedAt) {
-        value = withContext(Dispatchers.IO) {
-            store.thumbnailFile(draft.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
-        }
-    }
+    val thumb = rememberDraftThumbnail(store, draft)
     Box(
         modifier
             .clip(RoundedCornerShape(16.dp))

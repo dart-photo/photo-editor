@@ -44,6 +44,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -51,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -113,6 +115,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.math.max
+import app.lumen.editor.ui.theme.DarkColors
+import app.lumen.editor.ui.theme.brandButtonColors
 
 /**
  * Camera (10 §10.3): frames from CameraX go through the editor's develop shader, so the chosen look (preset, filter,
@@ -134,17 +138,23 @@ fun CameraScreen(vm: CameraViewModel, onClose: () -> Unit, onCaptured: (String) 
     // Ask once on entry; after a refusal the screen explains and offers to ask again or open Settings.
     LaunchedEffect(Unit) { if (!granted) request.launch(Manifest.permission.CAMERA) }
 
-    Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        if (granted) {
-            CameraContent(vm, onClose, onCaptured, onBooth)
-        } else if (asked) {
-            PermissionNeeded(
-                onAsk = { request.launch(Manifest.permission.CAMERA) },
-                onSettings = {
-                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-                },
-                onClose = onClose,
-            )
+    // The camera is always drawn on black, so its controls use the dark scheme in both app themes (the light scheme's
+    // olive text is unreadable on black).
+    MaterialTheme(colorScheme = DarkColors) {
+        CompositionLocalProvider(LocalContentColor provides DarkColors.onBackground) {
+            Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+                if (granted) {
+                    CameraContent(vm, onClose, onCaptured, onBooth)
+                } else if (asked) {
+                    PermissionNeeded(
+                        onAsk = { request.launch(Manifest.permission.CAMERA) },
+                        onSettings = {
+                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+                        },
+                        onClose = onClose,
+                    )
+                }
+            }
         }
     }
 }
@@ -156,7 +166,7 @@ private fun PermissionNeeded(onAsk: () -> Unit, onSettings: () -> Unit, onClose:
         Spacer(Modifier.size(12.dp))
         Text(stringResource(R.string.cam_permission_body), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.size(20.dp))
-        Button(onClick = onAsk) { Text(stringResource(R.string.cam_allow)) }
+        Button(colors = brandButtonColors(), onClick = onAsk) { Text(stringResource(R.string.cam_allow)) }
         TextButton(onClick = onSettings) { Text(stringResource(R.string.cam_settings)) }
         TextButton(onClick = onClose) { Text(stringResource(R.string.cam_close)) }
     }
@@ -540,7 +550,7 @@ private fun CoachOverlay(vm: CameraViewModel, pose: FloatArray?, frame: Pair<Int
                 val progress by (vm.downloadProgress ?: return@Column).collectAsState()
                 val p = progress[ModelPacks.POSE.id]
                 if (p != null) LinearProgressIndicator(progress = { p.fraction }, modifier = Modifier.width(200.dp).padding(top = 6.dp))
-                else Button(onClick = vm::downloadPose, modifier = Modifier.padding(top = 6.dp)) { Text(stringResource(R.string.cam_coach_download, formatPackSize(ModelPacks.POSE.bytes))) }
+                else Button(colors = brandButtonColors(), onClick = vm::downloadPose, modifier = Modifier.padding(top = 6.dp)) { Text(stringResource(R.string.cam_coach_download, formatPackSize(ModelPacks.POSE.bytes))) }
                 return@Column
             }
             val lines = if (advice.ready) listOf(stringResource(R.string.cam_coach_ready)) else advice.tips.map { stringResource(coachTip(it)) }

@@ -18,6 +18,7 @@ import app.lumen.editor.R
 import app.lumen.editor.data.ModelDownloader
 import app.lumen.editor.data.ModelPack
 import java.util.Locale
+import app.lumen.editor.ui.theme.brandButtonColors
 
 @StringRes
 fun packNameRes(id: String): Int = when (id) {
@@ -95,7 +96,7 @@ fun ModelPackDialog(
         },
         confirmButton = {
             if (progress == null) {
-                Button(onClick = onDownload) { Text(stringResource(R.string.pack_download_size, formatPackSize(pack.bytes))) }
+                Button(colors = brandButtonColors(), onClick = onDownload) { Text(stringResource(R.string.pack_download_size, formatPackSize(pack.bytes))) }
             } else {
                 TextButton(onClick = onCancel) { Text(stringResource(R.string.pack_cancel)) }
             }

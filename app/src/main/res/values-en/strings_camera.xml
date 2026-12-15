@@ -2,7 +2,7 @@
 <resources>
     <string name="cam_home">Camera</string>
     <string name="cam_permission_title">Camera access needed</string>
-    <string name="cam_permission_body">Lumen uses the camera to take photos with filters and beauty, right on your phone. Photos are never sent anywhere.</string>
+    <string name="cam_permission_body">Dart PhotoEditor uses the camera to take photos with filters and beauty, right on your phone. Photos are never sent anywhere.</string>
     <string name="cam_allow">Allow</string>
     <string name="cam_settings">Open app settings</string>
     <string name="cam_close">Close</string>

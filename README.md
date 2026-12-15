@@ -1,4 +1,6 @@
-# Lumen
+# Dart PhotoEditor
+
+Tên dưới icon launcher là "Dart Photo" (ngắn cho vừa launcher); trong app vẫn hiện đủ tên "Dart PhotoEditor".
 
 App chỉnh ảnh, làm đẹp chân dung và ghép ảnh cho Android. Phiên bản **0.6.2** (versionCode 13).
 
@@ -12,7 +14,7 @@ Kotlin + Jetpack Compose (Material 3), engine OpenGL ES 3.0, ONNX Runtime và Me
 
 ### Trang chủ
 Gọn trong một màn hình, chạy theo giao diện sáng / tối và tiếng Việt / tiếng Anh:
-- **Thanh trên:** logo, chữ Lumen, nút Cài đặt (icon).
+- **Thanh trên:** logo, chữ Dart PhotoEditor, nút Cài đặt (icon).
 - **Chọn ảnh:** mỗi lần chọn ảnh (trang chủ, bố cục, các công cụ trong màn sửa) mở thẳng **app Thư viện của máy** (Samsung, Xiaomi, Oppo / Realme / OnePlus, Vivo, Huawei, Honor…), không qua Google Photos hay trình chọn file, nên không lẫn ảnh trên mây hay ảnh rác của các app khác. Máy không có app Thư viện riêng (Pixel…) thì dùng Photo Picker của hệ thống. Ảnh được chép vào app ngay, không cần quyền đọc bộ nhớ.
 - **Ba thẻ lớn:** **Chỉnh ảnh**, **Làm đẹp** (chọn ảnh rồi mở thẳng công cụ Khuôn mặt), **Bố cục** (ghép 2–9 ảnh).
 - **Công cụ:** hàng icon tròn vuốt ngang: **Máy ảnh** (xem trực tiếp: 5 thẻ Làm đẹp (làm mịn, sáng da), Preset (8 có sẵn và các preset ảnh bạn đã lưu ở "Của tôi", có thanh **độ mạnh**), Bộ lọc (19, có Phim ấm, Phim xanh, Hàn Quốc, Hoàng hôn…, và các bộ lọc .cube bạn đã nhập, có thanh **độ mạnh**), Vui nhộn (kính vạn hoa, VHS, truyện tranh, giữ một màu, neon, glitch, pixel…, và hiệu ứng khuôn mặt **Em bé** (mắt to, mũi và cằm nhỏ, má bầu, da mịn, má hồng) / **Già đi** (mắt nhỏ, hàm rộng, nếp nhăn trán, chân chim, rãnh cười, đồi mồi, màu da già) chạy trực tiếp theo khuôn mặt) và **Sticker bám mặt** (tách từ ảnh thật CC0 / phạm vi công cộng: tai mèo, tai thỏ, tai cún và mũi cún, vương miện pha lê, kính râm, vòng hoa thật, má hồng; tải một lần 3,2 MB từ release của repo model, bám theo tối đa 3 khuôn mặt); Preset, Bộ lọc và Vui nhộn có ảnh mẫu con vẹt cho từng lựa chọn; **Gợi ý dáng** (nhận diện dáng người trực tiếp bằng MediaPipe Pose, tải một lần 9 MB, dùng chung với công cụ Dáng người: lưới 1/3, khung xương, và tối đa hai gợi ý như chừa khoảng trên đầu, đừng cắt ngang đầu gối / eo / bàn chân, hạ máy ngang hông cho chân dài, giữ máy thẳng, đưa mắt lên đường 1/3, xoay người 3/4; viền xanh và "Đẹp rồi, chụp thôi!" khi bố cục đã ổn); tỉ lệ 3:4 / 1:1 / 9:16 / đầy; hẹn giờ 3 / 10 giây; **chụp 4 ô** (4 ảnh đã áp hiệu ứng, ghép 2×2). Chụp thường mở thẳng màn sửa với mọi thứ chỉnh lại được: màu thành thông số, làm đẹp và Em bé / Già đi thành chỉnh sửa khuôn mặt, nếp nhăn và sticker thành lớp ảnh; camera trước hiện như gương), **Ghép tách nền** (chọn ảnh nền, rồi chọn ảnh có người: app tách người và dán lên nền), **Bầu trời** (chọn ảnh rồi mở thẳng công cụ thay trời), **Ảnh thẻ**, **Sửa hàng loạt** (áp một preset cho nhiều ảnh, có thể cho cả lô theo tông ảnh đầu tiên, tách nền cả lô: PNG trong suốt hoặc nền trắng / xám, và đóng watermark đã lưu lên mọi ảnh), Trang điểm, Tóc, Dáng người, Cắt, Chỉnh, Bộ lọc, Màu, Cục bộ, Chữ & ảnh, Vẽ, Đường cong, Xoá vật thể, Tách nền, Meme (chọn 1–9 ảnh, mở thẳng màn ghép ở chế độ Meme với mẫu chữ trên – dưới), **Ghép ảnh chụp màn hình** (chọn 2–9 ảnh chụp màn hình, mở ghép dọc đã tự cắt phần trùng), **Trình chiếu** (2–20 ảnh thành video MP4 hoặc GIF, có thể ghép nhạc và đổi ảnh theo nhịp). Công cụ sửa ảnh: chọn ảnh rồi mở thẳng công cụ đó.
@@ -31,7 +33,7 @@ Thanh công cụ hai tầng: hàng dưới là **nhóm**, hàng trên là các *
 - **Tự động:** phân tích ảnh trên máy (có mặt không, sáng hay tối, có phải phong cảnh), chọn preset hợp rồi chỉnh thêm độ sáng cho đúng ảnh.
 - **8 preset có sẵn:** Chân dung tự nhiên, Da sáng, Trong trẻo, Phong cảnh, Đêm, Phim, Cổ điển, Đen trắng.
 - **Lưu preset:** lưu màu, đường cong, bộ lọc, hiệu ứng, cùng phần làm đẹp và trang điểm khuôn mặt. Phần mặt sẽ áp cho mọi khuôn mặt ở ảnh sau.
-- **Chia sẻ:** giữ lâu một preset để gửi file `.lumenpreset` qua Zalo, Messenger, Drive…; người nhận mở file là Lumen hỏi "Thêm preset?". Có cả nút "Nhập từ file".
+- **Chia sẻ:** giữ lâu một preset để gửi file `.lumenpreset` qua Zalo, Messenger, Drive…; người nhận mở file là Dart PhotoEditor hỏi "Thêm preset?". Có cả nút "Nhập từ file".
 - Mỗi preset có ảnh demo.
 
 **Chân dung**
@@ -135,10 +137,10 @@ Làm video ngắn để đăng mạng xã hội, không cần biết dựng phim
 - **Không có nhạc:** chuyển cảnh mờ dần, trượt hoặc zoom Ken Burns.
 - **Có nhạc (kiểu CapCut):** chọn **một file nhạc** trong máy (MP3, M4A, OGG, FLAC, WAV…). App đọc bài một lần và bắt nhịp 4 phút đầu bằng mô hình **Beat This!** (CPJKU, MIT, tải một lần 3,5 MB, chạy offline). **Chọn đoạn nhạc:** một khung dài đúng bằng video, kéo dạng sóng bên dưới để chọn đoạn; chấm là beat (chấm to là nhịp mạnh), vạch là chỗ đổi ảnh, kèm BPM của đoạn. Ảnh đổi đúng beat và video kết thúc ở beat gần độ dài đã chọn nhất. Hiệu ứng nhịp: Tổng hợp, Zoom giật, Rung, Glitch (tách màu RGB), Chớp sáng, Chỉ cắt. Xem trước phát đúng đoạn nhạc; video MP4 có tiếng (AAC, vào nhỏ dần 0,3 giây nếu đoạn bắt đầu giữa bài, nhỏ dần 1 giây cuối). GIF không có tiếng nhưng vẫn đổi ảnh theo nhịp.
 - **Preset trình chiếu** (quản lý như preset ảnh): 9 preset có sẵn (Giật theo nhạc, Quẩy, Glitch, Chớp nháy, Story 4:5, Du lịch, Kỷ niệm, Điện ảnh, Nhẹ nhàng), mỗi preset đặt chuyển cảnh, độ dài video, hiệu ứng nhịp và tỉ lệ khung. "Lưu preset" giữ kiểu đang chỉnh vào "Của tôi"; giữ một preset để chia sẻ thành file hoặc xoá; "Nhập từ file" thêm preset người khác gửi.
-- Video lưu vào `Phim/Lumen`, GIF vào `Ảnh/Lumen`.
+- Video lưu vào `Phim/Dart PhotoEditor`, GIF vào `Ảnh/Dart PhotoEditor`.
 
 ### Lưu ảnh
-- **Định dạng:** JPEG / PNG / WebP, chất lượng 70–100, kích thước cạnh dài (gốc / 4096 / 2048 / 1080). Ảnh lưu vào `Ảnh/Lumen`.
+- **Định dạng:** JPEG / PNG / WebP, chất lượng 70–100, kích thước cạnh dài (gốc / 4096 / 2048 / 1080). Ảnh lưu vào `Ảnh/Dart PhotoEditor`.
 - **Chất lượng:** ảnh được render lại ở độ phân giải gốc (tối đa 8192 px). Xem trước và ảnh xuất dùng chung một shader, nên giống hệt nhau.
 - **Kích thước tuỳ chỉnh (màn sửa ảnh):** rộng × cao theo px, mm hoặc cm với DPI, khoá tỉ lệ; ô "Dung lượng tối đa (KB)" tự hạ chất lượng JPEG / WebP (tìm kiếm nhị phân) cho vừa; JPEG ghi sẵn DPI.
 - **Siêu nét AI ×2 / ×4** khi lưu (Real-ESRGAN, chạy theo ô); ảnh ra tối đa 4096 px cạnh dài.
@@ -243,7 +245,7 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 ```
 
 - **Bản release** (`app-release.apk`, khoảng 72 MB): ký bằng khoá riêng nếu `~/.gradle/gradle.properties` có `LUMEN_STORE_FILE`, `LUMEN_STORE_PASSWORD`, `LUMEN_KEY_ALIAS`, `LUMEN_KEY_PASSWORD`. Mật khẩu không bao giờ nằm trong repo. Không có khoá thì app ký bằng khoá debug.
-- **Bản debug** (`app.lumen.editor.debug`, tên "Lumen debug"): cài song song với bản release. Bản này tin thêm CA người dùng cài trên máy, để thử tải model sau proxy kiểm tra HTTPS. Bản release chỉ tin CA hệ thống.
+- **Bản debug** (`app.lumen.editor.debug`, tên "Dart Photo debug"): cài song song với bản release. Bản này tin thêm CA người dùng cài trên máy, để thử tải model sau proxy kiểm tra HTTPS. Bản release chỉ tin CA hệ thống.
 - **Unit test** (JUnit 4, chạy trên JVM) nằm trong `app/src/test/`.
 
 **Trên máy dev này:**
@@ -268,9 +270,9 @@ Yêu cầu: Android Studio (hỗ trợ AGP 9.5), JDK 17 trở lên, Android SDK 
 - Bầu trời: model tìm trời ở lưới 129 × 129 rồi làm mịn theo ảnh, nên quanh chi tiết rất mảnh (cây cọ xa, dây điện) có thể sót chút trời cũ; tô Thêm trời / Bớt trời để sửa.
 
 ## Giấy phép và nguồn
-- **Model AI:** xem bảng trên và [`MODELS.md`](app/src/main/assets/models/MODELS.md). GFPGAN có thành phần chỉ cho dùng phi thương mại (StyleGAN2, DFDNet); dùng được vì Lumen miễn phí và phi thương mại. Toàn văn giấy phép nằm trong `model-packs/GFPGAN-ONNX-README.md`.
+- **Model AI:** xem bảng trên và [`MODELS.md`](app/src/main/assets/models/MODELS.md). GFPGAN có thành phần chỉ cho dùng phi thương mại (StyleGAN2, DFDNet); dùng được vì Dart PhotoEditor miễn phí và phi thương mại. Toàn văn giấy phép nằm trong `model-packs/GFPGAN-ONNX-README.md`.
 - **Font:** 19 font từ [google/fonts](https://github.com/google/fonts) (commit `06bfe0d6`), giấy phép SIL Open Font License 1.1; file trong `app/src/main/assets/fonts/`, toàn văn giấy phép từng font trong `assets/fonts/licenses/`. Font được nhúng nguyên bản, không sửa.
 - **Icon:** Material Icons (`material-icons-extended` 1.7.8, Apache-2.0), có sẵn trong app.
 - **Ảnh demo:** "Ara ararauna portrait Rhodes" của Jebulon, Wikimedia Commons, CC0. Cắt còn 256 px tại `res/drawable-nodpi/demo_macaw.jpg` (26 KB). App tự dựng ảnh demo cho bộ lọc / hiệu ứng / preset từ ảnh này bằng chính engine của nó.
 - **Ảnh trời:** 8 ảnh trời CC0 từ Wikimedia Commons (giấy phép kiểm từng file qua Commons API), 1280 px, tổng 833 KB, trong `app/src/main/assets/skies/`; tác giả và link từng ảnh trong [`SKIES.md`](app/src/main/assets/skies/SKIES.md).
-- **Logo:** `logo.png` (tối) và `logo-light.png` (sáng) của dự án.
+- **Logo:** `logoDartEditor.png` của dự án (ô tối bên trái, ô sáng bên phải); app dùng hai ô này, cắt sẵn trong `res/drawable-nodpi/lumen_logo_dark.png` và `lumen_logo_light.png`. Mã nguồn, package và applicationId vẫn tên `lumen`.

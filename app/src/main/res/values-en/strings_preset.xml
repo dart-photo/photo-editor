@@ -33,7 +33,7 @@
     <string name="preset_add_title">Add preset?</string>
     <string name="preset_add_message">Add the preset “%1$s” to Mine? Open the Presets tool in the editor to use it.</string>
     <string name="preset_add_confirm">Add</string>
-    <string name="preset_not_preset">This file is not a Lumen preset</string>
+    <string name="preset_not_preset">This file is not a Dart PhotoEditor preset</string>
     <string name="preset_group_preset">Presets</string>
     <string name="preset_group_portrait">Portrait</string>
     <string name="preset_group_adjust">Adjust</string>
