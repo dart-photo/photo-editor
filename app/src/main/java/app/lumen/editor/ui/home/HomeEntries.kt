@@ -31,35 +31,60 @@ sealed interface HomeAction {
     data object Camera : HomeAction
 }
 
-/** One Home hero card or tool-row icon; [id] is the stable lazy-list key. */
+/** One Home tool chip; [id] is the stable key. */
 data class HomeEntry(val id: String, @param:StringRes val labelRes: Int, val action: HomeAction)
 
-/** The three large cards at the top of Home. */
-val HOME_HEROES: List<HomeEntry> = listOf(
-    HomeEntry("edit", R.string.home_edit_photo, HomeAction.EditorTool(null)),
-    // Beauty opens the face retouch tool: the app's main portrait feature.
-    HomeEntry("beauty", R.string.home_beauty, HomeAction.EditorTool("Face")),
-    HomeEntry("layout", R.string.home_collage, HomeAction.Collage),
+/** A titled group of tool chips on Home, by what the person wants to do. */
+data class HomeGroup(val id: String, @param:StringRes val titleRes: Int, val entries: List<HomeEntry>)
+
+/** The docked "Open photo" button: one photo, straight into the editor with no tool chosen. */
+val HOME_OPEN_PHOTO: HomeAction = HomeAction.EditorTool(null)
+
+private fun editorTools(vararg tools: Pair<String, Int>): List<HomeEntry> =
+    tools.map { (tool, label) -> HomeEntry(tool, label, HomeAction.EditorTool(tool)) }
+
+/** Home's tool groups, top to bottom; editor ids match the editor's Tool enum names. */
+val HOME_GROUPS: List<HomeGroup> = listOf(
+    HomeGroup(
+        "edit", R.string.home_group_edit,
+        editorTools(
+            "Crop" to R.string.home_tool_crop, "Adjust" to R.string.home_tool_adjust, "Filter" to R.string.home_tool_filter,
+            "Color" to R.string.home_tool_color, "Curves" to R.string.home_tool_curves, "Local" to R.string.home_tool_local,
+            "Sky" to R.string.skyr_tool,
+        ),
+    ),
+    HomeGroup(
+        "portrait", R.string.home_group_portrait,
+        // Beauty opens the face retouch tool: the app's main portrait feature.
+        listOf(HomeEntry("beauty", R.string.home_beauty, HomeAction.EditorTool("Face"))) +
+            editorTools("Makeup" to R.string.home_tool_makeup, "Hair" to R.string.home_tool_hair, "Body" to R.string.home_tool_body),
+    ),
+    HomeGroup(
+        "create", R.string.home_group_create,
+        listOf(
+            HomeEntry("layout", R.string.home_collage, HomeAction.Collage),
+            HomeEntry("montage", R.string.mont_home, HomeAction.EditorTool(MONTAGE_TOOL)),
+        ) + editorTools(
+            "Cutout" to R.string.home_tool_cutout, "Remove" to R.string.home_tool_remove,
+            "Layers" to R.string.home_tool_layers, "Paint" to R.string.home_tool_paint,
+        ) + listOf(
+            HomeEntry("meme", R.string.home_tool_meme, HomeAction.Meme),
+            HomeEntry("screenshots", R.string.shot_home, HomeAction.Screenshots),
+            HomeEntry("slideshow", R.string.slide_home, HomeAction.Slideshow),
+        ),
+    ),
+    HomeGroup(
+        "utility", R.string.home_group_utility,
+        listOf(
+            HomeEntry("camera", R.string.cam_home, HomeAction.Camera),
+            HomeEntry("idphoto", R.string.id_home, HomeAction.IdPhoto),
+            HomeEntry("batch", R.string.home_batch, HomeAction.Batch),
+        ),
+    ),
 )
 
-/** The scrolling row of round tool icons; editor ids match the editor's Tool enum names. */
-val HOME_TOOL_ROW: List<HomeEntry> = listOf(
-    HomeEntry("camera", R.string.cam_home, HomeAction.Camera),
-    HomeEntry("montage", R.string.mont_home, HomeAction.EditorTool(MONTAGE_TOOL)),
-    HomeEntry("Sky", R.string.skyr_tool, HomeAction.EditorTool("Sky")),
-    HomeEntry("idphoto", R.string.id_home, HomeAction.IdPhoto),
-    HomeEntry("batch", R.string.home_batch, HomeAction.Batch),
-) + listOf(
-    "Makeup" to R.string.home_tool_makeup, "Hair" to R.string.home_tool_hair, "Body" to R.string.home_tool_body,
-    "Crop" to R.string.home_tool_crop, "Adjust" to R.string.home_tool_adjust, "Filter" to R.string.home_tool_filter,
-    "Color" to R.string.home_tool_color, "Local" to R.string.home_tool_local, "Layers" to R.string.home_tool_layers,
-    "Paint" to R.string.home_tool_paint, "Curves" to R.string.home_tool_curves, "Remove" to R.string.home_tool_remove,
-    "Cutout" to R.string.home_tool_cutout,
-).map { (tool, label) -> HomeEntry(tool, label, HomeAction.EditorTool(tool)) } + listOf(
-    HomeEntry("meme", R.string.home_tool_meme, HomeAction.Meme),
-    HomeEntry("screenshots", R.string.shot_home, HomeAction.Screenshots),
-    HomeEntry("slideshow", R.string.slide_home, HomeAction.Slideshow),
-)
+/** Every Home tool chip, in group order. */
+val HOME_ENTRIES: List<HomeEntry> get() = HOME_GROUPS.flatMap { it.entries }
 
 /** How many drafts the Home "recent" row shows; the rest are on the Drafts screen. */
 const val RECENT_LIMIT = 8

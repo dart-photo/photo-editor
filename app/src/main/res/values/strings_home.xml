@@ -2,11 +2,8 @@
 <resources>
     <string name="home_tagline">Chỉnh và ghép ảnh — xử lý ngay trên máy</string>
     <string name="home_settings">Cài đặt</string>
-    <string name="home_edit_photo">Chỉnh ảnh</string>
     <string name="home_collage">Bố cục</string>
     <string name="home_batch">Sửa hàng loạt</string>
-    <string name="home_tools">Công cụ</string>
-    <string name="home_tool_face">Khuôn mặt</string>
     <string name="home_tool_makeup">Trang điểm</string>
     <string name="home_tool_hair">Tóc</string>
     <string name="home_tool_body">Dáng người</string>
@@ -21,16 +18,11 @@
     <string name="home_tool_remove">Xoá vật thể</string>
     <string name="home_tool_cutout">Tách nền</string>
     <string name="home_tool_meme">Meme</string>
-    <string name="home_edit_photo_sub">Màu, ánh sáng, cắt, bộ lọc</string>
     <string name="home_beauty">Làm đẹp</string>
-    <string name="home_beauty_sub">Da, khuôn mặt, trang điểm</string>
-    <string name="home_collage_sub">Ghép 2–9 ảnh</string>
     <string name="home_recent_title">Nháp gần đây</string>
     <string name="home_see_all">Xem tất cả</string>
     <string name="home_see_all_desc">Xem tất cả bản nháp</string>
-    <string name="home_no_recent">Chưa có nháp nào. Chọn một công cụ để bắt đầu.</string>
     <string name="home_drafts_back">Quay lại</string>
-    <string name="home_open_tool">Mở công cụ %1$s</string>
     <string name="home_drafts_title">Bản nháp</string>
     <string name="home_clean_storage">Dọn bộ nhớ</string>
     <string name="home_freed">Đã giải phóng %1$s</string>
@@ -81,7 +73,7 @@
     <string name="home_settings_theme_dark">Tối</string>
     <string name="home_settings_theme_light">Sáng</string>
     <string name="home_settings_about_section">Giới thiệu</string>
-    <string name="home_settings_version">Lumen · phiên bản %1$s</string>
+    <string name="home_settings_version">Dart PhotoEditor · phiên bản %1$s</string>
     <string name="home_settings_offline">Ảnh được xử lý ngay trên máy, không gửi đi đâu. Chỉ dùng mạng khi tải model AI. Không quảng cáo, không thu thập dữ liệu.</string>
     <string name="collage_tool_layout">Bố cục</string>
     <string name="collage_tool_ratio">Tỉ lệ</string>
@@ -94,7 +86,7 @@
     <string name="collage_bg_color">Màu</string>
     <string name="collage_bg_gradient">Chuyển màu</string>
     <string name="collage_bg_blur">Ảnh mờ</string>
-    <string name="collage_saved">Đã lưu vào Ảnh › Lumen (%1$d×%2$d)</string>
+    <string name="collage_saved">Đã lưu vào Ảnh › Dart PhotoEditor (%1$d×%2$d)</string>
     <string name="collage_save_failed">Lưu thất bại: %1$s</string>
     <string name="collage_done_cd">Xong</string>
     <string name="collage_done">‹ Xong</string>
@@ -144,4 +136,13 @@
     <string name="batch_watermark">Watermark</string>
     <string name="home_damaged_delete_title">Xoá bản nháp hỏng?</string>
     <string name="home_damaged_delete_message">%1$d bản nháp không mở được nữa sẽ bị xoá vĩnh viễn. Ảnh gốc trong thư viện không bị ảnh hưởng.</string>
+    <string name="home_group_edit">Chỉnh ảnh</string>
+    <string name="home_group_portrait">Chân dung</string>
+    <string name="home_group_create">Sáng tạo</string>
+    <string name="home_group_utility">Tiện ích</string>
+    <string name="home_open_photo">Mở ảnh</string>
+    <string name="home_continue">Tiếp tục</string>
+    <string name="home_continue_action">Mở tiếp</string>
+    <string name="home_continue_desc">Tiếp tục %1$s, sửa lúc %2$s</string>
+    <string name="home_start_title">Chọn một ảnh để bắt đầu</string>
 </resources>

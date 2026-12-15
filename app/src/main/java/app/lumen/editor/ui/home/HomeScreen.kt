@@ -1,43 +1,53 @@
 package app.lumen.editor.ui.home
 
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.DynamicFeed
 import androidx.compose.material.icons.outlined.EmojiEmotions
-import androidx.compose.material.icons.outlined.ViewDay
-import androidx.compose.material.icons.outlined.Slideshow
-import app.lumen.editor.ui.slideshow.SlideshowViewModel
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Slideshow
+import androidx.compose.material.icons.outlined.ViewDay
 import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -53,23 +63,27 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.lumen.editor.R
 import app.lumen.editor.collage.CollageTemplates
 import app.lumen.editor.collage.MemeLayouts
-import app.lumen.editor.ui.collage.CollageViewModel
 import app.lumen.editor.data.BatchPlan
 import app.lumen.editor.data.Draft
 import app.lumen.editor.data.DraftKind
@@ -78,13 +92,26 @@ import app.lumen.editor.model.CellImage
 import app.lumen.editor.model.CollageMode
 import app.lumen.editor.model.CollageState
 import app.lumen.editor.model.EditState
+import app.lumen.editor.ui.collage.CollageViewModel
 import app.lumen.editor.ui.common.photoImportError
 import app.lumen.editor.ui.common.rememberPhotoPicker
 import app.lumen.editor.ui.editor.toolIcon
 import app.lumen.editor.ui.i18n.Strings
+import app.lumen.editor.ui.slideshow.SlideshowViewModel
 import app.lumen.editor.ui.theme.Brand
 import app.lumen.editor.ui.theme.LumenLogo
+import app.lumen.editor.ui.theme.brandButtonColors
+import app.lumen.editor.ui.theme.brandGradient
+import java.text.SimpleDateFormat
+import java.util.Date
 import kotlinx.coroutines.launch
+
+/*
+ * Home, "photo first": the person's latest draft is the hero (a print on a lightbox), the other recent drafts sit
+ * under it as a contact sheet, tools are text chips grouped by intent, and the one primary action ("Open photo") is
+ * docked at the bottom within thumb reach. Deliberately not the big-entry-cards-plus-round-icon-grid home of Meitu and
+ * Xingtu.
+ */
 
 @Composable
 fun HomeScreen(
@@ -279,118 +306,105 @@ fun HomeScreen(
         }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState()),
-    ) {
-        TopBar(onOpenSettings)
-        // Keeps the bar's height so the layout does not jump while a photo is copied in.
-        Box(Modifier.fillMaxWidth().height(2.dp)) {
-            if (importing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-
-        // Equal-weight cards in one row; IntrinsicSize.Min gives them the height of the tallest (wrapped) text.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp).height(IntrinsicSize.Min),
-        ) {
-            HOME_HEROES.forEachIndexed { i, hero ->
-                HeroCard(hero, i, enabled = !importing, modifier = Modifier.weight(1f).fillMaxHeight()) { run(hero.action) }
-            }
-        }
-
-        SectionTitle(stringResource(R.string.home_tools), Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp))
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            items(HOME_TOOL_ROW, key = { it.id }) { entry ->
-                ToolButton(entry, enabled = !importing) { run(entry.action) }
-            }
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 20.dp),
-        ) {
-            SectionTitle(stringResource(R.string.home_recent_title), Modifier.weight(1f))
-            val seeAllDesc = stringResource(R.string.home_see_all_desc)
-            // Always shown: the Drafts screen also holds the storage line and "free up space".
-            TextButton(onClick = onOpenDrafts, modifier = Modifier.semantics { contentDescription = seeAllDesc }) {
-                Text(stringResource(R.string.home_see_all))
-            }
-        }
-        val recent = drafts
-        if (recent == null) {
-            // Still loading: keep the row's height so the page does not jump.
-            Spacer(Modifier.height(104.dp))
-        } else if (recent.isEmpty()) {
-            Text(
-                stringResource(R.string.home_no_recent),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        } else {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(recent, key = { it.id }) { d ->
-                    androidx.compose.foundation.layout.Box {
-                        DraftThumb(store, d, modifier = Modifier.size(104.dp), onLongClick = { menuFor = d.id }) {
-                            if (d.kind == DraftKind.Edit) onOpenEditor(d.id, null) else onOpenCollage(d.id)
-                        }
-                        androidx.compose.material3.DropdownMenu(expanded = menuFor == d.id, onDismissRequest = { menuFor = null }) {
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.home_duplicate)) },
-                                onClick = {
-                                    menuFor = null
-                                    scope.launch {
-                                        if (store.duplicate(d.id) == null) {
-                                            Toast.makeText(context, Strings.t(R.string.home_duplicate_failed), Toast.LENGTH_SHORT).show()
-                                        }
-                                        drafts = recentDrafts(store.list())
-                                    }
-                                },
-                            )
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { Text(stringResource(R.string.home_delete), color = MaterialTheme.colorScheme.error) },
-                                onClick = { menuFor = null; pendingDelete = d.id },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        if (damaged.isNotEmpty()) {
-            DamagedWarning(
-                damaged.size,
-                onDelete = {
+    val openDraft: (Draft) -> Unit = { d -> if (d.kind == DraftKind.Edit) onOpenEditor(d.id, null) else onOpenCollage(d.id) }
+    // Long-press menu on a draft (Duplicate / Delete), anchored to the draft it belongs to.
+    val draftMenu: @Composable (Draft) -> Unit = { d ->
+        DropdownMenu(expanded = menuFor == d.id, onDismissRequest = { menuFor = null }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.home_duplicate)) },
+                onClick = {
+                    menuFor = null
                     scope.launch {
-                        store.deleteDamaged()
-                        damaged = store.damaged()
-                        store.cleanOrphanSources()
-                    }
-                },
-                modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp),
-            )
-        }
-        pendingDelete?.let { id ->
-            DeleteDraftsDialog(
-                1,
-                onConfirm = {
-                    pendingDelete = null
-                    scope.launch {
-                        store.deleteAll(listOf(id))
+                        if (store.duplicate(d.id) == null) {
+                            Toast.makeText(context, Strings.t(R.string.home_duplicate_failed), Toast.LENGTH_SHORT).show()
+                        }
                         drafts = recentDrafts(store.list())
                     }
                 },
-                onDismiss = { pendingDelete = null },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.home_delete), color = MaterialTheme.colorScheme.error) },
+                onClick = { menuFor = null; pendingDelete = d.id },
             )
         }
-        Spacer(Modifier.height(16.dp))
+    }
+
+    val recent = drafts
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                // Room for the docked "Open photo" button, so the last group scrolls clear of it.
+                .padding(bottom = OPEN_BAR_CLEARANCE),
+        ) {
+            TopBar(onOpenSettings)
+            // Keeps the bar's height so the layout does not jump while a photo is copied in.
+            Box(Modifier.fillMaxWidth().height(2.dp)) {
+                if (importing) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+
+            val heroModifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)
+            when {
+                // Still loading: keep the card's height so the page does not jump.
+                recent == null -> Spacer(heroModifier.height(HERO_HEIGHT))
+                recent.isEmpty() -> StartCard(enabled = !importing, modifier = heroModifier) { run(HOME_OPEN_PHOTO) }
+                else -> Box(heroModifier) {
+                    val latest = recent.first()
+                    ContinueCard(store, latest, onLongClick = { menuFor = latest.id }) { openDraft(latest) }
+                    draftMenu(latest)
+                }
+            }
+
+            if (!recent.isNullOrEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp)) {
+                    SectionTitle(stringResource(R.string.home_recent_title), Modifier.weight(1f))
+                    val seeAllDesc = stringResource(R.string.home_see_all_desc)
+                    // Always shown: the Drafts screen also holds the storage line and "free up space".
+                    TextButton(onClick = onOpenDrafts, modifier = Modifier.semantics { contentDescription = seeAllDesc }) {
+                        Text(stringResource(R.string.home_see_all))
+                    }
+                }
+                ContactSheet(recent.drop(1).take(CONTACT_SHEET_SIZE), Modifier.padding(horizontal = 16.dp)) { d ->
+                    DraftThumb(store, d, modifier = Modifier.fillMaxWidth().aspectRatio(1f), onLongClick = { menuFor = d.id }) { openDraft(d) }
+                    draftMenu(d)
+                }
+            }
+            if (damaged.isNotEmpty()) {
+                DamagedWarning(
+                    damaged.size,
+                    onDelete = {
+                        scope.launch {
+                            store.deleteDamaged()
+                            damaged = store.damaged()
+                            store.cleanOrphanSources()
+                        }
+                    },
+                    modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 4.dp),
+                )
+            }
+
+            HOME_GROUPS.forEach { group ->
+                GroupTitle(stringResource(group.titleRes), Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 2.dp))
+                ToolChips(group.entries, enabled = !importing, modifier = Modifier.padding(horizontal = 16.dp)) { run(it.action) }
+            }
+
+            pendingDelete?.let { id ->
+                DeleteDraftsDialog(
+                    1,
+                    onConfirm = {
+                        pendingDelete = null
+                        scope.launch {
+                            store.deleteAll(listOf(id))
+                            drafts = recentDrafts(store.list())
+                        }
+                    },
+                    onDismiss = { pendingDelete = null },
+                )
+            }
+        }
+        OpenPhotoBar(enabled = !importing, modifier = Modifier.align(Alignment.BottomCenter)) { run(HOME_OPEN_PHOTO) }
     }
 }
 
@@ -398,8 +412,8 @@ fun HomeScreen(
 private fun TopBar(onOpenSettings: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 4.dp)) {
         LumenLogo(36.dp, Modifier.padding(end = 10.dp))
-        // Wordmark in the logo's blade gradient; it keeps its own width so the gradient spans just the word.
-        Text("Lumen", style = MaterialTheme.typography.headlineSmall.copy(brush = Brand.gradient, fontWeight = FontWeight.Bold))
+        // Wordmark in the brand gradient; it keeps its own width so the gradient spans just the word.
+        Text("Dart PhotoEditor", style = MaterialTheme.typography.headlineSmall.copy(brush = brandGradient(), fontWeight = FontWeight.Bold))
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onOpenSettings) {
             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.home_settings), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -417,72 +431,155 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Large card: each one takes a different theme tint (primary, secondary, tertiary). */
+/** Small spaced capitals above each tool group, like the labels on a contact sheet. */
 @Composable
-private fun HeroCard(entry: HomeEntry, index: Int, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun GroupTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(LocalConfiguration.current.locales[0]),
+        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.semantics { heading() },
+    )
+}
+
+/**
+ * The latest draft as the hero: the same picture blurred and darkened fills the card, the sharp thumbnail sits on it
+ * like a print on a lightbox. The thumbnail is 360 px, so it is never stretched across the full width.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ContinueCard(store: DraftStore, draft: Draft, onLongClick: () -> Unit, onClick: () -> Unit) {
+    val thumb = rememberDraftThumbnail(store, draft)
+    val timeFormat = SimpleDateFormat(stringResource(R.string.home_draft_time_pattern), LocalConfiguration.current.locales[0])
+    val time = timeFormat.format(Date(draft.updatedAt))
+    val kind = stringResource(if (draft.kind == DraftKind.Edit) R.string.home_draft_edit_desc else R.string.home_draft_collage_desc)
+    val description = stringResource(R.string.home_continue_desc, kind, time)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(HERO_HEIGHT)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Brand.ForestNight)
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+            }
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    ) {
+        thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().blur(28.dp)) }
+        // Darker towards the text so white type stays readable over any picture (at least 0.7 black under the text).
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Black.copy(alpha = 0.72f)))))
+        Row(Modifier.fillMaxSize().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.fillMaxHeight().aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.3f))) {
+                thumb?.let { Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            }
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                Text(
+                    stringResource(R.string.home_continue).uppercase(LocalConfiguration.current.locales[0]),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp),
+                    color = Color.White.copy(alpha = 0.85f),
+                )
+                Text(kind, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = Color.White, modifier = Modifier.padding(top = 2.dp))
+                Text(time, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 2.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .padding(top = 12.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Brand.Orange)
+                        .padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                ) {
+                    Text(stringResource(R.string.home_continue_action), style = MaterialTheme.typography.labelLarge, color = Brand.Forest)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Brand.Forest, modifier = Modifier.padding(start = 4.dp).size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+/** No drafts yet: the hero slot invites the first photo instead. */
+@Composable
+private fun StartCard(enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val (container, onContainer, accent) = when (index) {
-        0 -> Triple(scheme.primaryContainer, scheme.onPrimaryContainer, scheme.primary)
-        1 -> Triple(scheme.tertiaryContainer, scheme.onTertiaryContainer, scheme.tertiary)
-        else -> Triple(scheme.secondaryContainer, scheme.onSecondaryContainer, scheme.secondary)
-    }
-    val subtitle = when (entry.id) {
-        "edit" -> R.string.home_edit_photo_sub
-        "beauty" -> R.string.home_beauty_sub
-        else -> R.string.home_collage_sub
-    }
-    // Subtle diagonal fade from the tint towards the page surface.
-    val brush = Brush.linearGradient(listOf(container, lerp(container, scheme.surface, 0.45f)))
-    Column(
-        modifier
-            .heightIn(min = 128.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(brush)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(HERO_HEIGHT)
+            .clip(RoundedCornerShape(28.dp))
+            .background(scheme.surfaceContainerHigh)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(12.dp),
+            .padding(20.dp),
     ) {
-        Box(Modifier.size(40.dp).background(accent.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(heroIcon(entry.id), contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+        LumenLogo(72.dp)
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(stringResource(R.string.home_start_title), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = scheme.onSurface)
+            Text(stringResource(R.string.home_tagline), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }
-        Spacer(Modifier.weight(1f).heightIn(min = 12.dp))
-        Text(stringResource(entry.labelRes), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = onContainer)
-        Text(stringResource(subtitle), style = MaterialTheme.typography.bodySmall, color = onContainer)
     }
 }
 
-/** Round icon with its label underneath; the whole column (≥ 72 × 80 dp) is the touch target. */
+/** The recent drafts after the latest, three to a row, square like frames on a contact sheet. */
 @Composable
-private fun ToolButton(entry: HomeEntry, enabled: Boolean, onClick: () -> Unit) {
-    val label = stringResource(entry.labelRes)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .width(76.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = stringResource(R.string.home_open_tool, label), onClick = onClick)
-            .padding(vertical = 6.dp),
-    ) {
-        Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(entryIcon(entry.id), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+private fun ContactSheet(drafts: List<Draft>, modifier: Modifier = Modifier, cell: @Composable (Draft) -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        drafts.chunked(CONTACT_SHEET_COLUMNS).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { d -> Box(Modifier.weight(1f)) { cell(d) } }
+                repeat(CONTACT_SHEET_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
-        )
     }
 }
 
-private fun heroIcon(id: String): ImageVector = when (id) {
-    "edit" -> Icons.Outlined.AddPhotoAlternate
-    "beauty" -> Icons.Outlined.AutoAwesome
-    else -> Icons.Outlined.AutoAwesomeMosaic
+/** A group's tools as wrapping text chips (each keeps the 48 dp touch height Material gives chips). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ToolChips(entries: List<HomeEntry>, enabled: Boolean, modifier: Modifier = Modifier, onClick: (HomeEntry) -> Unit) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        entries.forEach { entry ->
+            AssistChip(
+                onClick = { onClick(entry) },
+                enabled = enabled,
+                label = { Text(stringResource(entry.labelRes)) },
+                leadingIcon = {
+                    Icon(entryIcon(entry.id), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(AssistChipDefaults.IconSize))
+                },
+                shape = RoundedCornerShape(50),
+            )
+        }
+    }
+}
+
+/** The one primary action, docked at the bottom; the page fades out under it instead of being cut off. */
+@Composable
+private fun OpenPhotoBar(enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val background = MaterialTheme.colorScheme.background
+    Box(
+        modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.94f), background)))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
+    ) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            colors = brandButtonColors(),
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+        ) {
+            Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.home_open_photo), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+        }
+    }
 }
 
 /** Screen entries get their own icons; editor tools share the editor's tool bar icons. */
 private fun entryIcon(id: String): ImageVector = when (id) {
+    "beauty" -> Icons.Outlined.AutoAwesome
+    "layout" -> Icons.Outlined.AutoAwesomeMosaic
     "camera" -> Icons.Outlined.PhotoCamera
     "montage" -> Icons.Outlined.Wallpaper
     "idphoto" -> Icons.Outlined.Badge
@@ -492,6 +589,16 @@ private fun entryIcon(id: String): ImageVector = when (id) {
     "slideshow" -> Icons.Outlined.Slideshow
     else -> toolIcon(id)
 }
+
+private val HERO_HEIGHT = 168.dp
+
+/** Docked bar height (56 dp button + 32 dp padding) plus a little air. */
+private val OPEN_BAR_CLEARANCE = 104.dp
+
+private const val CONTACT_SHEET_COLUMNS = 3
+
+/** Two rows under the hero; the rest are on the Drafts screen. */
+private const val CONTACT_SHEET_SIZE = 6
 
 /** Editor entry for Home "Ghép tách nền": the cutout tool, starting with "Thêm ảnh tách nền". */
 const val MONTAGE_TOOL = "Montage"

@@ -22,6 +22,7 @@ import app.lumen.editor.R
 import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import app.lumen.editor.ui.theme.brandButtonColors
 
 /** "Nét mặt AI" (09 siêu nét khuôn mặt): restore every face with GFPGAN, then blend it with the strength slider. */
 @Composable
@@ -39,7 +40,7 @@ fun FaceRestorePanel(state: EditState, vm: EditorViewModel) {
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(enabled = !busy, onClick = vm::restoreFaces) { Text(stringResource(R.string.fr_apply)) }
+            Button(colors = brandButtonColors(), enabled = !busy, onClick = vm::restoreFaces) { Text(stringResource(R.string.fr_apply)) }
             OutlinedButton(enabled = restored && !busy, onClick = { vm.applyStep { it.copy(restore = it.restore.copy(patches = emptyList())) } }) {
                 Text(stringResource(R.string.fr_clear))
             }

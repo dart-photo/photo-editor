@@ -2,7 +2,7 @@
 <resources>
     <string name="cam_home">Máy ảnh</string>
     <string name="cam_permission_title">Cần quyền máy ảnh</string>
-    <string name="cam_permission_body">Lumen dùng máy ảnh để chụp với bộ lọc và làm đẹp ngay trên máy. Ảnh không được gửi đi đâu.</string>
+    <string name="cam_permission_body">Dart PhotoEditor dùng máy ảnh để chụp với bộ lọc và làm đẹp ngay trên máy. Ảnh không được gửi đi đâu.</string>
     <string name="cam_allow">Cho phép</string>
     <string name="cam_settings">Mở Cài đặt ứng dụng</string>
     <string name="cam_close">Đóng</string>

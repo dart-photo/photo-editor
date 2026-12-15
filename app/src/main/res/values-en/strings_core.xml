@@ -110,7 +110,7 @@
     <string name="core_lut_save_failed">could not save the file</string>
     <string name="core_preset_too_big">file is too large</string>
     <string name="core_preset_empty">file is empty</string>
-    <string name="core_preset_not_preset">not a Lumen preset file</string>
+    <string name="core_preset_not_preset">not a Dart PhotoEditor preset file</string>
     <string name="core_preset_version">unsupported version</string>
     <string name="core_preset_invalid">invalid file</string>
     <string name="core_err_unknown">unknown error</string>
@@ -167,7 +167,7 @@
     <string name="core_tool_hair">Hair</string>
     <string name="core_tool_body">Body</string>
     <string name="core_size_original">Original</string>
-    <string name="core_saved">Saved to Photos › Lumen (%1$d×%2$d)</string>
+    <string name="core_saved">Saved to Photos › Dart PhotoEditor (%1$d×%2$d)</string>
     <string name="core_save_failed">Save failed: %1$s</string>
     <string name="core_copy_edits">Copy edits</string>
     <string name="core_paste_edits">Paste edits</string>

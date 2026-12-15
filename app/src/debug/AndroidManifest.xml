@@ -4,7 +4,7 @@
     <!-- Debug only: trusts user CAs (res/xml/network_security_config.xml in this source set) and is labelled apart
          from the release build it can sit next to. -->
     <application
-        android:label="Lumen debug"
+        android:label="Dart Photo debug"
         android:networkSecurityConfig="@xml/network_security_config"
         tools:replace="android:label" />
 </manifest>

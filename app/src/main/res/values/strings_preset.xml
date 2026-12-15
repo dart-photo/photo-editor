@@ -33,7 +33,7 @@
     <string name="preset_add_title">Thêm preset?</string>
     <string name="preset_add_message">Thêm preset “%1$s” vào mục Của tôi? Mở công cụ Preset trong màn sửa ảnh để dùng.</string>
     <string name="preset_add_confirm">Thêm</string>
-    <string name="preset_not_preset">File này không phải preset của Lumen</string>
+    <string name="preset_not_preset">File này không phải preset của Dart PhotoEditor</string>
     <string name="preset_group_preset">Preset</string>
     <string name="preset_group_portrait">Chân dung</string>
     <string name="preset_group_adjust">Chỉnh</string>

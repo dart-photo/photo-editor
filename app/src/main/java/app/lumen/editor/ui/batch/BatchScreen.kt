@@ -50,6 +50,7 @@ import app.lumen.editor.data.EditClipboard
 import app.lumen.editor.data.ExportOptions
 import app.lumen.editor.data.ImageIO
 import app.lumen.editor.engine.PreviewView
+import app.lumen.editor.ui.theme.brandButtonColors
 
 private const val THUMB_SIDE = 256
 
@@ -149,6 +150,7 @@ fun BatchScreen(vm: BatchViewModel, onClose: () -> Unit) {
 
         val settings = remember { (context.applicationContext as LumenApp).settings.load() }
         Button(
+            colors = brandButtonColors(),
             enabled = vm.canStart,
             onClick = { vm.start(context, previewView, ExportOptions(settings.exportFormat, settings.exportQuality, settings.editorExportSize)) },
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),

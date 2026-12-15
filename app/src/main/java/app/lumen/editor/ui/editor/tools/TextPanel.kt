@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import app.lumen.editor.R
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.i18n.Strings
+import app.lumen.editor.ui.theme.brandButtonColors
 
 /**
  * "Chữ" (13 C3): remove every text line, extract text to the clipboard, or replace one line ([editing]: the overlay shows
@@ -57,7 +58,7 @@ fun TextPanel(vm: EditorViewModel, editing: Boolean, onEditing: (Boolean) -> Uni
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(onClick = vm::removeAllText, enabled = !busy) { Text(stringResource(R.string.tx_remove_all)) }
+            Button(colors = brandButtonColors(), onClick = vm::removeAllText, enabled = !busy) { Text(stringResource(R.string.tx_remove_all)) }
             OutlinedButton(onClick = vm::extractText, enabled = !busy) { Text(stringResource(R.string.tx_extract)) }
             FilterChip(
                 selected = editing,
@@ -90,7 +91,7 @@ fun TextPanel(vm: EditorViewModel, editing: Boolean, onEditing: (Boolean) -> Uni
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                Button(colors = brandButtonColors(), onClick = {
                     copyText(context, text)
                     vm.dismissExtractedText()
                 }) { Text(stringResource(R.string.tx_copy)) }
@@ -110,7 +111,7 @@ fun TextPanel(vm: EditorViewModel, editing: Boolean, onEditing: (Boolean) -> Uni
                     Text(stringResource(R.string.tx_latin_note), style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { Button(onClick = { vm.replaceTextLine(index, value) }) { Text(stringResource(R.string.tx_edit_apply)) } },
+            confirmButton = { Button(colors = brandButtonColors(), onClick = { vm.replaceTextLine(index, value) }) { Text(stringResource(R.string.tx_edit_apply)) } },
             dismissButton = { TextButton(onClick = vm::dismissTextEdit) { Text(stringResource(R.string.tx_cancel)) } },
         )
     }
@@ -119,6 +120,6 @@ fun TextPanel(vm: EditorViewModel, editing: Boolean, onEditing: (Boolean) -> Uni
 /** Puts [text] on the system clipboard (the platform service: no Compose clipboard API change to track). */
 private fun copyText(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-    cm.setPrimaryClip(ClipData.newPlainText("Lumen", text))
+    cm.setPrimaryClip(ClipData.newPlainText("Dart PhotoEditor", text))
     Toast.makeText(context, Strings.t(R.string.tx_copied), Toast.LENGTH_SHORT).show()
 }

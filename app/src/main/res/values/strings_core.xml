@@ -110,7 +110,7 @@
     <string name="core_lut_save_failed">không lưu được file</string>
     <string name="core_preset_too_big">file quá lớn</string>
     <string name="core_preset_empty">file rỗng</string>
-    <string name="core_preset_not_preset">không phải file công thức Lumen</string>
+    <string name="core_preset_not_preset">không phải file công thức Dart PhotoEditor</string>
     <string name="core_preset_version">phiên bản không được hỗ trợ</string>
     <string name="core_preset_invalid">file không hợp lệ</string>
     <string name="core_err_unknown">lỗi không rõ</string>
@@ -167,7 +167,7 @@
     <string name="core_tool_hair">Tóc</string>
     <string name="core_tool_body">Dáng người</string>
     <string name="core_size_original">Gốc</string>
-    <string name="core_saved">Đã lưu vào Ảnh › Lumen (%1$d×%2$d)</string>
+    <string name="core_saved">Đã lưu vào Ảnh › Dart PhotoEditor (%1$d×%2$d)</string>
     <string name="core_save_failed">Lưu thất bại: %1$s</string>
     <string name="core_copy_edits">Sao chép chỉnh sửa</string>
     <string name="core_paste_edits">Dán chỉnh sửa</string>

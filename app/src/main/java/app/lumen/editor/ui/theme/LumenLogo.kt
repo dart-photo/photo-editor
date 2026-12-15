@@ -13,8 +13,8 @@ import androidx.compose.ui.unit.Dp
 import app.lumen.editor.R
 
 /**
- * The app logo for the current theme: logo-light.png on the light theme, logo.png on the dark one (the launcher icon
- * cannot follow the in-app theme). Decorative: always shown next to the "Lumen" name, so no content description.
+ * The app logo for the current theme: the light tile of logoDartEditor.png on the light theme, the dark tile on the dark one (the launcher icon
+ * cannot follow the in-app theme). Decorative: always shown next to the "Dart PhotoEditor" name, so no content description.
  */
 @Composable
 fun LumenLogo(size: Dp, modifier: Modifier = Modifier) {

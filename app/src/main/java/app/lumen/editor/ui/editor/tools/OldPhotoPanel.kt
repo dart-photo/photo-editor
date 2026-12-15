@@ -23,6 +23,7 @@ import app.lumen.editor.R
 import app.lumen.editor.model.EditState
 import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
+import app.lumen.editor.ui.theme.brandButtonColors
 
 /** "Ảnh cũ": colourise a black-and-white photo (13 A5) with a strength slider, and one-tap dust / scratch removal (13 A6). */
 @Composable
@@ -39,7 +40,7 @@ fun OldPhotoPanel(state: EditState, vm: EditorViewModel) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(onClick = vm::colorizePhoto, enabled = !busy) { Text(stringResource(if (colored) R.string.op_recolorize else R.string.op_colorize)) }
+            Button(colors = brandButtonColors(), onClick = vm::colorizePhoto, enabled = !busy) { Text(stringResource(if (colored) R.string.op_recolorize else R.string.op_colorize)) }
             if (colored) OutlinedButton(onClick = vm::clearColorize, enabled = !busy) { Text(stringResource(R.string.op_uncolor)) }
             if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
         }

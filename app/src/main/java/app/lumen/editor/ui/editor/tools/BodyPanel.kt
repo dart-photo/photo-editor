@@ -30,6 +30,7 @@ import app.lumen.editor.ui.editor.EditorViewModel
 import app.lumen.editor.ui.editor.LabeledSlider
 import androidx.compose.ui.res.stringResource
 import app.lumen.editor.R
+import app.lumen.editor.ui.theme.brandButtonColors
 
 /** Body panel (04 §4.3): find the person, then shape sliders, long legs / taller (crop stretch band) and background protection. */
 @Composable
@@ -76,7 +77,7 @@ fun BodyPanel(
             Text(stringResource(R.string.bd_tattoo_hint), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
             LabeledSlider(stringResource(R.string.ta_brush_size), tattooBrush.width, 0.01f..0.2f, { onTattooBrush(tattooBrush.copy(width = it)) }, {}, reset = 0.04f)
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(enabled = tattooStrokes.isNotEmpty() && !vm.repairBusy, onClick = { if (vm.removeTattoo(tattooStrokes)) onTattooStrokes(emptyList()) }) {
+                Button(colors = brandButtonColors(), enabled = tattooStrokes.isNotEmpty() && !vm.repairBusy, onClick = { if (vm.removeTattoo(tattooStrokes)) onTattooStrokes(emptyList()) }) {
                     Text(stringResource(R.string.bd_tattoo_apply))
                 }
                 OutlinedButton(enabled = tattooStrokes.isNotEmpty(), onClick = { onTattooStrokes(emptyList()) }) { Text(stringResource(R.string.bd_tattoo_clear)) }
