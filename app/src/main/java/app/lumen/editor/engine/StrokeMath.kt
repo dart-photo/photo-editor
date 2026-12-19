@@ -9,12 +9,24 @@ import kotlin.math.min
 
 /** Pure stroke bookkeeping for the paint layer; free of Android types so it stays unit-testable. */
 object StrokeMath {
-    private const val MIN_WIDTH = 0.002f
+    private const val MIN_WIDTH = 0.0002f
     private const val MAX_WIDTH = 0.1f
     private const val DEFAULT_WIDTH = 0.01f
 
     // NaN falls back so a corrupt draft can never reach the renderer.
     private fun fix(v: Float, lo: Float, hi: Float, fallback: Float) = if (v.isNaN()) fallback else min(hi, max(lo, v))
+
+    /** Effective stroke width in image space so the brush keeps the same screen size when zoomed in. */
+    fun widthForZoom(width: Float, zoom: Float): Float {
+        val z = if (zoom.isFinite() && zoom > 1f) zoom else 1f
+        return fix(width / z, MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH)
+    }
+
+    /** Sampling step in image space so strokes stay smooth and continuous in screen pixels at any zoom. */
+    fun minDistForZoom(zoom: Float, baseMinDist: Float = 0.0015f): Float {
+        val z = if (zoom.isFinite() && zoom > 1f) zoom else 1f
+        return (baseMinDist / z).coerceAtLeast(0.0001f)
+    }
 
     fun clamp(s: Stroke): Stroke {
         val pts = ArrayList<Float>(s.points.size)
@@ -32,17 +44,26 @@ object StrokeMath {
         return s.copy(width = fix(s.width, MIN_WIDTH, MAX_WIDTH, DEFAULT_WIDTH), opacity = fix(s.opacity, 0f, 1f, 1f), points = pts)
     }
 
-    fun append(s: Stroke, x: Float, y: Float, minDist: Float = 0.002f): Stroke {
-        if (x.isNaN() || y.isNaN()) return s
+    /** Appends a clamped point into a mutable buffer if at least [minDist] from the last point (O(1) amortized). */
+    fun appendTo(points: MutableList<Float>, x: Float, y: Float, minDist: Float = 0.0015f): Boolean {
+        if (x.isNaN() || y.isNaN()) return false
         val nx = fix(x, 0f, 1f, 0f)
         val ny = fix(y, 0f, 1f, 0f)
-        val n = s.points.size
+        val n = points.size
         if (n >= 2) {
-            val dx = nx - s.points[n - 2]
-            val dy = ny - s.points[n - 1]
-            if (dx * dx + dy * dy < minDist * minDist) return s
+            val dx = nx - points[n - 2]
+            val dy = ny - points[n - 1]
+            if (dx * dx + dy * dy < minDist * minDist) return false
         }
-        return s.copy(points = s.points + listOf(nx, ny))
+        points.add(nx)
+        points.add(ny)
+        return true
+    }
+
+    fun append(s: Stroke, x: Float, y: Float, minDist: Float = 0.002f): Stroke {
+        val buf = s.points.toMutableList()
+        if (!appendTo(buf, x, y, minDist)) return s
+        return s.copy(points = buf)
     }
 
     fun simplify(s: Stroke, maxPoints: Int = 400): Stroke {

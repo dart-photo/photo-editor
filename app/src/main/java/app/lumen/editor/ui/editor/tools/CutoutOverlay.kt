@@ -101,36 +101,51 @@ fun CutoutOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush:
                         return@awaitEachGesture
                     }
                 }
-                val base = brushNow.copy(brush = cutoutStrokeBrush(brushNow.brush), points = emptyList())
-                var s = StrokeMath.append(base, nx(down.position.x), ny(down.position.y))
-                currentEvent.changes.firstOrNull { it.id == down.id }?.let { s = StrokeMath.append(s, nx(it.position.x), ny(it.position.y)) }
-                live = s
+                val zoom = BrushInput.currentZoom()
+                val minDist = BrushInput.minDist(zoom)
+                val base = BrushInput.zoomAdjusted(brushNow, zoom).copy(brush = cutoutStrokeBrush(brushNow.brush))
+                val pts = ArrayList<Float>(256)
+                StrokeMath.appendTo(pts, nx(down.position.x), ny(down.position.y), minDist)
+                var lastX = nx(down.position.x)
+                var lastY = ny(down.position.y)
+                currentEvent.changes.firstOrNull { it.id == down.id }?.let {
+                    BrushInput.appendChange(pts, it, ::nx, ::ny, minDist)
+                    lastX = nx(it.position.x)
+                    lastY = ny(it.position.y)
+                }
+                live = base.copy(points = pts.toList())
                 var cancelled = false
                 // The long-press wait may already have seen the finger lift (a tap = a dot).
                 if (currentEvent.changes.none { it.pressed }) {
-                    live = null
-                    val src = MosaicMask.toSource(StrokeMath.simplify(s), srcW, srcH, current.crop)
+                    BrushInput.appendEnd(pts, lastX, lastY)
+                    val src = MosaicMask.toSource(StrokeMath.simplify(base.copy(points = pts.toList()), maxPoints = 2000), srcW, srcH, current.crop)
                     if (src.points.isNotEmpty()) vm.applyStep { st -> st.copy(cutout = st.cutout.copy(strokes = st.cutout.strokes + src)) }
+                    live = null
                     return@awaitEachGesture
                 }
                 do {
                     val event = awaitPointerEvent()
-                    // A second finger means pinch/pan intent, not drawing.
-                    if (event.changes.size >= 2) { cancelled = true; break }
+                    if (BrushInput.isCancelled(event)) { cancelled = true; break }
+                    var changed = false
                     for (c in event.changes) {
-                        s = StrokeMath.append(s, nx(c.position.x), ny(c.position.y))
+                        if (c.id == down.id) {
+                            if (BrushInput.appendChange(pts, c, ::nx, ::ny, minDist)) changed = true
+                            lastX = nx(c.position.x)
+                            lastY = ny(c.position.y)
+                        }
                         c.consume()
                     }
-                    live = s
+                    if (changed) live = base.copy(points = pts.toList())
                 } while (event.changes.any { it.pressed })
-                live = null
-                if (!cancelled && s.points.isNotEmpty()) {
-                    val src = MosaicMask.toSource(StrokeMath.simplify(s), srcW, srcH, current.crop)
+                if (!cancelled && pts.isNotEmpty()) {
+                    BrushInput.appendEnd(pts, lastX, lastY)
+                    val src = MosaicMask.toSource(StrokeMath.simplify(base.copy(points = pts.toList()), maxPoints = 2000), srcW, srcH, current.crop)
                     if (src.points.isNotEmpty()) {
                         // A new strokes list is what tells the mask to be recomposed.
                         vm.applyStep { st -> st.copy(cutout = st.cutout.copy(strokes = st.cutout.strokes + src)) }
                     }
                 }
+                live = null
             }
         },
     ) {

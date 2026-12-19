@@ -52,4 +52,25 @@ class StrokeMathTest {
         var l = StrokeMath.addStroke(emptyList(), Stroke(points = listOf(0f, 0f, 1f, 1f))) { "p" }
         l = StrokeMath.undoLastStroke(l); assertTrue(l.isEmpty()); assertTrue(StrokeMath.undoLastStroke(l).isEmpty())
     }
+
+    @Test fun widthForZoomKeepsScreenSizeConstant() {
+        assertEquals(0.01f, StrokeMath.widthForZoom(0.01f, 1f), 1e-6f)
+        assertEquals(0.0025f, StrokeMath.widthForZoom(0.01f, 4f), 1e-6f)
+        // Minimum slider width (0.002) at 8x zoom stays finer than 0.002 instead of clamping back up.
+        assertEquals(0.00025f, StrokeMath.widthForZoom(0.002f, 8f), 1e-6f)
+        assertEquals(0.01f, StrokeMath.widthForZoom(0.01f, Float.NaN), 1e-6f)
+    }
+
+    @Test fun minDistForZoomTightensWhenZoomedIn() {
+        assertEquals(0.0015f, StrokeMath.minDistForZoom(1f), 1e-6f)
+        assertEquals(0.000375f, StrokeMath.minDistForZoom(4f), 1e-6f)
+    }
+
+    @Test fun appendToBuffersWithoutDuplicates() {
+        val pts = ArrayList<Float>()
+        assertTrue(StrokeMath.appendTo(pts, 0.2f, 0.3f, 0.002f))
+        assertTrue(!StrokeMath.appendTo(pts, 0.2005f, 0.3f, 0.002f))
+        assertTrue(StrokeMath.appendTo(pts, 0.25f, 0.3f, 0.002f))
+        assertEquals(4, pts.size)
+    }
 }

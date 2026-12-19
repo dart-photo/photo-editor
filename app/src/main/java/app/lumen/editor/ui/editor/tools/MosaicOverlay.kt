@@ -6,7 +6,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -33,9 +33,11 @@ fun MosaicOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush:
     val currentState by rememberUpdatedState(state)
     val currentBrush by rememberUpdatedState(brush)
     // Stroke being dragged, in OUTPUT space; converted to source uv only on release.
-    var live by remember { mutableStateOf<Stroke?>(null) }
+    var liveMeta by remember { androidx.compose.runtime.mutableStateOf<Stroke?>(null) }
+    val livePoints = remember { ArrayList<Float>(256) }
+    var liveTick by remember { mutableIntStateOf(0) }
     // Cover rectangle being dragged: x0, y0, x1, y1 in OUTPUT space.
-    var liveRect by remember { mutableStateOf<FloatArray?>(null) }
+    var liveRect by remember { androidx.compose.runtime.mutableStateOf<FloatArray?>(null) }
 
     fun box(w: Float, h: Float) = previewBox(w, h, preview.width, preview.height, currentState.crop, fullCanvas = false)
 
@@ -70,29 +72,42 @@ fun MosaicOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush:
                 }
                 return@awaitEachGesture
             }
-            val base = currentBrush.copy(brush = if (currentBrush.brush == "eraser") "eraser" else "solid", points = emptyList())
-            var s = StrokeMath.append(base, nx(down.position.x), ny(down.position.y))
-            live = s
+            val zoom = BrushInput.currentZoom()
+            val minDist = BrushInput.minDist(zoom)
+            val base = BrushInput.zoomAdjusted(currentBrush, zoom).copy(brush = if (currentBrush.brush == "eraser") "eraser" else "solid")
+            livePoints.clear()
+            StrokeMath.appendTo(livePoints, nx(down.position.x), ny(down.position.y), minDist)
+            liveMeta = base
+            liveTick++
             var cancelled = false
+            var lastX = nx(down.position.x)
+            var lastY = ny(down.position.y)
             do {
                 val event = awaitPointerEvent()
-                // A second finger means pinch/pan intent, not drawing.
-                if (event.changes.size >= 2) { cancelled = true; break }
+                if (BrushInput.isCancelled(event)) { cancelled = true; break }
+                var changed = false
                 for (c in event.changes) {
-                    s = StrokeMath.append(s, nx(c.position.x), ny(c.position.y))
+                    if (c.id == down.id) {
+                        if (BrushInput.appendChange(livePoints, c, ::nx, ::ny, minDist)) changed = true
+                        lastX = nx(c.position.x)
+                        lastY = ny(c.position.y)
+                    }
                     c.consume()
                 }
-                live = s
+                if (changed) liveTick++
             } while (event.changes.any { it.pressed })
-            live = null
-            if (!cancelled && s.points.isNotEmpty()) {
-                val done = StrokeMath.simplify(s)
+            if (!cancelled && livePoints.isNotEmpty()) {
+                BrushInput.appendEnd(livePoints, lastX, lastY)
+                val done = StrokeMath.simplify(base.copy(points = livePoints.toList()), maxPoints = 2000)
                 val st = currentState
                 val src = MosaicMask.toSource(done, preview.width, preview.height, st.crop)
                 if (src.points.isNotEmpty()) {
                     vm.applyStep { it.copy(mosaic = it.mosaic.copy(strokes = it.mosaic.strokes + src)) }
                 }
             }
+            liveMeta = null
+            livePoints.clear()
+            liveTick++
         }
     }
 
@@ -104,7 +119,10 @@ fun MosaicOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush:
             drawRect(Color.White.copy(alpha = 0.45f), tl, sz)
             drawRect(Color.White, tl, sz, style = DrawStroke(2f))
         }
-        val l = live ?: return@Canvas
+        if (liveTick < 0) return@Canvas
+        val meta = liveMeta ?: return@Canvas
+        if (livePoints.size < 2) return@Canvas
+        val l = meta.copy(points = livePoints)
         // The real effect only appears after release, so show a translucent footprint while dragging.
         val shown = if (l.brush == "eraser") l.copy(brush = "solid", color = 0xFFFFFFFF, opacity = 0.35f) else l.copy(brush = "solid", color = 0xFFFFFFFF, opacity = 0.6f)
         drawIntoCanvas { c ->

@@ -87,28 +87,38 @@ fun BokehOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: 
                         return@awaitEachGesture
                     }
 
-                    val base = b.copy(brush = if (b.brush == "eraser") "eraser" else "solid", points = emptyList())
-                    var s = StrokeMath.append(base, nx(down.position.x), ny(down.position.y))
-                    live = s
+                    val zoom = BrushInput.currentZoom()
+                    val minDist = BrushInput.minDist(zoom)
+                    val base = BrushInput.zoomAdjusted(b, zoom).copy(brush = if (b.brush == "eraser") "eraser" else "solid")
+                    val pts = ArrayList<Float>(256)
+                    StrokeMath.appendTo(pts, nx(down.position.x), ny(down.position.y), minDist)
+                    live = base.copy(points = pts.toList())
                     var cancelled = false
+                    var lastX = nx(down.position.x)
+                    var lastY = ny(down.position.y)
                     do {
                         val event = awaitPointerEvent()
-                        // A second finger means pinch/pan intent, not drawing.
-                        if (event.changes.size >= 2) { cancelled = true; break }
+                        if (BrushInput.isCancelled(event)) { cancelled = true; break }
+                        var changed = false
                         for (c in event.changes) {
-                            s = StrokeMath.append(s, nx(c.position.x), ny(c.position.y))
+                            if (c.id == down.id) {
+                                if (BrushInput.appendChange(pts, c, ::nx, ::ny, minDist)) changed = true
+                                lastX = nx(c.position.x)
+                                lastY = ny(c.position.y)
+                            }
                             c.consume()
                         }
-                        live = s
+                        if (changed) live = base.copy(points = pts.toList())
                     } while (event.changes.any { it.pressed })
-                    live = null
-                    if (!cancelled && s.points.isNotEmpty()) {
-                        val src = MosaicMask.toSource(StrokeMath.simplify(s), srcW, srcH, current.crop)
+                    if (!cancelled && pts.isNotEmpty()) {
+                        BrushInput.appendEnd(pts, lastX, lastY)
+                        val src = MosaicMask.toSource(StrokeMath.simplify(base.copy(points = pts.toList()), maxPoints = 2000), srcW, srcH, current.crop)
                         if (src.points.isNotEmpty()) {
                             // A new strokes list is what tells the field to be recomposed.
                             vm.applyStep { st -> st.copy(bokeh = st.bokeh.copy(strokes = st.bokeh.strokes + src)) }
                         }
                     }
+                    live = null
                 }
             },
     ) {

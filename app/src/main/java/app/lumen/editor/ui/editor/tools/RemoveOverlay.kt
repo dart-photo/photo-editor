@@ -104,29 +104,43 @@ fun RemoveOverlay(
                         return@awaitEachGesture
                     }
                     if (vm.removalBusy) return@awaitEachGesture
-                    val base = brushNow.copy(brush = "solid", points = emptyList())
-                    var s = StrokeMath.append(base, nx(down.position.x), ny(down.position.y))
+                    val zoom = BrushInput.currentZoom()
+                    val minDist = BrushInput.minDist(zoom)
+                    val base = BrushInput.zoomAdjusted(brushNow, zoom).copy(brush = "solid")
+                    val pts = ArrayList<Float>(256)
+                    StrokeMath.appendTo(pts, nx(down.position.x), ny(down.position.y), minDist)
                     val now = currentEvent.changes.firstOrNull { it.id == down.id }
-                    if (now != null) s = StrokeMath.append(s, nx(now.position.x), ny(now.position.y))
-                    live = s
+                    var lastX = nx(down.position.x)
+                    var lastY = ny(down.position.y)
+                    if (now != null) {
+                        BrushInput.appendChange(pts, now, ::nx, ::ny, minDist)
+                        lastX = nx(now.position.x)
+                        lastY = ny(now.position.y)
+                    }
+                    live = base.copy(points = pts.toList())
                     var cancelled = false
                     var pressed = now?.pressed == true
                     while (pressed) {
                         val event = awaitPointerEvent()
-                        // A second finger means pinch/pan intent, not drawing.
-                        if (event.changes.size >= 2) { cancelled = true; break }
+                        if (BrushInput.isCancelled(event)) { cancelled = true; break }
+                        var changed = false
                         for (c in event.changes) {
-                            s = StrokeMath.append(s, nx(c.position.x), ny(c.position.y))
+                            if (c.id == down.id) {
+                                if (BrushInput.appendChange(pts, c, ::nx, ::ny, minDist)) changed = true
+                                lastX = nx(c.position.x)
+                                lastY = ny(c.position.y)
+                            }
                             c.consume()
                         }
-                        live = s
+                        if (changed) live = base.copy(points = pts.toList())
                         pressed = event.changes.any { it.pressed }
                     }
-                    live = null
-                    if (!cancelled && s.points.isNotEmpty()) {
-                        val src = MosaicMask.toSource(StrokeMath.simplify(s), srcW, srcH, current.crop)
+                    if (!cancelled && pts.isNotEmpty()) {
+                        BrushInput.appendEnd(pts, lastX, lastY)
+                        val src = MosaicMask.toSource(StrokeMath.simplify(base.copy(points = pts.toList()), maxPoints = 2000), srcW, srcH, current.crop)
                         if (src.points.isNotEmpty()) onStrokes(strokesNow + src)
                     }
+                    live = null
                 }
             },
     ) {
