@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Phiên bản 0.6.2" src="https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-0.6.2-FF9900">
+  <img alt="Phiên bản 0.6.3" src="https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-0.6.3-FF9900">
   <img alt="Android 10 trở lên" src="https://img.shields.io/badge/Android-10%2B-3E5522">
   <img alt="Kotlin và Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-00CC99">
 </p>
