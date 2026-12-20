@@ -1,102 +1,115 @@
 <p align="center">
-  <img src="app/src/main/res/drawable-nodpi/lumen_logo_dark.png" width="96" alt="">
+  <img src="app/src/main/res/drawable-nodpi/lumen_logo_dark.png" width="96" alt="Dart PhotoEditor logo">
 </p>
 
 <h1 align="center">Dart PhotoEditor</h1>
 
 <p align="center">
-  App chỉnh ảnh, làm đẹp chân dung và ghép ảnh cho Android.<br>
-  Mọi xử lý, kể cả AI, chạy ngay trên máy. Không quảng cáo, không thu thập dữ liệu.
+  <strong>Trình chỉnh ảnh, làm đẹp chân dung, ghép ảnh và máy ảnh bố cục thông minh cho Android.</strong><br>
+  Xử lý 100% ngay trên máy (kể cả AI) · Không quảng cáo · Không thu thập dữ liệu.
 </p>
 
 <p align="center">
-  <img alt="Phiên bản 0.6.3" src="https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-0.6.3-FF9900">
-  <img alt="Android 10 trở lên" src="https://img.shields.io/badge/Android-10%2B-3E5522">
-  <img alt="Kotlin và Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-00CC99">
+  <img alt="Version 0.6.4" src="https://img.shields.io/badge/phi%C3%AAn%20b%E1%BA%A3n-0.6.4-FF9900">
+  <img alt="Android 10+" src="https://img.shields.io/badge/Android-10%2B-3E5522">
+  <img alt="Kotlin & Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-00CC99">
+  <img alt="On-Device AI" src="https://img.shields.io/badge/AI-100%25%20On--Device-2979FF">
+  <a href="PRIVACY.md"><img alt="Privacy First" src="https://img.shields.io/badge/Privacy-No%20Tracking-4CD964"></a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home-light.jpg" width="240" alt="Trang chủ, giao diện sáng">
-  <img src="docs/screenshots/home-dark.jpg" width="240" alt="Trang chủ, giao diện tối">
-  <img src="docs/screenshots/editor.jpg" width="240" alt="Màn sửa ảnh, công cụ Chỉnh">
+  <img src="docs/screenshots/home-light.jpg" width="230" alt="Trang chủ — giao diện sáng">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/home-dark.jpg" width="230" alt="Trang chủ — giao diện tối">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/editor.jpg" width="230" alt="Màn chỉnh sửa ảnh">
 </p>
 
-## Tính năng chính
+---
 
-- **Chỉnh ảnh:** cắt, 21 thanh chỉnh màu và ánh sáng, đường cong, HSL, chỉnh cục bộ, bộ lọc LUT (nhập được `.cube`), preset tự động, thay bầu trời.
-- **Chân dung:** làm đẹp từng khuôn mặt, trang điểm, đổi màu và kiểu tóc, chỉnh dáng người, phục hồi mặt mờ bằng AI.
-- **Tách và xoá:** tách nền, xoá phông kiểu DSLR, xoá vật thể và người qua đường, xoá chữ và watermark.
-- **Sáng tạo:** chữ và sticker với 22 font tiếng Việt, ghép 2–9 ảnh, meme, poster, ghép ảnh chụp màn hình, trình chiếu video / GIF khớp nhịp nhạc.
-- **Máy ảnh:** làm đẹp, preset, bộ lọc, sticker bám mặt và gợi ý dáng chạy trực tiếp.
-- **Tiện ích:** ảnh thẻ đúng quy cách nhiều nước, sửa hàng loạt, siêu nét ×2 / ×4 khi lưu.
-- **Không mất công:** mọi chỉnh sửa tự lưu thành nháp và chỉnh lại được; có undo / redo, chép chỉnh sửa sang ảnh khác.
+## Tính năng nổi bật
 
-Danh sách đầy đủ: [docs/FEATURES.md](docs/FEATURES.md).
+- **Máy ảnh bố cục thông minh (kiểu Master AI & Smart Framing):**
+  - Tự nhận diện cảnh (**Chân dung / Phong cảnh / Chủ thể**) kèm **mask hướng dẫn trực quan** (silhouette cắt lỗ cho chân dung, phân vùng trời/đất cho phong cảnh, khung gợi ý mục tiêu kiểu Grid-Anchor cho chủ thể).
+  - **2 vòng tròn căn chỉnh khớp nhau** + **thước cân bằng đường chân trời** (cảm biến nghiêng + rung haptic khi phẳng).
+  - **Gợi ý filter một chạm** theo cảnh (*Chân dung đẹp, Trời xanh, Hoàng hôn, Cây xanh, Đồ ăn, Cảnh đêm*).
+  - Làm đẹp, preset, bộ lọc, sticker bám mặt và chụp 4 ô (booth) trực tiếp.
+- **Chỉnh ảnh & vẽ mượt chính xác:**
+  - Cắt, xoay, 21 thanh chỉnh màu & ánh sáng, đường cong (Curves), HSL, chỉnh cục bộ, bộ lọc LUT (nhập được `.cube`), preset tự động, thay bầu trời.
+  - **Cọ vẽ & tô mask mượt liên tục**: lấy mẫu `historical`, buffer O(1), giữ nguyên kích thước cọ trên màn hình khi zoom 1×–8× để vẽ chi tiết chính xác.
+- **Chân dung & AI on-device:** làm đẹp từng khuôn mặt, trang điểm, đổi màu/kiểu tóc, chỉnh dáng người, phục hồi mặt mờ bằng AI, tô màu ảnh đen trắng.
+- **Tách & xoá thông minh:** tách nền, xoá phông kiểu DSLR, xoá vật thể / người qua đường, xoá chữ và watermark.
+- **Sáng tạo & Tiện ích:** chữ & sticker (font tiếng Việt), ghép 2–9 ảnh, meme, poster, ghép ảnh chụp màn hình, trình chiếu video MP4 / GIF khớp nhịp nhạc, ảnh thẻ chuẩn nhiều nước, sửa hàng loạt, siêu nét ×2 / ×4 khi lưu.
+- **Không mất công:** tự động lưu bản nháp, chỉnh lại không phá ảnh gốc, undo/redo, sao chép chỉnh sửa.
 
-## Cài đặt
+Danh sách đầy đủ tính năng: [docs/FEATURES.md](docs/FEATURES.md).
 
-Tải `app-release.apk` ở trang [Releases](https://github.com/thanhngochoang/photo-editor/releases) rồi cài trên máy Android 10 trở lên, chip 64-bit (`arm64-v8a`). Dưới icon, app hiện tên **Dart Photo**.
+## Tải xuống & Cài đặt
 
-## Quyền riêng tư
+Tải bản build mới nhất tại trang [Releases](https://github.com/dart-photo/photo-editor/releases):
+- **`DartPhoto-<version>.apk`** — cài trực tiếp trên Android 10 trở lên (`arm64-v8a`). Tên hiển thị dưới icon là **Dart Photo**.
+- **`DartPhoto-<version>.aab`** — gói Android App Bundle sẵn sàng tải lên **Google Play Console**.
 
-- Ảnh vào qua app Thư viện hoặc Photo Picker của hệ thống, ra qua MediaStore; không gửi đi đâu.
-- `INTERNET` chỉ dùng để tải gói model AI khi bạn cần, từ link cố định, và chỉ cài khi SHA-256 khớp.
-- `CAMERA` chỉ xin khi bạn mở màn Máy ảnh; khung hình xử lý ngay trên máy.
+## Quyền riêng tư & Bảo mật
+
+Xem toàn văn tại [PRIVACY.md](PRIVACY.md).
+
+- Ảnh vào qua Photo Picker / Thư viện hệ thống, lưu qua `MediaStore` — không rời khỏi thiết bị.
+- Đã gỡ bỏ hoàn toàn telemetry của ONNX Runtime và Google Datatransport trong `AndroidManifest.xml`.
+- `INTERNET` chỉ dùng để tải các gói model AI/sticker theo yêu cầu từ URL cố định và kiểm tra **SHA-256** trước khi cài.
+- `CAMERA` chỉ xin khi bạn mở màn Máy ảnh.
 
 ## Build từ mã nguồn
 
-Cần Android Studio (AGP 9.5), JDK 17 trở lên và Android SDK Platform 37.
+Yêu cầu: **Android Studio** (AGP 9.5), **JDK 17+**, **Android SDK Platform 37**.
 
 ```bash
-./gradlew assembleDebug        # bản debug, cài song song với bản release
-./gradlew testDebugUnitTest    # unit test
-./gradlew assembleRelease      # bản release
+./gradlew assembleDebug        # Bản debug (cài song song với release)
+./gradlew testDebugUnitTest    # Chạy unit test
+./gradlew assembleRelease      # Build APK release (R8 minify + shrink)
+./gradlew bundleRelease        # Build AAB release cho Google Play
 ```
 
-Cách ký bản release, phát hành, cấu trúc mã và cách kiểm thử: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Xem chi tiết cách ký key release, CI/CD và cấu trúc mã nguồn tại [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-## Công nghệ
+## Kiến trúc & Công nghệ
 
-Kotlin, Jetpack Compose (Material 3), engine chỉnh ảnh viết bằng OpenGL ES 3.0, ONNX Runtime và MediaPipe cho AI, CameraX, MediaCodec cho video.
+- **UI:** Kotlin, Jetpack Compose (Material 3), CameraX
+- **Graphics:** Engine chỉnh ảnh OpenGL ES 3.0 tự viết, MediaCodec cho video/GIF
+- **On-Device AI:** ONNX Runtime (`arm64-v8a`), MediaPipe Tasks Vision
 
-## Model AI
+## Danh sách Model AI
 
-Model nhỏ có sẵn trong app. Model lớn tự tải khi bạn dùng tính năng lần đầu (hoặc bấm Tải về trong Cài đặt), sau đó chạy hoàn toàn trên máy. Mỗi gói xoá được để dọn bộ nhớ.
+Các model nhỏ được đóng gói sẵn trong APK. Model lớn chỉ tải khi bạn dùng tính năng lần đầu (hoặc từ **Cài đặt → Model AI**) và có thể xoá bất kỳ lúc nào.
 
 <details>
-<summary>Danh sách 14 model</summary>
+<summary>Xem đầy đủ 14 model AI</summary>
 
-
-| Model | Dùng cho | Cỡ | Giấy phép | Cách có |
+| Model | Tính năng | Cỡ | Giấy phép | Cách có |
 |---|---|---|---|---|
-| U²-Netp | tách chủ thể | 4,6 MB | Apache-2.0 | có sẵn |
-| MediaPipe Face Landmarker | khuôn mặt, trang điểm | 3,6 MB | Apache-2.0 | có sẵn |
-| Real-ESRGAN General x4v3 | siêu nét khi lưu | 5 MB | BSD-3-Clause | có sẵn |
-| DeepLab v3 MobileNetV2 ADE20K (int8) | tìm bầu trời | 2,5 MB | Apache-2.0 | có sẵn |
-| MODNet | tách nền chân dung | 25 MB | Apache-2.0 | tải khi cần |
-| Depth Anything V2 Small | xoá phông DSLR | 47 MB | Apache-2.0 | tải khi cần |
-| MediaPipe Multiclass Selfie | tóc | 16 MB | Apache-2.0 | tải khi cần |
-| MediaPipe Pose Landmarker full | dáng người | 9 MB | Apache-2.0 | tải khi cần |
-| MobileSAM (int8) | chạm chọn | 13 MB | Apache-2.0 | tải khi cần |
-| MI-GAN | xoá vật thể | 27 MB | MIT | tải khi cần |
-| GFPGAN v1.4 (int8) | nét mặt AI | 82 MB | Apache-2.0 + phần phi thương mại | tải khi cần |
-| PP-OCRv5 mobile det | tìm chữ (xoá / trích / sửa chữ) | 4,6 MB | Apache-2.0 | tải khi cần |
-| latin PP-OCRv5 mobile rec | đọc chữ Latin (trích / sửa chữ) | 7,7 MB | Apache-2.0 | tải khi cần |
-| DDColor tiny (int8) | tô màu ảnh đen trắng | 66 MB | Apache-2.0 | tải khi cần |
+| U²-Netp | Tách chủ thể | 4,6 MB | Apache-2.0 | Có sẵn |
+| MediaPipe Face Landmarker | Khuôn mặt, trang điểm, bố cục chân dung | 3,6 MB | Apache-2.0 | Có sẵn |
+| Real-ESRGAN General x4v3 | Siêu nét ×2 / ×4 khi lưu | 5 MB | BSD-3-Clause | Có sẵn |
+| DeepLab v3 MobileNetV2 ADE20K (int8) | Nhận diện bầu trời | 2,5 MB | Apache-2.0 | Có sẵn |
+| MODNet | Tách nền chân dung | 25 MB | Apache-2.0 | Tải khi cần |
+| Depth Anything V2 Small | Xoá phông DSLR | 47 MB | Apache-2.0 | Tải khi cần |
+| MediaPipe Multiclass Selfie | Tách tóc | 16 MB | Apache-2.0 | Tải khi cần |
+| MediaPipe Pose Landmarker full | Dáng người & gợi ý tư thế | 9 MB | Apache-2.0 | Tải khi cần |
+| MobileSAM (int8) | Chạm chọn đối tượng | 13 MB | Apache-2.0 | Tải khi cần |
+| MI-GAN | Xoá vật thể | 27 MB | MIT | Tải khi cần |
+| GFPGAN v1.4 (int8) | Phục hồi nét mặt AI | 82 MB | Apache-2.0 + phần phi thương mại | Tải khi cần |
+| PP-OCRv5 mobile det | Phát hiện chữ (xoá / trích / sửa) | 4,6 MB | Apache-2.0 | Tải khi cần |
+| latin PP-OCRv5 mobile rec | Đọc chữ Latin | 7,7 MB | Apache-2.0 | Tải khi cần |
+| DDColor tiny (int8) | Tô màu ảnh đen trắng | 66 MB | Apache-2.0 | Tải khi cần |
 
 </details>
 
-Nguồn, SHA-256 và giấy phép chi tiết: [`MODELS.md`](app/src/main/assets/models/MODELS.md).
+Nguồn, SHA-256 và chi tiết tiền xử lý: [`app/src/main/assets/models/MODELS.md`](app/src/main/assets/models/MODELS.md).
 
-## Giấy phép và ghi công
+## Giấy phép & Ghi công
 
-Code, shader, bộ lọc và layout đều viết mới, hoặc lấy từ nguồn mở có giấy phép rõ ràng:
-
-- **Model AI:** xem bảng trên. GFPGAN có thành phần chỉ cho dùng phi thương mại (StyleGAN2, DFDNet); dùng được vì Dart PhotoEditor miễn phí và phi thương mại. Toàn văn giấy phép trong `model-packs/GFPGAN-ONNX-README.md`.
-- **Font:** 19 font từ [google/fonts](https://github.com/google/fonts) (commit `06bfe0d6`), SIL Open Font License 1.1, nhúng nguyên bản; giấy phép từng font trong `app/src/main/assets/fonts/licenses/`.
-- **Icon:** Material Icons (`material-icons-extended` 1.7.8, Apache-2.0).
-- **Ảnh demo:** "Ara ararauna portrait Rhodes" của Jebulon, Wikimedia Commons, CC0 (`res/drawable-nodpi/demo_macaw.jpg`).
-- **Ảnh trời:** 8 ảnh CC0 từ Wikimedia Commons; tác giả và link trong [`SKIES.md`](app/src/main/assets/skies/SKIES.md).
-- **Logo:** [`logoDartEditor.png`](logoDartEditor.png) của dự án.
-
-Mã nguồn của app chưa gắn giấy phép.
+- **Model AI:** chi tiết trong bảng trên. Lưu ý: `GFPGAN v1.4` chứa thành phần chỉ cho dùng phi thương mại (**StyleGAN2**, **DFDNet**); toàn văn giấy phép xem tại `model-packs/GFPGAN-ONNX-README.md`.
+- **Font:** 19 bộ font từ [google/fonts](https://github.com/google/fonts) (SIL OFL 1.1), giấy phép từng font trong `app/src/main/assets/fonts/licenses/`.
+- **Icon:** Material Icons (`material-icons-extended`, Apache-2.0).
+- **Ảnh mẫu & bầu trời:** CC0 từ Wikimedia Commons ([`SKIES.md`](app/src/main/assets/skies/SKIES.md)).
+- **Logo:** [`logoDartEditor.png`](logoDartEditor.png) thuộc dự án Dart PhotoEditor.

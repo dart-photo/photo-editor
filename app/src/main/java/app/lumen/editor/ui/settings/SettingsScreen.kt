@@ -262,6 +262,18 @@ fun SettingsScreen(onClose: () -> Unit) {
         // The one-line description that used to sit under the Home header.
         Label(stringResource(R.string.home_tagline))
         Label(stringResource(R.string.home_settings_offline))
+        var showLicenses by remember { mutableStateOf(false) }
+        TextButton(onClick = { showLicenses = true }) { Text(stringResource(R.string.settings_licenses_button)) }
+        if (showLicenses) {
+            AlertDialog(
+                onDismissRequest = { showLicenses = false },
+                title = { Text(stringResource(R.string.settings_licenses_title)) },
+                text = { Text(stringResource(R.string.settings_licenses_body), style = MaterialTheme.typography.bodySmall) },
+                confirmButton = {
+                    TextButton(onClick = { showLicenses = false }) { Text(stringResource(R.string.settings_licenses_close)) }
+                },
+            )
+        }
     }
 
     if (deletingAll) {

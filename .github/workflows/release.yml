@@ -85,9 +85,9 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Test, lint, build
-        run: ./gradlew --console=plain testDebugUnitTest lintDebug assembleRelease
+        run: ./gradlew --console=plain testDebugUnitTest lintDebug assembleRelease bundleRelease
 
-      - name: Check the APK
+      - name: Check the APK and AAB
         id: apk
         env:
           NAME: ${{ steps.ver.outputs.name }}
@@ -95,18 +95,25 @@ jobs:
         run: |
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           src=app/build/outputs/apk/release/app-release.apk
+          src_aab=app/build/outputs/bundle/release/app-release.aab
+          [ -f "$src_aab" ] || { echo "::error::Release AAB not found at $src_aab"; exit 1; }
           "$bt/aapt2" dump badging "$src" | head -1 | grep -q "versionCode='$CODE' versionName='$NAME'" \
             || { echo "::error::APK version does not match $NAME ($CODE)"; exit 1; }
           certs=$("$bt/apksigner" verify --print-certs "$src")
           echo "$certs" | grep -q "CN=Android Debug" && { echo "::error::APK is debug-signed"; exit 1; }
-          apk="Lumen-$NAME.apk"
+          apk="DartPhoto-$NAME.apk"
+          aab="DartPhoto-$NAME.aab"
           cp "$src" "$apk"
+          cp "$src_aab" "$aab"
           sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          sha_aab=$(sha256sum "$aab" | cut -d' ' -f1)
           cert=$(echo "$certs" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-f]+).*/\1/p' | head -1)
           echo "file=$apk" >> "$GITHUB_OUTPUT"
+          echo "aab=$aab" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "sha_aab=$sha_aab" >> "$GITHUB_OUTPUT"
           echo "cert=$cert" >> "$GITHUB_OUTPUT"
-          echo "APK $apk  SHA-256 $sha  signer $cert" >> "$GITHUB_STEP_SUMMARY"
+          echo "APK $apk  SHA-256 $sha  AAB $aab  SHA-256 $sha_aab  signer $cert" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create or update the draft release
         env:
@@ -114,7 +121,9 @@ jobs:
           TAG: ${{ steps.ver.outputs.tag }}
           NAME: ${{ steps.ver.outputs.name }}
           APK: ${{ steps.apk.outputs.file }}
+          AAB: ${{ steps.apk.outputs.aab }}
           SHA: ${{ steps.apk.outputs.sha }}
+          SHA_AAB: ${{ steps.apk.outputs.sha_aab }}
           CERT: ${{ steps.apk.outputs.cert }}
         run: |
           {
@@ -123,17 +132,19 @@ jobs:
             echo "## Install"
             echo
             echo "Download \`$APK\` and open it on the phone (allow installing unknown apps). Android 10+, 64-bit ARM (arm64-v8a)."
+            echo "For Google Play Console upload, use \`$AAB\`."
             echo
             echo "## Checksum"
             echo
             echo "- \`$APK\` SHA-256: \`$SHA\`"
+            echo "- \`$AAB\` SHA-256: \`$SHA_AAB\`"
             echo "- Signing certificate SHA-256: \`$CERT\`"
           } > notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
+            gh release upload "$TAG" "$APK" "$AAB" --clobber
             gh release edit "$TAG" --draft --target "$GITHUB_SHA" --notes-file notes.md
           else
-            gh release create "$TAG" "$APK" --draft --target "$GITHUB_SHA" --title "Lumen $NAME" \
+            gh release create "$TAG" "$APK" "$AAB" --draft --target "$GITHUB_SHA" --title "Dart PhotoEditor $NAME" \
               --notes-file notes.md --generate-notes
           fi
           echo "Draft: $(gh release view "$TAG" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"

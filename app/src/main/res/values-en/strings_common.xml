@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Dart Photo</string>
+    <string name="settings_licenses_button">Open Source Licenses &amp; AI Models</string>
+    <string name="settings_licenses_title">Licenses &amp; Credits</string>
+    <string name="settings_licenses_body">• Engine: Kotlin, Jetpack Compose, Material Icons, CameraX (Apache-2.0)\n• AI Runtime: ONNX Runtime (MIT), MediaPipe Tasks (Apache-2.0)\n• Bundled models: U²-Netp (Apache-2.0), Face Landmarker (Apache-2.0), Real-ESRGAN x4v3 (BSD-3-Clause), DeepLab v3 ADE20K (Apache-2.0)\n• Downloadable packs: MODNet, Depth Anything V2 Small, Selfie Multiclass, Pose Landmarker, MobileSAM, PP-OCRv5, DDColor (Apache-2.0); MI-GAN, Beat This! (MIT); GFPGAN v1.4 (Apache-2.0, includes non-commercial StyleGAN2 &amp; DFDNet)\n• Fonts: Google Fonts (SIL OFL 1.1)\n• Demo &amp; sky photos: Wikimedia Commons (CC0)</string>
+    <string name="settings_licenses_close">Close</string>
     <string name="photo_source_title">Pick photos from</string>
     <string name="photo_source_gallery">Gallery</string>
     <string name="photo_source_google">Google Photos</string>

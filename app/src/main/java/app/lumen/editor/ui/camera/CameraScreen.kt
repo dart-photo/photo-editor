@@ -192,10 +192,13 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
     var faces by remember { mutableStateOf<List<FloatArray>>(emptyList()) }
     val stickerOn by rememberUpdatedState(look.stickerId != null && vm.stickersInstalled)
     val faceFx by rememberUpdatedState(look.faceFx)
+    val coachActive by rememberUpdatedState(vm.coach)
     val coachOn by rememberUpdatedState(vm.coach && vm.poseReady)
     val poseTracker = remember { vm.modelStore?.let { LivePoseTracker(context, it) } }
     // The tracked body (33 × (u, v, visibility) in frame uv) for the pose tips.
     var pose by remember { mutableStateOf<FloatArray?>(null) }
+    var compMetrics by remember { mutableStateOf<app.lumen.editor.camera.CompositionAnalyzer.FrameMetrics?>(null) }
+    var lastCompMs by remember { mutableStateOf(0L) }
     val tracker = remember { LiveFaceTracker(context) }
 
     val frameAspect = if (frameSize.second > 0) frameSize.first.toFloat() / frameSize.second else 0.75f
@@ -236,14 +239,21 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
                 analysis.setAnalyzer(analysisExecutor) { frame ->
                     frame.use {
                         val bmp = it.toBitmap()
-                        val tracked = if (stickerOn || faceFx != FaceFx.NONE) trackFaces(tracker, bmp, it.imageInfo.timestamp / 1_000_000L) else emptyList()
+                        val nowMs = it.imageInfo.timestamp / 1_000_000L
+                        val tracked = if (stickerOn || faceFx != FaceFx.NONE || coachActive) trackFaces(tracker, bmp, nowMs) else emptyList()
                         // Em bé / Già đi: this frame's faces reshaped by the editor's face warp, before the frame is shown.
                         val prims = FaceFx.prims(faceFx, tracked, bmp.width.toFloat() / bmp.height)
                         preview.renderer.faceRender = if (prims.isEmpty()) null else FaceRender(1, 1, NO_MASK, NO_MASK, NO_MASK, prims)
                         preview.setImage(bmp)
                         if (frameSize != bmp.width to bmp.height) frameSize = bmp.width to bmp.height
                         faces = tracked
-                        pose = if (coachOn) poseTracker?.let { t -> trackPose(t, bmp, it.imageInfo.timestamp / 1_000_000L) } else null
+                        pose = if (coachOn) poseTracker?.let { t -> trackPose(t, bmp, nowMs) } else null
+                        if (coachActive && (nowMs - lastCompMs >= 150L || compMetrics == null)) {
+                            lastCompMs = nowMs
+                            compMetrics = runCatching { app.lumen.editor.camera.CompositionAnalyzer.analyzeFrame(bmp) }.getOrNull()
+                        } else if (!coachActive && compMetrics != null) {
+                            compMetrics = null
+                        }
                     }
                 }
                 val still = ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build()
@@ -302,7 +312,7 @@ private fun CameraContent(vm: CameraViewModel, onClose: () -> Unit, onCaptured: 
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             AndroidView(factory = { preview }, modifier = Modifier.fillMaxSize())
-            if (vm.coach) CoachOverlay(vm, if (coachOn) pose else null, frameSize, previewState.crop, Modifier.fillMaxSize())
+            if (vm.coach) CompositionOverlay(vm, if (coachOn) pose else null, faces, compMetrics, frameSize, previewState.crop, Modifier.fillMaxSize())
             if (look.faceFx != FaceFx.NONE && faces.isNotEmpty()) FaceFxOverlay(look.faceFx, faces, frameSize, previewState.crop, Modifier.fillMaxSize())
             if (look.stickerId != null && faces.isNotEmpty()) StickerOverlay(vm, look.stickerId, faces, frameSize, previewState.crop, Modifier.fillMaxSize())
             vm.countdown?.let { Text("$it", color = Color.White, fontSize = 96.sp, style = MaterialTheme.typography.displayLarge) }

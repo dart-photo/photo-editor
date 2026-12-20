@@ -57,12 +57,15 @@ class CameraViewModel(
     /** The user's own photo presets ("Của tôi") and imported filters, offered in the camera like the built-in ones. */
     val myPresets: List<app.lumen.editor.data.Preset> = runCatching { presetStore?.list().orEmpty() }.getOrDefault(emptyList())
     val userLuts: List<app.lumen.editor.data.LutStore.Entry> = runCatching { lutStore?.list().orEmpty() }.getOrDefault(emptyList())
-    /** "Gợi ý dáng": live pose tips over the preview. */
+    /** "Bố cục thông minh": live composition mask, score and framing tips over the preview. */
     var coach by mutableStateOf(false); private set
+    /** Active composition mask mode (Auto / Portrait / Landscape / Subject). */
+    var coachMode by mutableStateOf(app.lumen.editor.camera.CompositionCoach.Mode.Auto); private set
     /** The pose model (pack "pose") is on the device. */
     var poseReady by mutableStateOf(modelStore?.isInstalled(ModelPacks.POSE) == true); private set
 
     fun toggleCoach() { coach = !coach }
+    fun chooseCoachMode(mode: app.lumen.editor.camera.CompositionCoach.Mode) { coachMode = mode }
     fun downloadPose() { downloads?.start(ModelPacks.POSE) }
     var look by mutableStateOf(CameraLook()); private set
     var saving by mutableStateOf(false); private set
