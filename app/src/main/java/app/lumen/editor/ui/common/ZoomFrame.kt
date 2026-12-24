@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -98,7 +99,12 @@ fun ZoomFrame(
                 } while (event.changes.any { it.pressed })
             }
         }
-        Box(Modifier.fillMaxSize().then(gestures), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize()
+                .then(if (state.zoomed) Modifier.systemGestureExclusion() else Modifier)
+                .then(gestures),
+            contentAlignment = Alignment.Center,
+        ) {
             val (s, tx, ty) = ZoomFrameMath.layer(state.zoom)
             Box(
                 with(density) { Modifier.size(fit.width.toDp(), fit.height.toDp()) }

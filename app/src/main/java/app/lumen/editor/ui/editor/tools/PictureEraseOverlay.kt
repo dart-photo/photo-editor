@@ -41,28 +41,36 @@ fun PictureEraseOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, 
             val down = awaitFirstDown(requireUnconsumed = false)
             val layer = current.layers.firstOrNull { it.id == target } as? ImageLayer ?: return@awaitEachGesture
             val bmp = vm.layerBitmap(layer.source) ?: return@awaitEachGesture
+            val zoom = BrushInput.currentZoom()
+            val minDist = BrushInput.minDist(zoom)
             val b = box(size.width.toFloat(), size.height.toFloat())
             val aspect = bmp.width.toFloat() / bmp.height
-            // Brush width in the picture's frame: screen px → fraction of the picture's drawn width.
-            val strokeWidth = brush * minOf(b.width, b.height) / (layer.scale * b.width)
-            val points = ArrayList<Float>()
-            fun add(p: Offset) {
-                val (u, v) = LayerMath.toImage(layer, aspect, b.width, b.height, (p.x - b.left) / b.width, (p.y - b.top) / b.height)
-                points += u; points += v
+            // Keep screen-space brush width constant when zoomed in.
+            val strokeWidth = (brush / zoom) * minOf(b.width, b.height) / (layer.scale * b.width)
+            val points = ArrayList<Float>(128)
+            fun toU(px: Float, py: Float) = LayerMath.toImage(layer, aspect, b.width, b.height, (px - b.left) / b.width, (py - b.top) / b.height).first
+            fun toV(px: Float, py: Float) = LayerMath.toImage(layer, aspect, b.width, b.height, (px - b.left) / b.width, (py - b.top) / b.height).second
+            fun commitLive(p: Offset) {
                 finger = p
                 val st = Stroke(brush = "eraser", width = strokeWidth, points = points.toList())
                 vm.update { s -> s.copy(layers = LayerMath.replace(s.layers, layer.copy(erase = layer.erase + st))) }
             }
-            add(down.position)
+            BrushInput.appendSmoothed(points, toU(down.position.x, down.position.y), toV(down.position.x, down.position.y), minDist)
+            commitLive(down.position)
             down.consume()
             var cancelled = false
             do {
                 val event = awaitPointerEvent()
-                // A second finger is a pinch-zoom of the view: drop the stroke.
-                if (event.changes.count { it.pressed } >= 2) { cancelled = true; break }
-                event.changes.forEach { ch ->
-                    if (ch.pressed) { add(ch.position); ch.consume() }
+                if (BrushInput.isCancelled(event)) { cancelled = true; break }
+                var changed = false
+                for (ch in event.changes) {
+                    if (ch.id == down.id && ch.pressed) {
+                        if (BrushInput.appendChange(points, ch, { px -> toU(px, ch.position.y) }, { py -> toV(ch.position.x, py) }, minDist)) changed = true
+                        finger = ch.position
+                    }
+                    ch.consume()
                 }
+                if (changed) commitLive(finger ?: down.position)
             } while (event.changes.any { it.pressed })
             finger = null
             if (cancelled) vm.revert() else vm.commit()
@@ -73,7 +81,7 @@ fun PictureEraseOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, 
         val p = finger ?: return@Canvas
         // Same scale as the stroke (the photo's box), so the ring matches what is erased at any zoom.
         val b = box(size.width, size.height)
-        val r = brush * minOf(b.width, b.height) / 2f
+        val r = (brush / BrushInput.currentZoom()) * minOf(b.width, b.height) / 2f
         drawCircle(Color.Black, r, p, style = DrawStroke(3f))
         drawCircle(Color.White, r, p, style = DrawStroke(1.5f))
     }

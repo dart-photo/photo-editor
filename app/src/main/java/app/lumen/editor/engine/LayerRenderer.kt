@@ -324,7 +324,15 @@ object LayerRenderer {
 
     /** Draws one stroke at the given output size; an eraser stroke clears whatever the current layer holds. */
     fun drawStroke(canvas: Canvas, raw: Stroke, width: Float, height: Float) {
-        val s = StrokeMath.clamp(raw)
+        drawStrokeInternal(canvas, StrokeMath.clamp(raw), width, height)
+    }
+
+    /** Zero-copy live preview draw for already-clamped points while the user is actively dragging a brush. */
+    fun drawLiveStroke(canvas: Canvas, s: Stroke, width: Float, height: Float) {
+        drawStrokeInternal(canvas, s, width, height)
+    }
+
+    private fun drawStrokeInternal(canvas: Canvas, s: Stroke, width: Float, height: Float) {
         if (s.points.size < 2 || s.opacity <= 0f) return
         val widthPx = s.width * min(width, height)
         val grouped = s.brush != "eraser" && s.opacity < 1f

@@ -99,7 +99,7 @@ fun PaintOverlay(state: EditState, vm: EditorViewModel, preview: Bitmap, brush: 
             val saved = n.save()
             n.translate(b.left, b.top)
             n.clipRect(0f, 0f, b.width, b.height)
-            LayerRenderer.drawStroke(n, shown, b.width, b.height)
+            LayerRenderer.drawLiveStroke(n, shown, b.width, b.height)
             n.restoreToCount(saved)
         }
         // Subtle tip ring matching the real brush diameter for precise drawing, especially when zoomed in.

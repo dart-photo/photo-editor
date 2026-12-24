@@ -3,7 +3,6 @@ package app.lumen.editor.ui.editor
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -38,8 +37,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -395,12 +397,17 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
     val redoLabel = stringResource(R.string.core_redo)
     val moreLabel = stringResource(R.string.core_more)
 
-    BackHandler { close() }
-
     // Demo pictures for looks, effects and presets, rendered from the bundled sample photo.
     val demoSource = remember { android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.demo_macaw) }
     val demoThumbs = remember(previewView, demoSource) { DemoThumbs(previewView, demoSource) }
     androidx.compose.runtime.CompositionLocalProvider(LocalDemoThumbs provides demoThumbs) {
+    // Exclude system edge-back gesture when drawing with a brush or interacting inside a zoomed region.
+    val drawToolActive = tool == Tool.Paint || tool == Tool.Mosaic || tool == Tool.Liquify || tool == Tool.Clone ||
+        tool == Tool.Remove || tool == Tool.Cutout || tool == Tool.Bokeh || tool == Tool.Hair ||
+        tool == Tool.Region || tool == Tool.Sky || (tool == Tool.Body && bodyTattoo) || tool == Tool.Makeup
+    val excludeBackGesture = drawToolActive || !EditorZoom.state.isIdentity
+    var previewWindowBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = ::close, modifier = Modifier.semantics { contentDescription = doneLabel }) { Text("‹ $doneLabel") }
@@ -429,6 +436,8 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
             Modifier.weight(1f).fillMaxWidth()
                 // Zoomed overlays (layers, brushes) must not spill over the panels around the preview.
                 .clipToBounds()
+                .then(if (excludeBackGesture) Modifier.systemGestureExclusion() else Modifier)
+                .onGloballyPositioned { previewWindowBounds = it.boundsInWindow() }
                 .onSizeChanged { previewSize = it.width.toFloat() to it.height.toFloat() }
                 .pointerInput(Unit) {
                 // Seen before the overlays (Initial pass): two fingers zoom and pan the view; brush overlays cancel a
@@ -624,6 +633,13 @@ fun EditorScreen(vm: EditorViewModel, onClose: () -> Unit, initialTool: String? 
         }
         // Messages sit below the menu, never over the photo (they hid the face being edited).
         vm.error?.let { EditorNotice(it, onDismiss = vm::clearError) }
+    }
+    // Predictive back with cancel-by-drag-back and edge arrow indicator, ignoring swipes inside active draw/zoom bounds.
+    app.lumen.editor.ui.common.PredictiveBackOverlay(
+        enabled = true,
+        blockRegion = if (excludeBackGesture) previewWindowBounds else null,
+        onBack = ::close,
+    )
     }
     }
 
