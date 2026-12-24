@@ -40,6 +40,10 @@ data class TextLayer(
     val shadow: Float = 0f,
     /** ARGB, 0 = none. */
     val background: Long = 0,
+    /** Text background shape: rounded | pill | rect | outline | strip. */
+    val backgroundStyle: String = "rounded",
+    /** Text background opacity multiplier, 0..1 (1 preserves the ARGB alpha stored in [background]). */
+    val backgroundAlpha: Float = 1f,
     /** Watermark: repeat the text across the whole output. */
     val tile: Boolean = false,
     /** Gap between repeats, fraction of the output short side, 0.02..0.5. */

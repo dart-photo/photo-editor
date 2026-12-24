@@ -158,7 +158,9 @@ object LayerRenderer {
             else -> Layout.Alignment.ALIGN_CENTER
         }
         val layout = StaticLayout.Builder.obtain(l.text, 0, l.text.length, paint, w).setAlignment(align).setLineSpacing(0f, l.lineSpacing.coerceIn(0.8f, 1.6f)).build()
-        val pad = if (l.background != 0L) 0.25f * size else 0f
+        val pad = if (l.background != 0L) {
+            if (l.backgroundStyle == "pill") 0.36f * size else 0.25f * size
+        } else 0f
         // Arc text is one line: a bent paragraph would need one circle per line and reads badly.
         val line = l.text.replace('\n', ' ')
         val arc = if (l.arc != 0f) ArcMath.geometry(Layout.getDesiredWidth(line, paint), size, l.arc) else null
@@ -227,9 +229,46 @@ object LayerRenderer {
         val h = b.height
         if (b.bubbleHw > 0f) drawBubble(canvas, l, b)
         if (l.background != 0L) {
-            val lineH = if (b.arc != null) b.textSize else h / b.layout.lineCount
-            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = l.background.toInt() }
-            canvas.drawRoundRect(RectF(-b.pad, -b.pad, b.width + b.pad, h + b.pad), 0.2f * lineH, 0.2f * lineH, bg)
+            val lineH = if (b.arc != null) b.textSize else h / max(1, b.layout.lineCount)
+            val baseColor = l.background.toInt()
+            val alpha = (Color.alpha(baseColor) * l.backgroundAlpha.coerceIn(0f, 1f)).toInt().coerceIn(0, 255)
+            val bgColor = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+            val padY = if (l.backgroundStyle == "pill") 0.20f * b.textSize else b.pad
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
+            val effectiveStyle = if (l.backgroundStyle == "strip" && b.arc != null) "rounded" else l.backgroundStyle
+            when (effectiveStyle) {
+                "rect" -> canvas.drawRect(RectF(-b.pad, -padY, b.width + b.pad, h + padY), bg)
+                "pill" -> {
+                    // Cap radius to single-line height so multi-line blocks never clip outer characters.
+                    val r = min((h + padY * 2f) / 2f, lineH * 0.65f)
+                    canvas.drawRoundRect(RectF(-b.pad, -padY, b.width + b.pad, h + padY), r, r, bg)
+                }
+                "outline" -> {
+                    bg.style = Paint.Style.STROKE
+                    bg.strokeWidth = max(2f, 0.06f * b.textSize)
+                    canvas.drawRoundRect(RectF(-b.pad, -padY, b.width + b.pad, h + padY), 0.2f * lineH, 0.2f * lineH, bg)
+                }
+                "strip" -> {
+                    val rx = 0.16f * lineH
+                    val padH = 0.20f * b.textSize
+                    val padV = 0.08f * b.textSize
+                    // Union all line strips into one Path so semi-transparent fills never double-darken where lines meet.
+                    val union = Path()
+                    val tmp = Path()
+                    for (i in 0 until b.layout.lineCount) {
+                        val ll = b.layout.getLineLeft(i)
+                        val lr = b.layout.getLineRight(i)
+                        if (lr <= ll) continue
+                        val lt = b.layout.getLineTop(i).toFloat()
+                        val lb = b.layout.getLineBottom(i).toFloat()
+                        tmp.reset()
+                        tmp.addRoundRect(RectF(ll - padH, lt - padV, lr + padH, lb + padV), rx, rx, Path.Direction.CW)
+                        union.op(tmp, Path.Op.UNION)
+                    }
+                    canvas.drawPath(union, bg)
+                }
+                else -> canvas.drawRoundRect(RectF(-b.pad, -padY, b.width + b.pad, h + padY), 0.2f * lineH, 0.2f * lineH, bg)
+            }
         }
         val p = b.paint
         if (l.glow > 0f) {

@@ -5,6 +5,8 @@
     <string name="ta_on_device_note">Runs on your device; your photo never leaves it.</string>
     <string name="ta_brush_size">Brush size</string>
     <string name="ta_intensity">Intensity</string>
+    <string name="ta_effect_remove">Remove effect</string>
+    <string name="ta_filter_remove">Remove filter</string>
     <string name="ta_edge_softness">Edge softness</string>
     <string name="ta_blur">Blur</string>
     <string name="ta_blur_amount">Blur amount</string>

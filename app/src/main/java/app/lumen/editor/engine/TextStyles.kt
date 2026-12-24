@@ -16,7 +16,7 @@ object TextStyles {
             it.copy(font = "serif", bold = true, italic = false, color = 0xFFFFFFFF, strokeColor = 0xFF1A1A1A, strokeWidth = 0.08f, shadow = 0.4f, background = 0)
         },
         Style("subtitle", R.string.core_textstyle_subtitle) {
-            it.copy(font = "sans", bold = false, italic = false, color = 0xFFFFFFFF, strokeColor = 0xFF000000, strokeWidth = 0f, shadow = 0f, background = 0x99000000)
+            it.copy(font = "sans", bold = false, italic = false, color = 0xFFFFFFFF, strokeColor = 0xFF000000, strokeWidth = 0f, shadow = 0f, background = 0x99000000, backgroundStyle = "rounded", backgroundAlpha = 1f)
         },
         Style("sticker", R.string.core_textstyle_sticker) {
             it.copy(font = "sans", bold = true, italic = false, color = 0xFF1A1A1A, strokeColor = 0xFFFFFFFF, strokeWidth = 0.14f, shadow = 0.3f, background = 0)
@@ -28,7 +28,7 @@ object TextStyles {
             it.copy(font = "serif", bold = false, italic = true, color = 0xFFFFF3E0, strokeColor = 0xFF000000, strokeWidth = 0f, shadow = 0.8f, background = 0)
         },
         Style("minimal", R.string.core_textstyle_minimal) {
-            it.copy(font = "mono", bold = false, italic = false, color = 0xFF000000, strokeColor = 0xFF000000, strokeWidth = 0f, shadow = 0f, background = 0x99FFFFFF)
+            it.copy(font = "mono", bold = false, italic = false, color = 0xFF000000, strokeColor = 0xFF000000, strokeWidth = 0f, shadow = 0f, background = 0x99FFFFFF, backgroundStyle = "rounded", backgroundAlpha = 1f)
         },
     )
 

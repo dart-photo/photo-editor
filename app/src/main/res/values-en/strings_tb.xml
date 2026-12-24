@@ -74,6 +74,13 @@
     <string name="tb_layers_tile">Repeat across photo (watermark)</string>
     <string name="tb_layers_gap">Spacing</string>
     <string name="tb_layers_text_bg">Text background</string>
+    <string name="tb_text_bg_rounded">Rounded</string>
+    <string name="tb_text_bg_pill">Pill</string>
+    <string name="tb_text_bg_rect">Square</string>
+    <string name="tb_text_bg_outline">Outline</string>
+    <string name="tb_text_bg_strip">Per line</string>
+    <string name="tb_text_bg_color">Background colour</string>
+    <string name="tb_text_bg_alpha">Background opacity</string>
     <string name="tb_layers_black60" formatted="false">Black 60%</string>
     <string name="tb_layers_white60" formatted="false">White 60%</string>
     <string name="tb_lens_distortion">Barrel / pincushion</string>

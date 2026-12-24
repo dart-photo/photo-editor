@@ -5,6 +5,8 @@
     <string name="ta_on_device_note">Chạy trên máy, không gửi ảnh đi đâu.</string>
     <string name="ta_brush_size">Cỡ cọ</string>
     <string name="ta_intensity">Cường độ</string>
+    <string name="ta_effect_remove">Bỏ hiệu ứng</string>
+    <string name="ta_filter_remove">Bỏ bộ lọc</string>
     <string name="ta_edge_softness">Mềm viền</string>
     <string name="ta_blur">Làm mờ</string>
     <string name="ta_blur_amount">Độ mờ</string>

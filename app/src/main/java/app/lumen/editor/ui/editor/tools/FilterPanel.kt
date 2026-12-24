@@ -187,6 +187,21 @@ fun FilterPanel(state: EditState, vm: EditorViewModel, onEditRegion: (Int) -> Un
         }
         if (state.filter.id != "none") {
             Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(nameOf(state.filter.id), style = MaterialTheme.typography.labelLarge)
+                TextButton(
+                    onClick = {
+                        adding = false
+                        layerSel = null
+                        vm.applyStep { s -> s.copy(filter = s.filter.copy(id = "none", intensity = 1f, stack = emptyList())) }
+                    },
+                    colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.ta_filter_remove)) }
+            }
             LabeledSlider(stringResource(R.string.ta_intensity), state.filter.intensity, 0f..1f,
                 onChange = { v -> vm.update { s -> s.copy(filter = s.filter.copy(intensity = v)) } },
                 onCommit = vm::commit, reset = 1f)

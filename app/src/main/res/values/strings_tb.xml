@@ -74,6 +74,13 @@
     <string name="tb_layers_tile">Lặp toàn ảnh (watermark)</string>
     <string name="tb_layers_gap">Khoảng cách</string>
     <string name="tb_layers_text_bg">Nền chữ</string>
+    <string name="tb_text_bg_rounded">Bo góc</string>
+    <string name="tb_text_bg_pill">Viên thuốc</string>
+    <string name="tb_text_bg_rect">Vuông</string>
+    <string name="tb_text_bg_outline">Viền hộp</string>
+    <string name="tb_text_bg_strip">Từng dòng</string>
+    <string name="tb_text_bg_color">Màu nền</string>
+    <string name="tb_text_bg_alpha">Độ mờ nền</string>
     <string name="tb_layers_black60" formatted="false">Đen 60%</string>
     <string name="tb_layers_white60" formatted="false">Trắng 60%</string>
     <string name="tb_lens_distortion">Méo thùng / gối</string>

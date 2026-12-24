@@ -90,6 +90,14 @@ private val BUBBLE_NAMES = listOf(
     "cloud" to R.string.tb_bubble_cloud, "shout" to R.string.tb_bubble_shout, "thought" to R.string.tb_bubble_thought, "callout" to R.string.tb_bubble_callout,
 )
 
+private val TEXT_BG_STYLES = listOf(
+    "rounded" to R.string.tb_text_bg_rounded,
+    "pill" to R.string.tb_text_bg_pill,
+    "rect" to R.string.tb_text_bg_rect,
+    "outline" to R.string.tb_text_bg_outline,
+    "strip" to R.string.tb_text_bg_strip,
+)
+
 private val TEXT_COLORS =listOf(
     0xFFFFFFFFL, 0xFF000000L, 0xFFE53935L, 0xFFFB8C00L, 0xFFFDD835L, 0xFF43A047L, 0xFF1E88E5L, 0xFFD81B60L,
 )
@@ -498,6 +506,46 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
             ) {}
         }
     }
+    // Placed right below text colour so users immediately see background style choices when adding text.
+    Row(Modifier.padding(horizontal = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.tb_layers_text_bg), style = MaterialTheme.typography.bodySmall)
+        FilterChip(
+            selected = layer.background == 0L,
+            onClick = { step(layer.copy(background = 0L)) },
+            label = { Text(stringResource(R.string.tb_none)) },
+        )
+        TEXT_BG_STYLES.forEach { (styleId, nameRes) ->
+            FilterChip(
+                selected = layer.background != 0L && layer.backgroundStyle == styleId,
+                onClick = {
+                    val bgColor = if (layer.background != 0L) {
+                        layer.background
+                    } else {
+                        val rgb = layer.color.toInt()
+                        val luma = 0.299f * android.graphics.Color.red(rgb) + 0.587f * android.graphics.Color.green(rgb) + 0.114f * android.graphics.Color.blue(rgb)
+                        if (luma < 140f) 0xCCFFFFFFL else 0xCC000000L
+                    }
+                    step(layer.copy(background = bgColor, backgroundStyle = styleId))
+                },
+                label = { Text(stringResource(nameRes)) },
+            )
+        }
+    }
+    if (layer.background != 0L) {
+        ColorRow(stringResource(R.string.tb_text_bg_color), layer.background or 0xFF000000L) { c ->
+            // Preserve the current alpha byte so picking a new colour does not silently jump opacity to 100%.
+            val preserved = (layer.background and 0xFF000000L) or (c and 0xFFFFFFL)
+            step(layer.copy(background = preserved))
+        }
+        LabeledSlider(
+            stringResource(R.string.tb_text_bg_alpha),
+            layer.backgroundAlpha,
+            0f..1f,
+            { edit(layer.copy(backgroundAlpha = it)) },
+            vm::commit,
+            reset = 1f,
+        )
+    }
     LabeledSlider(stringResource(R.string.tb_layers_text_size), layer.scale, 0.02f..0.5f, { edit(layer.copy(scale = it)) }, vm::commit, reset = 0.08f)
     LabeledSlider(stringResource(R.string.tb_outline), layer.strokeWidth, 0f..0.2f, { edit(layer.copy(strokeWidth = it)) }, vm::commit)
     LabeledSlider(stringResource(R.string.tb_layers_shadow), layer.shadow, 0f..1f, { edit(layer.copy(shadow = it)) }, vm::commit)
@@ -525,12 +573,6 @@ private fun TextControls(layer: TextLayer, edit: (Layer) -> Unit, step: (Layer) 
         Switch(checked = layer.tile, onCheckedChange = { step(layer.copy(tile = it)) })
     }
     if (layer.tile) LabeledSlider(stringResource(R.string.tb_layers_gap), layer.tileGap, 0.02f..0.5f, { edit(layer.copy(tileGap = it)) }, vm::commit, reset = 0.15f)
-    Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.tb_layers_text_bg), style = MaterialTheme.typography.bodySmall)
-        listOf(0L to stringResource(R.string.tb_none), 0x99000000L to stringResource(R.string.tb_layers_black60), 0x99FFFFFFL to stringResource(R.string.tb_layers_white60)).forEach { (c, name) ->
-            FilterChip(selected = layer.background == c, onClick = { step(layer.copy(background = c)) }, label = { Text(name) })
-        }
-    }
 }
 
 /** Label plus colour swatches; [allowNone] adds a "none" chip that picks 0. */
